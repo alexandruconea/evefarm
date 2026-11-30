@@ -121,7 +121,7 @@ class BuildPlannerTest {
     }
 
     @Test
-    void buildingAllMakesEveryReactionAndBuysWhatOnlyReactionsUse() {
+    void buildingAllMakesEveryReactionAndTheFuelBlocksTheyBurn() {
         Map<Integer, IndustryActivity> producers = new HashMap<>(PRODUCERS);
         producers.put(FUEL, new IndustryActivity(3, IndustryActivity.MANUFACTURING, 60,
                 List.of(new TypeQuantity(ICE, 1)), List.of(new TypeQuantity(FUEL, 1)), Map.of(), List.of()));
@@ -132,9 +132,9 @@ class BuildPlannerTest {
 
         assertFalse(cheaper.component(ALLOY).orElseThrow().built());
         assertTrue(all.component(ALLOY).orElseThrow().built());
-        assertFalse(all.component(FUEL).orElseThrow().built());
-        assertEquals(List.of(new Purchase(MOON_GOO, 50, 0, 1.0), new Purchase(FUEL, 5, 0, 10.0)), all.shopping());
-        assertEquals(List.of(List.of(ALLOY), List.of(COMPONENT)), all.steps().stream()
+        assertTrue(all.component(FUEL).orElseThrow().built());
+        assertEquals(List.of(new Purchase(MOON_GOO, 50, 0, 1.0), new Purchase(ICE, 5, 0, 1.0)), all.shopping());
+        assertEquals(List.of(List.of(FUEL), List.of(ALLOY), List.of(COMPONENT)), all.steps().stream()
                 .map(step -> step.jobs().stream().map(BuildPlanner.Component::typeId).toList()).toList());
     }
 

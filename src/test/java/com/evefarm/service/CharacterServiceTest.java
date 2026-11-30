@@ -5,6 +5,7 @@ import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.CharacterDao;
 import com.evefarm.db.dao.SettingsDao;
+import com.evefarm.model.CharacterRole;
 import com.evefarm.model.EveCharacter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -67,6 +68,43 @@ class CharacterServiceTest {
         service.removeCharacter(BARSET.characterId());
 
         assertEquals(Optional.of(MALPAIS.characterId()), service.mainCharacterId());
+    }
+
+    @Test
+    void eachRoleFallsBackToTheMainCharacterUntilOneIsChosen() {
+        assertEquals(Optional.of(BARSET), service.characterFor(CharacterRole.INDUSTRY),
+                "without a main the first character does everything");
+
+        service.setMainCharacter(MALPAIS.characterId());
+        service.setRoleCharacter(CharacterRole.INDUSTRY, CASTAN.characterId());
+
+        assertEquals(Optional.of(CASTAN), service.characterFor(CharacterRole.INDUSTRY));
+        assertEquals(Optional.of(MALPAIS), service.characterFor(CharacterRole.SELLING));
+        assertEquals(Optional.empty(), service.roleCharacterId(CharacterRole.SELLING));
+
+        service.setRoleCharacter(CharacterRole.INDUSTRY, null);
+
+        assertEquals(Optional.of(MALPAIS), service.characterFor(CharacterRole.INDUSTRY));
+    }
+
+    @Test
+    void removingACharacterGivesItsRolesBackToTheMain() {
+        service.setMainCharacter(MALPAIS.characterId());
+        service.setRoleCharacter(CharacterRole.SELLING, CASTAN.characterId());
+        service.setRoleCharacter(CharacterRole.INDUSTRY, BARSET.characterId());
+
+        service.removeCharacter(CASTAN.characterId());
+
+        assertEquals(Optional.empty(), service.roleCharacterId(CharacterRole.SELLING));
+        assertEquals(Optional.of(BARSET.characterId()), service.roleCharacterId(CharacterRole.INDUSTRY));
+    }
+
+    @Test
+    void aRoleWhoseCharacterIsGoneFallsBackToTheMain() {
+        service.setMainCharacter(MALPAIS.characterId());
+        settings.set(SettingsDao.SELLING_CHARACTER_ID, "999");
+
+        assertEquals(Optional.of(MALPAIS), service.characterFor(CharacterRole.SELLING));
     }
 
     @Test

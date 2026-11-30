@@ -13,6 +13,7 @@ import com.evefarm.model.LpOfferRow;
 import com.evefarm.model.LpPurchase;
 import com.evefarm.model.NpcCorporationRow;
 import com.evefarm.model.PriceMode;
+import com.evefarm.model.SellingFees;
 import com.evefarm.model.TypeInfo;
 
 import java.time.Duration;
@@ -220,11 +221,13 @@ public final class LpPurchaseService {
         Map<Integer, Double> volumes = marketHistoryService.dailyVolumes(typeIds);
         Map<Long, Matched> matched = matchSales(purchases, walletTransactionDao.findSales(typeIds));
         Map<Long, Double> feeRates = new HashMap<>();
+        Optional<SellingFees> seller = sellingFeesService.chosenSellerFees();
         List<Lot> lots = new ArrayList<>();
         for (LpPurchase purchase : purchases) {
             Matched sold = matched.getOrDefault(purchase.purchaseId(), new Matched(0, 0));
-            double feeRate = feeRates.computeIfAbsent(purchase.characterId(),
-                    id -> sellingFeesService.characterFees(id, purchase.characterName()).sellOrderRate());
+            double feeRate = seller.map(SellingFees::sellOrderRate).orElseGet(() -> feeRates.computeIfAbsent(
+                    purchase.characterId(),
+                    id -> sellingFeesService.characterFees(id, purchase.characterName()).sellOrderRate()));
             lots.add(new Lot(purchase, sold.units(), sold.revenue(), feeRate, sells.get(purchase.typeId()),
                     buys.get(purchase.typeId()), volumes.get(purchase.typeId())));
         }

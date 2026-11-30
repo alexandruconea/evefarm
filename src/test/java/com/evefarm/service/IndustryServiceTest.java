@@ -3,8 +3,10 @@ package com.evefarm.service;
 import com.evefarm.model.Decryptor;
 import com.evefarm.model.IndustryActivity;
 import com.evefarm.model.InventionSource;
+import com.evefarm.model.SellingFees;
 import com.evefarm.model.SkillRequirement;
 import com.evefarm.model.SolarSystem;
+import com.evefarm.model.TradeHub;
 import com.evefarm.model.TypeQuantity;
 import com.evefarm.service.IndustryCalculator.Rig;
 import com.evefarm.service.IndustryCalculator.Structure;
@@ -14,6 +16,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -45,12 +48,27 @@ class IndustryServiceTest {
     private final IndustryCatalogService catalog = mock(IndustryCatalogService.class);
     private final IndustryMarketService market = mock(IndustryMarketService.class);
     private final PriceService prices = mock(PriceService.class);
+    private final SellingFeesService selling = sellerAtLevelFour();
     private final IndustryService industry = new IndustryService(catalog, market, prices, mock(SkillService.class),
-            mock(AssetService.class));
+            mock(AssetService.class), selling);
+
+    private static SellingFeesService sellerAtLevelFour() {
+        SellingFeesService selling = mock(SellingFeesService.class);
+        Map<TradeHub, SellingFees> fees = new EnumMap<>(TradeHub.class);
+        for (TradeHub hub : TradeHub.values()) {
+            fees.put(hub, SellingFeesService.fees("Varlax", skill -> 4, Map.of(), hub));
+        }
+        when(selling.sellerHubFees()).thenReturn(fees);
+        return selling;
+    }
 
     private static IndustryService.Settings settings(int blueprintId, boolean invention) {
+        return settings(blueprintId, invention, 0.02);
+    }
+
+    private static IndustryService.Settings settings(int blueprintId, boolean invention, Double brokerFee) {
         return new IndustryService.Settings(blueprintId, null, 10, 10, 20, invention, "Jita", Structure.NPC_STATION,
-                Rig.NONE, Rig.NONE, 0, 0.02, BuildPlanner.Mode.BUY, 0, 0, Map.of(), BuildPlanner.Surplus.KEEP,
+                Rig.NONE, Rig.NONE, 0, brokerFee, BuildPlanner.Mode.BUY, 0, 0, Map.of(), BuildPlanner.Surplus.KEEP,
                 IndustryService.Stock.NONE);
     }
 
@@ -86,6 +104,24 @@ class IndustryServiceTest {
         assertEquals(option.sale().net() - option.totalCost(), option.profit(), 1e-6);
         assertEquals(Duration.ofSeconds(Math.round(10 * 6_000 * 0.8 * 0.84 * 0.88)), option.manufacturing().time(),
                 "TE 20, Industry IV and Advanced Industry IV");
+    }
+
+    @Test
+    void withoutATypedBrokerFeeTheSellersFeeInJitaCounts() {
+        when(catalog.activity(RIFTER_BLUEPRINT, IndustryActivity.MANUFACTURING)).thenReturn(Optional.of(
+                manufacturing(RIFTER_BLUEPRINT, RIFTER, new TypeQuantity(TRITANIUM, 32_000))));
+        when(catalog.findSystem("Jita")).thenReturn(Optional.of(JITA));
+        when(prices.getUnitPrices()).thenReturn(Map.of(TRITANIUM, 4.0, RIFTER, 500_000.0));
+
+        Result result = industry.calculate(settings(RIFTER_BLUEPRINT, false, null));
+
+        double brokerFee = 0.03 - 0.003 * 4;
+        assertEquals("Varlax", result.selling().characterName());
+        assertEquals(0.075 * (1 - 0.44), result.selling().salesTax(), 1e-12);
+        assertEquals(brokerFee, result.selling().brokerFee(), 1e-12);
+        assertEquals(5_000_000 * (1 - 0.075 * (1 - 0.44) - brokerFee),
+                result.options().getFirst().sale().net(), 1e-6);
+        assertEquals(TradeHub.values().length, result.hubFees().size(), "the Markets tab gets every hub's fees");
     }
 
     @Test

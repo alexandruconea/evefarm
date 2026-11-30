@@ -5,7 +5,9 @@ import com.evefarm.model.Decryptor;
 import com.evefarm.model.IndustryActivity;
 import com.evefarm.model.InventionSource;
 import com.evefarm.model.OwnedSkill;
+import com.evefarm.model.SellingFees;
 import com.evefarm.model.SolarSystem;
+import com.evefarm.model.TradeHub;
 import com.evefarm.model.TypeQuantity;
 import com.evefarm.service.BuildPlanner.Plan;
 import com.evefarm.service.IndustryCalculator.Facility;
@@ -51,11 +53,11 @@ public final class IndustryService {
 
     public record Settings(int blueprintId, Long characterId, int runs, int me, int te, boolean includeInvention,
                            String systemName, Structure structure, Rig materialRig, Rig timeRig, double facilityTax,
-                           double brokerFee, BuildPlanner.Mode buildMode, int componentMe, int componentTe,
+                           Double brokerFee, BuildPlanner.Mode buildMode, int componentMe, int componentTe,
                            Map<Integer, Boolean> buildChoices, BuildPlanner.Surplus surplus, Stock stock) {
     }
 
-    public record SkillEffects(boolean assumed, boolean canBuild, boolean canInvent, int lines, double salesTax) {
+    public record SkillEffects(boolean assumed, boolean canBuild, boolean canInvent, int lines) {
     }
 
     public record Option(InventionSource relic, Decryptor decryptor, Invention invention,
@@ -72,7 +74,8 @@ public final class IndustryService {
     }
 
     public record Result(int productId, String productName, SolarSystem system, double manufacturingIndex,
-                         SkillEffects skills, boolean inventable, boolean invented, boolean reactionsAllowed,
+                         SkillEffects skills, SellingFees selling, Map<TradeHub, SellingFees> hubFees,
+                         boolean inventable, boolean invented, boolean reactionsAllowed,
                          double productPrice, Map<Integer, String> names, List<Option> options, int bestIndex) {
     }
 
@@ -81,14 +84,17 @@ public final class IndustryService {
     private final PriceService priceService;
     private final SkillService skillService;
     private final AssetService assetService;
+    private final SellingFeesService sellingFeesService;
 
     public IndustryService(IndustryCatalogService industryCatalogService, IndustryMarketService industryMarketService,
-                           PriceService priceService, SkillService skillService, AssetService assetService) {
+                           PriceService priceService, SkillService skillService, AssetService assetService,
+                           SellingFeesService sellingFeesService) {
         this.industryCatalogService = industryCatalogService;
         this.industryMarketService = industryMarketService;
         this.priceService = priceService;
         this.skillService = skillService;
         this.assetService = assetService;
+        this.sellingFeesService = sellingFeesService;
     }
 
     public Result calculate(Settings settings) {
@@ -116,7 +122,11 @@ public final class IndustryService {
         SkillEffects skills = new SkillEffects(levels == null,
                 levels == null || IndustryCalculator.hasSkills(manufacturing.skills(), level),
                 levels == null || invention == null || IndustryCalculator.hasSkills(invention.skills(), level),
-                IndustryCalculator.manufacturingLines(level), IndustryCalculator.salesTax(level));
+                IndustryCalculator.manufacturingLines(level));
+        Map<TradeHub, SellingFees> hubFees = sellingFeesService.sellerHubFees();
+        SellingFees jita = hubFees.get(TradeHub.JITA);
+        SellingFees selling = new SellingFees(jita.characterName(), jita.salesTax(),
+                settings.brokerFee() == null ? jita.brokerFee() : settings.brokerFee());
 
         Map<Integer, Optional<IndustryActivity>> producers = new HashMap<>();
         Function<Integer, Optional<IndustryActivity>> producer =
@@ -147,7 +157,7 @@ public final class IndustryService {
                 new Facility(Structure.REFINERY, Rig.NONE, Rig.NONE, facility.security(), settings.facilityTax()),
                 manufacturingIndex, costIndex(system, "reaction"), settings.componentMe(), settings.componentTe(),
                 level, reactionsAllowed, settings.buildMode(), settings.buildChoices(), settings.surplus(),
-                skills.salesTax() + settings.brokerFee());
+                selling.sellOrderRate());
         int reactionLines = IndustryCalculator.reactionLines(level);
         Map<Integer, Long> stock = switch (settings.stock()) {
             case NONE -> Map.of();
@@ -163,8 +173,7 @@ public final class IndustryService {
             Plan plan = BuildPlanner.plan(built.materials(), setup, skills.lines(), reactionLines);
             Plan stocked = BuildPlanner.withStock(built.materials(), setup, plan, stock, skills.lines(),
                     reactionLines);
-            options.add(option(null, null, null, built, plan, stocked, 0, productPrice, skills.salesTax(),
-                    settings));
+            options.add(option(null, null, null, built, plan, stocked, 0, productPrice, selling));
         } else {
             double inventionFee = IndustryCalculator.scienceJobFee(facility, manufacturing.materials(),
                     costIndex(system, "invention"), adjusted);
@@ -193,7 +202,7 @@ public final class IndustryService {
                     Plan stocked = BuildPlanner.withStock(built.materials(), setup, plan, stock, skills.lines(),
                             reactionLines);
                     options.add(option(source.relic() ? source : null, decryptor, invented, built, plan, stocked,
-                            invented.costPerRun() * settings.runs(), productPrice, skills.salesTax(), settings));
+                            invented.costPerRun() * settings.runs(), productPrice, selling));
                 }
             }
         }
@@ -205,8 +214,8 @@ public final class IndustryService {
         }
         Map<Integer, String> names = industryCatalogService.names(typeIds);
         return new Result(product.typeId(), names.getOrDefault(product.typeId(), "Type #" + product.typeId()), system,
-                manufacturingIndex, skills, inventionActivity != null, invention != null, reactionsAllowed,
-                productPrice, names, List.copyOf(options), best);
+                manufacturingIndex, skills, selling, Map.copyOf(hubFees), inventionActivity != null,
+                invention != null, reactionsAllowed, productPrice, names, List.copyOf(options), best);
     }
 
     private double costIndex(SolarSystem system, String activity) {
@@ -215,8 +224,8 @@ public final class IndustryService {
 
     private static Option option(InventionSource relic, Decryptor decryptor, Invention invention,
                                  Manufacturing built, Plan plan, Plan stocked, double inventionCost,
-                                 double productPrice, double salesTax, Settings settings) {
-        Sale sale = IndustryCalculator.sell(built.units(), productPrice, salesTax, settings.brokerFee());
+                                 double productPrice, SellingFees selling) {
+        Sale sale = IndustryCalculator.sell(built.units(), productPrice, selling.salesTax(), selling.brokerFee());
         double totalCost = plan.materialsCost() + built.jobFee() + inventionCost;
         double profit = sale.net() - totalCost;
         double toSpend = stocked.purchaseCost() + stocked.jobFees() + built.jobFee() + inventionCost;

@@ -3,8 +3,11 @@ package com.evefarm.ui;
 import com.evefarm.AppContext;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.BlueprintChoice;
+import com.evefarm.model.CharacterRole;
 import com.evefarm.model.EveCharacter;
+import com.evefarm.model.SellingFees;
 import com.evefarm.model.SolarSystem;
+import com.evefarm.model.TradeHub;
 import com.evefarm.model.TypeQuantity;
 import com.evefarm.service.BuildPlanner;
 import com.evefarm.service.BuildPlanner.Plan;
@@ -14,10 +17,12 @@ import com.evefarm.service.IndustryCalculator.MaterialLine;
 import com.evefarm.service.IndustryCalculator.Rig;
 import com.evefarm.service.IndustryCalculator.Structure;
 import com.evefarm.service.IndustryService;
+import com.evefarm.service.TradeHubService;
 import com.evefarm.ui.column.ColumnCopySupport;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -34,7 +39,10 @@ import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import javax.swing.Timer;
+import javax.swing.table.TableCellRenderer;
+import javax.swing.table.TableRowSorter;
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
@@ -46,14 +54,17 @@ import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 public final class IndustryPanel extends TabPanel {
@@ -64,6 +75,7 @@ public final class IndustryPanel extends TabPanel {
     private static final String BUILD_KEY = "industryBuildOrBuy";
     private static final String SHOPPING_KEY = "industryShoppingList";
     private static final String CHAIN_KEY = "industryChain";
+    private static final String MARKETS_KEY = "industryTradeHubs";
     private static final int SYSTEM_SUGGESTIONS = 12;
     private static final int DEFAULT_COMPONENT_ME = 10;
     private static final int DEFAULT_COMPONENT_TE = 20;
@@ -87,6 +99,8 @@ public final class IndustryPanel extends TabPanel {
     private final JSpinner taxSpinner = percentSpinner(0);
     private final JLabel salesTaxLabel = new JLabel("-");
     private final JSpinner brokerSpinner = percentSpinner(1.5);
+    private final JLabel sellerLabel = UiColors.mutedLabel(" ");
+    private final JButton brokerResetButton = new JButton(Icons.REFRESH);
     private final JLabel hintLabel = new JLabel(" ");
     private final IndustryMaterialsTableModel materialsModel = new IndustryMaterialsTableModel();
     private final JTable materialsTable = new JTable(materialsModel);
@@ -95,7 +109,7 @@ public final class IndustryPanel extends TabPanel {
     private final ShoppingListTableModel shoppingModel = new ShoppingListTableModel();
     private final JTable shoppingTable = new JTable(shoppingModel);
     private final ChainTableModel chainModel = new ChainTableModel();
-    private final JTable chainTable = new JTable(chainModel);
+    private final ChainTable chainTable = new ChainTable(chainModel);
     private final JComboBox<BuildPlanner.Surplus> surplusCombo = new JComboBox<>(BuildPlanner.Surplus.values());
     private final JSpinner componentMeSpinner =
             new JSpinner(new SpinnerNumberModel(DEFAULT_COMPONENT_ME, 0, IndustryCalculator.MAX_ME, 1));
@@ -106,6 +120,19 @@ public final class IndustryPanel extends TabPanel {
     private final JTable decryptorTable = new JTable(decryptorModel);
     private final JPanel inventionPanel = new JPanel(new BorderLayout(0, 4));
     private final JPanel chainPanel = new JPanel(new BorderLayout(0, 4));
+    private final TradeHubTableModel marketsModel = new TradeHubTableModel();
+    private final JTable marketsTable = new JTable(marketsModel) {
+        @Override
+        public Component prepareRenderer(TableCellRenderer renderer, int row, int column) {
+            Component cell = super.prepareRenderer(renderer, row, column);
+            boolean best = convertRowIndexToModel(row) == bestMarket;
+            cell.setFont(best ? getFont().deriveFont(Font.BOLD) : getFont());
+            return cell;
+        }
+    };
+    private final JLabel marketsAdvice = new JLabel(" ");
+    private final JPanel marketsPanel = new JPanel(new BorderLayout(0, 4));
+    private final AtomicInteger marketsGeneration = new AtomicInteger();
     private final JTabbedPane productionTabs = new JTabbedPane();
     private final JButton multibuyButton = new JButton("Copy for Multibuy", Icons.CLIPBOARD);
     private final IndustryResultCard resultCard = new IndustryResultCard();
@@ -118,8 +145,13 @@ public final class IndustryPanel extends TabPanel {
     private int ownMe;
     private int ownTe;
     private int calculatedRuns;
+    private List<TradeHubService.Market> markets = List.of();
+    private String marketsFor;
+    private Instant marketsRead = Instant.EPOCH;
+    private int bestMarket = -1;
     private boolean catalogLoading;
     private boolean loading;
+    private boolean brokerFeeTyped;
 
     public IndustryPanel(AppContext appContext) {
         this.appContext = appContext;
@@ -149,7 +181,10 @@ public final class IndustryPanel extends TabPanel {
             settings.getEnum(SettingsDao.INDUSTRY_STOCK, IndustryService.Stock.class)
                     .ifPresent(stockCombo::setSelectedItem);
             taxSpinner.setValue(savedPercent(SettingsDao.INDUSTRY_FACILITY_TAX, 0));
-            brokerSpinner.setValue(savedPercent(SettingsDao.INDUSTRY_BROKER_FEE, 1.5));
+            brokerFeeTyped = "true".equals(settings.getOrDefault(SettingsDao.INDUSTRY_BROKER_FEE_TYPED, ""));
+            if (brokerFeeTyped) {
+                brokerSpinner.setValue(savedPercent(SettingsDao.INDUSTRY_BROKER_FEE, 1.5));
+            }
             buildCombo.setSelectedItem(settings.getEnum(SettingsDao.INDUSTRY_BUILD_COMPONENTS, BuildPlanner.Mode.class)
                     .orElse("false".equals(settings.getOrDefault(SettingsDao.INDUSTRY_BUILD_COMPONENTS, ""))
                             ? BuildPlanner.Mode.BUY : BuildPlanner.Mode.CHEAPER));
@@ -178,6 +213,16 @@ public final class IndustryPanel extends TabPanel {
                 componentMeSpinner, componentTeSpinner)) {
             spinner.addChangeListener(e -> changed());
         }
+        brokerSpinner.addChangeListener(e -> {
+            if (!loading && !brokerFeeTyped) {
+                typeBrokerFee(true);
+            }
+        });
+        brokerResetButton.addActionListener(e -> {
+            typeBrokerFee(false);
+            changed();
+        });
+        brokerResetButton.setVisible(brokerFeeTyped);
         inventionCheck.addActionListener(e -> changed());
         buildCombo.addActionListener(e -> {
             buildChoices.clear();
@@ -208,10 +253,16 @@ public final class IndustryPanel extends TabPanel {
         ColumnCopySupport.install(buildTable, buildModel);
         surplusCombo.addActionListener(e -> changed());
         stockCombo.addActionListener(e -> changed());
-        SortableTables.withColumnChooser(chainTable, chainModel, CHAIN_KEY, appContext.tableColumnStateDao);
+        TableRowSorter<ChainTableModel> chainSorter = SortableTables.withColumnChooser(chainTable, chainModel,
+                CHAIN_KEY, appContext.tableColumnStateDao);
+        for (int column = 0; column < chainModel.getColumnCount(); column++) {
+            chainSorter.setSortable(column, false);
+        }
         ColumnCopySupport.install(chainTable, chainModel);
         SortableTables.withColumnChooser(shoppingTable, shoppingModel, SHOPPING_KEY, appContext.tableColumnStateDao);
         ColumnCopySupport.install(shoppingTable, shoppingModel);
+        SortableTables.withColumnChooser(marketsTable, marketsModel, MARKETS_KEY, appContext.tableColumnStateDao);
+        ColumnCopySupport.install(marketsTable, marketsModel);
         decryptorTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         SortableTables.withColumnChooser(decryptorTable, decryptorModel, DECRYPTORS_KEY,
                 appContext.tableColumnStateDao);
@@ -255,15 +306,27 @@ public final class IndustryPanel extends TabPanel {
     @Override
     public void refreshCharacterFilter() {
         reloadCharacters(true);
+        changed();
     }
 
-    private void reloadCharacters(boolean selectMain) {
+    private void reloadCharacters(boolean selectIndustryCharacter) {
         loading = true;
         try {
-            characterCombo.reload(selectMain);
+            if (selectIndustryCharacter) {
+                characterCombo.reload(appContext.characterService.characterFor(CharacterRole.INDUSTRY)
+                        .map(EveCharacter::characterName).orElse(null));
+            } else {
+                characterCombo.reload(false);
+            }
         } finally {
             loading = false;
         }
+    }
+
+    private void typeBrokerFee(boolean typed) {
+        brokerFeeTyped = typed;
+        appContext.settingsDao.set(SettingsDao.INDUSTRY_BROKER_FEE_TYPED, String.valueOf(typed));
+        brokerResetButton.setVisible(typed);
     }
 
     private void loadCatalog() {
@@ -358,7 +421,7 @@ public final class IndustryPanel extends TabPanel {
                 ownMe, ownTe, inventionCheck.isSelected(),
                 systemField.getText(), (Structure) structureCombo.getSelectedItem(),
                 (Rig) materialRigCombo.getSelectedItem(), (Rig) timeRigCombo.getSelectedItem(),
-                percent(taxSpinner), percent(brokerSpinner), buildMode(),
+                percent(taxSpinner), brokerFeeTyped ? percent(brokerSpinner) : null, buildMode(),
                 (Integer) componentMeSpinner.getValue(), (Integer) componentTeSpinner.getValue(),
                 Map.copyOf(buildChoices), (BuildPlanner.Surplus) surplusCombo.getSelectedItem(),
                 (IndustryService.Stock) stockCombo.getSelectedItem());
@@ -427,7 +490,7 @@ public final class IndustryPanel extends TabPanel {
         } else {
             warn(String.join("  ", notes));
         }
-        salesTaxLabel.setText(String.format(Locale.US, "%.2f%%", skills.salesTax() * 100));
+        showSelling(calculated);
         showInventionTab(calculated.invented());
         inventionCheck.setEnabled(calculated.inventable());
         decryptorModel.setRows(calculated.invented() ? calculated.options() : List.of());
@@ -439,11 +502,30 @@ public final class IndustryPanel extends TabPanel {
         showOption();
     }
 
+    private void showSelling(IndustryService.Result calculated) {
+        SellingFees selling = calculated.selling();
+        SellingFees inJita = calculated.hubFees().get(TradeHub.JITA);
+        String seller = selling.characterName() == null ? "skills at level IV" : selling.characterName();
+        salesTaxLabel.setText(String.format(Locale.US, "%.2f%%", selling.salesTax() * 100));
+        sellerLabel.setText(seller);
+        brokerResetButton.setToolTipText(String.format(Locale.US, "Use %s's broker fee in Jita 4-4 again: %.2f%%",
+                seller, inJita.brokerFee() * 100));
+        if (!brokerFeeTyped) {
+            loading = true;
+            try {
+                brokerSpinner.setValue(Math.round(selling.brokerFee() * 100_000) / 1_000.0);
+            } finally {
+                loading = false;
+            }
+        }
+    }
+
     private void showInventionTab(boolean shown) {
         int index = productionTabs.indexOfComponent(inventionPanel);
         if (shown && index < 0) {
-            productionTabs.addTab("Invention", null, inventionPanel, "Click a decryptor to see its materials and "
-                    + "numbers. The most profitable one is chosen for you.");
+            productionTabs.insertTab("Invention", null, inventionPanel, "Click a decryptor to see its materials and "
+                    + "numbers. The most profitable one is chosen for you.",
+                    productionTabs.indexOfComponent(marketsPanel));
         } else if (!shown && index >= 0) {
             productionTabs.removeTabAt(index);
         }
@@ -477,39 +559,92 @@ public final class IndustryPanel extends TabPanel {
         showChain(option);
         showEfficiency(option.invention());
         resultCard.show(result, option);
+        if (productionTabs.getSelectedComponent() == marketsPanel) {
+            loadMarkets();
+        }
+    }
+
+    private void loadMarkets() {
+        if (result == null) {
+            marketsAdvice.setText("Choose a blueprint to see where its product sells best.");
+            return;
+        }
+        int typeId = result.productId();
+        Long systemId = result.system() == null ? null : result.system().systemId();
+        String key = marketsKey();
+        if (key.equals(marketsFor) && marketsRead.plus(TradeHubService.ORDERS_MAX_AGE).isAfter(Instant.now())) {
+            showMarkets();
+            return;
+        }
+        marketsAdvice.setText("Reading the markets of Jita, Amarr, Dodixie, Hek and Rens...");
+        BackgroundLoader.load(marketsGeneration, () -> appContext.tradeHubService.markets(typeId, systemId),
+                read -> {
+                    markets = read;
+                    marketsFor = key;
+                    marketsRead = Instant.now();
+                    showMarkets();
+                }, "the trade hub markets",
+                failure -> marketsAdvice.setText("Couldn't read the markets of the trade hubs - see the log."));
+    }
+
+    private String marketsKey() {
+        return result.productId() + ":" + (result.system() == null ? null : result.system().systemId());
+    }
+
+    private void showMarkets() {
+        if (result == null || !marketsKey().equals(marketsFor)) {
+            return;
+        }
+        IndustryService.Option option = result.options().get(shownOption);
+        long units = option.manufacturing().units();
+        List<TradeHubService.Row> rows = TradeHubService.rows(markets, units, option.totalCost(), result.hubFees());
+        Optional<TradeHubService.Best> best = TradeHubService.best(rows);
+        bestMarket = best.map(chosen -> rows.indexOf(chosen.row())).orElse(-1);
+        marketsModel.setRows(rows);
+        TableStyler.packColumns(marketsTable);
+        marketsAdvice.setText(TradeHubTableModel.advice(rows, best, units, result.productName()));
     }
 
     private void showChain(IndustryService.Option option) {
         Plan stocked = option.stocked();
-        List<ChainTableModel.Row> rows = new ArrayList<>();
+        Map<Integer, Integer> stepOf = new HashMap<>();
         int number = 2;
+        for (BuildPlanner.Step step : stocked.steps()) {
+            for (BuildPlanner.Component job : step.jobs()) {
+                stepOf.put(job.typeId(), number);
+            }
+            number++;
+        }
+        Map<Integer, BuildPlanner.Purchase> bought = stocked.shopping().stream()
+                .collect(Collectors.toMap(BuildPlanner.Purchase::typeId, purchase -> purchase, (a, b) -> a));
+        Function<List<TypeQuantity>, List<ChainTableModel.Input>> inputs = materials -> materials.stream()
+                .map(material -> new ChainTableModel.Input(material.typeId(), name(material.typeId()),
+                        material.quantity(), ChainTableModel.source(stepOf.get(material.typeId()),
+                        bought.get(material.typeId()), stocked.component(material.typeId()).orElse(null))))
+                .toList();
+        List<ChainTableModel.Job> jobs = new ArrayList<>();
+        number = 2;
         for (BuildPlanner.Step step : stocked.steps()) {
             String label = String.format(Locale.US, "Step %d · %s", number++,
                     PlanTableModel.formatDuration(step.time()));
             for (BuildPlanner.Component job : step.jobs()) {
-                rows.add(new ChainTableModel.Row(label, job.typeId(), name(job.typeId()),
+                jobs.add(new ChainTableModel.Job(label, job.typeId(), name(job.typeId()),
                         job.reaction() ? "Reaction" : "Manufacturing", job.runs(), job.produced(), job.needed(),
-                        job.fromStock(), job.surplus(), job.time(), uses(job.inputs())));
+                        job.fromStock(), job.surplus(), job.time(), inputs.apply(job.inputs())));
             }
         }
         IndustryCalculator.Manufacturing main = option.manufacturing();
-        rows.add(new ChainTableModel.Row(String.format(Locale.US, "Step %d · final", number), result.productId(),
+        jobs.add(new ChainTableModel.Job(String.format(Locale.US, "Step %d · final", number), result.productId(),
                 result.productName(), "Manufacturing", calculatedRuns, main.units(), main.units(), 0, 0, main.time(),
-                uses(option.plan().materials().stream().map(line -> new TypeQuantity(line.typeId(), line.quantity()))
-                        .toList())));
-        chainModel.setRows(rows);
+                inputs.apply(option.plan().materials().stream()
+                        .map(line -> new TypeQuantity(line.typeId(), line.quantity())).toList())));
+        chainModel.setJobs(jobs);
         TableStyler.packColumns(chainTable);
         long toBuy = stocked.shopping().stream().filter(purchase -> purchase.toBuy() > 0).count();
         String first = toBuy == 0 ? "Step 1: nothing to buy, your stock covers it."
                 : "Step 1: buy the " + items(toBuy) + " of the Shopping list.";
         productionTabs.setToolTipTextAt(productionTabs.indexOfComponent(chainPanel),
                 first + " Then run the steps in order - the jobs of one step run side by side.");
-    }
-
-    private String uses(List<TypeQuantity> inputs) {
-        return inputs.stream()
-                .map(input -> String.format(Locale.US, "%,d %s", input.quantity(), name(input.typeId())))
-                .collect(Collectors.joining(", "));
     }
 
     private String name(int typeId) {
@@ -576,9 +711,19 @@ public final class IndustryPanel extends TabPanel {
         systemLabel.setToolTipText("The system's security status and manufacturing cost index");
         materialRigCombo.setToolTipText("The structure's material efficiency rig for this kind of item");
         timeRigCombo.setToolTipText("The structure's time efficiency rig for this kind of item");
-        salesTaxLabel.setToolTipText("7.5% less 11% for each level of Accounting");
-        brokerSpinner.setToolTipText("NPC stations: 3% less 0.3% for each level of Broker Relations and less with "
-                + "standings. Set it to 0 if you sell to buy orders");
+        characterCombo.setToolTipText("Whose skills build and invent it. Choose your industry character in "
+                + "Characters");
+        salesTaxLabel.setToolTipText("Your selling character's sales tax: 7.5% less 11% for each level of "
+                + "Accounting");
+        brokerSpinner.setToolTipText("Your selling character's broker fee in Jita 4-4: 3% less 0.3% for each level "
+                + "of Broker Relations, and less with standings with the Caldari Navy and the Caldari State. Type "
+                + "another for where you sell, such as a player structure");
+        sellerLabel.setToolTipText("Your selling character, chosen in Characters. Its sales tax and broker fee "
+                + "count here and in the Markets tab");
+        sellerLabel.putClientProperty("html.disable", Boolean.TRUE);
+        brokerResetButton.putClientProperty("JButton.buttonType", "toolBarButton");
+        brokerResetButton.setMargin(new Insets(0, 2, 0, 2));
+        brokerResetButton.setFocusable(false);
 
         JPanel blueprintHeader = new JPanel(new BorderLayout(12, 0));
         blueprintHeader.setOpaque(false);
@@ -609,22 +754,36 @@ public final class IndustryPanel extends TabPanel {
         place(form, runsRow, 1, row++, 3);
         place(form, inventionCheck, 0, row++, 4);
         field(form, "Components", buildCombo, 0, row++, 3);
-        field(form, "Stock", stockCombo, 0, row++, 3);
+        field(form, "Stock", stockCombo, 0, row, 3);
 
-        place(form, heading("Facility"), 0, row++, 4);
-        field(form, "System", systemField, 0, row, 1);
-        place(form, systemLabel, 2, row++, 2);
-        field(form, "Built in", structureCombo, 0, row, 1);
-        field(form, "Facility tax %", taxSpinner, 2, row++, 1);
-        field(form, "Material rig", materialRigCombo, 0, row, 1);
-        field(form, "Time rig", timeRigCombo, 2, row++, 1);
-
-        place(form, heading("Selling"), 0, row++, 4);
-        field(form, "Broker fee %", brokerSpinner, 0, row, 1);
-        field(form, "Sales tax", salesTaxLabel, 2, row, 1);
+        JPanel facility = new JPanel(new GridBagLayout());
+        row = 0;
+        field(facility, "System", systemField, 0, row++, 1);
+        GridBagConstraints underSystem = new GridBagConstraints();
+        underSystem.gridx = 1;
+        underSystem.gridy = row++;
+        underSystem.anchor = GridBagConstraints.WEST;
+        underSystem.insets = new Insets(0, 2, 4, 10);
+        facility.add(systemLabel, underSystem);
+        field(facility, "Built in", structureCombo, 0, row++, 1);
+        field(facility, "Facility tax %", taxSpinner, 0, row++, 1);
+        field(facility, "Material rig", materialRigCombo, 0, row++, 1);
+        field(facility, "Time rig", timeRigCombo, 0, row++, 1);
+        place(facility, heading("Selling", sellerLabel, brokerResetButton), 0, row++, 2);
+        JPanel sellingRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        sellingRow.setOpaque(false);
+        sellingRow.add(brokerSpinner);
+        sellingRow.add(Box.createHorizontalStrut(14));
+        sellingRow.add(UiColors.mutedLabel("Sales tax"));
+        sellingRow.add(Box.createHorizontalStrut(8));
+        sellingRow.add(salesTaxLabel);
+        place(facility, UiColors.mutedLabel("Broker fee %"), 0, row, 1);
+        place(facility, sellingRow, 1, row, 1);
 
         JPanel blueprintSection = new KeepsItsSize(new BorderLayout());
         blueprintSection.add(section("Blueprint", form), BorderLayout.CENTER);
+        JPanel facilitySection = new KeepsItsSize(new BorderLayout());
+        facilitySection.add(section("Facility", facility), BorderLayout.CENTER);
         JPanel resultSection = new JPanel(new BorderLayout(0, 6));
         resultSection.add(bold(new JLabel("Result")), BorderLayout.NORTH);
         resultSection.add(resultCard.component(), BorderLayout.CENTER);
@@ -632,7 +791,8 @@ public final class IndustryPanel extends TabPanel {
         JPanel cards = new JPanel(new GridBagLayout());
         cards.setBorder(BorderFactory.createEmptyBorder(8, 8, 0, 8));
         column(cards, blueprintSection, 0, 0);
-        column(cards, resultSection, 1, 1);
+        column(cards, facilitySection, 1, 0);
+        column(cards, resultSection, 2, 1);
 
         hintLabel.setBorder(BorderFactory.createEmptyBorder(8, 10, 2, 8));
         hintLabel.setIconTextGap(8);
@@ -665,11 +825,33 @@ public final class IndustryPanel extends TabPanel {
                 + "the price you pay for each and whether you build it or buy it");
         productionTabs.addTab("Build or buy", null, buildPanel, "Every item you could make, with its market price "
                 + "and build cost. Tick Build to make an item yourself.");
+        JButton expandAll = new JButton("Expand all", Icons.DROPDOWN);
+        expandAll.setToolTipText("Show what every job uses");
+        expandAll.addActionListener(e -> chainTable.setAllExpanded(true));
+        JButton collapseAll = new JButton("Collapse all", Icons.EXPAND);
+        collapseAll.setToolTipText("Show only the jobs");
+        collapseAll.addActionListener(e -> chainTable.setAllExpanded(false));
+        JPanel chainHeader = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
+        chainHeader.add(expandAll);
+        chainHeader.add(collapseAll);
+        chainHeader.add(UiColors.mutedLabel("Click the arrow, or double-click a job, to see what it uses"));
+        chainPanel.add(chainHeader, BorderLayout.NORTH);
         chainPanel.add(new JScrollPane(chainTable), BorderLayout.CENTER);
         productionTabs.addTab("Chain", null, chainPanel, "The order to build in: buy the Shopping list, then run "
                 + "the steps in order - the jobs of one step run side by side.");
+        marketsAdvice.setBorder(BorderFactory.createEmptyBorder(4, 8, 2, 8));
+        marketsAdvice.putClientProperty("html.disable", Boolean.TRUE);
+        marketsPanel.add(marketsAdvice, BorderLayout.NORTH);
+        marketsPanel.add(new JScrollPane(marketsTable), BorderLayout.CENTER);
         productionTabs.addTab("Shopping list", null, shoppingPanel, "Everything you still need to buy. In Stock is "
                 + "what your characters already have - choose it in Stock.");
+        productionTabs.addTab("Markets", null, marketsPanel, "What it sells for in Jita, Amarr, Dodixie, Hek and "
+                + "Rens, and where selling what you build pays most. Read from EVE every 5 minutes.");
+        productionTabs.addChangeListener(e -> {
+            if (productionTabs.getSelectedComponent() == marketsPanel) {
+                loadMarkets();
+            }
+        });
         JPanel production = new JPanel(new BorderLayout());
         production.setBorder(BorderFactory.createEmptyBorder(2, 8, 8, 8));
         production.add(productionTabs, BorderLayout.CENTER);
@@ -698,15 +880,20 @@ public final class IndustryPanel extends TabPanel {
         hintLabel.setText(text);
     }
 
-    private static JPanel heading(String title) {
-        JLabel label = bold(new JLabel(title));
-        JPanel heading = new JPanel(new BorderLayout());
+    private static JPanel heading(String title, JComponent... after) {
+        JPanel heading = new JPanel();
+        heading.setLayout(new BoxLayout(heading, BoxLayout.X_AXIS));
         heading.setOpaque(false);
         heading.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0),
                         BorderFactory.createMatteBorder(1, 0, 0, 0, IndustryResultCard.faintLine())),
                 BorderFactory.createEmptyBorder(8, 0, 0, 0)));
-        heading.add(label, BorderLayout.CENTER);
+        heading.add(bold(new JLabel(title)));
+        for (JComponent component : after) {
+            heading.add(Box.createHorizontalStrut(8));
+            heading.add(component);
+        }
+        heading.add(Box.createHorizontalGlue());
         return heading;
     }
 

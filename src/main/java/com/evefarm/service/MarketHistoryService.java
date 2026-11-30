@@ -44,9 +44,13 @@ public final class MarketHistoryService {
     }
 
     public Map<Integer, Double> dailyVolumes(Collection<Integer> typeIds) {
+        return dailyVolumes(THE_FORGE, typeIds);
+    }
+
+    public Map<Integer, Double> dailyVolumes(long regionId, Collection<Integer> typeIds) {
         Instant now = clock.instant();
         Instant refreshed = lastRefresh(now);
-        Map<Integer, Double> volumes = new HashMap<>(dailyVolumeDao.findFetchedSince(THE_FORGE, typeIds, refreshed));
+        Map<Integer, Double> volumes = new HashMap<>(dailyVolumeDao.findFetchedSince(regionId, typeIds, refreshed));
         List<Integer> missing = typeIds.stream().distinct().filter(typeId -> !volumes.containsKey(typeId)).toList();
         if (missing.isEmpty()) {
             return volumes;
@@ -55,17 +59,18 @@ public final class MarketHistoryService {
         Map<Integer, Double> fetched = new ConcurrentHashMap<>();
         try (ExecutorService executor = Executors.newFixedThreadPool(PARALLEL_REQUESTS)) {
             for (int typeId : missing) {
-                executor.submit(() -> fetch(typeId, lastDay).ifPresent(volume -> fetched.put(typeId, volume)));
+                executor.submit(() -> fetch(regionId, typeId, lastDay)
+                        .ifPresent(volume -> fetched.put(typeId, volume)));
             }
         }
-        dailyVolumeDao.save(THE_FORGE, fetched, now);
+        dailyVolumeDao.save(regionId, fetched, now);
         volumes.putAll(fetched);
         return volumes;
     }
 
-    private Optional<Double> fetch(int typeId, LocalDate lastDay) {
+    private Optional<Double> fetch(long regionId, int typeId, LocalDate lastDay) {
         try {
-            return Optional.of(dailyVolume(marketsApi.listRegionHistory(THE_FORGE, typeId), lastDay));
+            return Optional.of(dailyVolume(marketsApi.listRegionHistory(regionId, typeId), lastDay));
         } catch (EsiException e) {
             if (e.statusCode() == 400 || e.statusCode() == 404 || e.statusCode() == 422) {
                 return Optional.of(0.0);

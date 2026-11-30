@@ -50,6 +50,8 @@ public final class Icons {
     public static final Icon ARCHIVE = icon("box-archive", Tone.NEUTRAL);
     public static final Icon DROPDOWN = FontAwesome.icon("chevron-down", Tone.NEUTRAL::color, DROPDOWN_SIZE,
             DROPDOWN_SIZE, SIZE);
+    public static final Icon EXPAND = FontAwesome.icon("chevron-right", Tone.NEUTRAL::color, DROPDOWN_SIZE,
+            DROPDOWN_SIZE, SIZE);
     public static final Icon CHART = icon("chart-line", Tone.NEUTRAL);
     public static final Icon NOTEBOOK = icon("book", Tone.NEUTRAL);
     public static final Icon CLIPBOARD = icon("clipboard", Tone.NEUTRAL);

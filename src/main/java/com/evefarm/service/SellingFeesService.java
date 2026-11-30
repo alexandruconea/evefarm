@@ -1,22 +1,25 @@
 package com.evefarm.service;
 
-import com.evefarm.model.EveCharacter;
+import com.evefarm.model.CharacterRole;
 import com.evefarm.model.LpNetValues;
 import com.evefarm.model.LpOfferRow;
 import com.evefarm.model.OwnedSkill;
 import com.evefarm.model.SellingFees;
 import com.evefarm.model.StandingRow;
+import com.evefarm.model.TradeHub;
 
-import java.util.List;
+import java.util.EnumMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.IntUnaryOperator;
 import java.util.stream.Collectors;
 
 public final class SellingFeesService {
 
-    static final long JITA_STATION_CORPORATION = 1000035L;
-    static final long JITA_STATION_FACTION = 500001L;
     static final int ASSUMED_LEVEL = 4;
+
+    private record Seller(String name, IntUnaryOperator level, Map<Long, Double> standings) {
+    }
 
     private final CharacterService characterService;
     private final SkillService skillService;
@@ -29,16 +32,37 @@ public final class SellingFeesService {
         this.standingService = standingService;
     }
 
-    public SellingFees mainCharacterFees() {
-        List<EveCharacter> characters = characterService.listCharactersMainFirst();
-        if (characters.isEmpty()) {
-            return fees(null, skillId -> ASSUMED_LEVEL, Map.of());
+    public SellingFees sellerFees() {
+        return fees(seller(), TradeHub.JITA);
+    }
+
+    public Map<TradeHub, SellingFees> sellerHubFees() {
+        Seller seller = seller();
+        Map<TradeHub, SellingFees> fees = new EnumMap<>(TradeHub.class);
+        for (TradeHub hub : TradeHub.values()) {
+            fees.put(hub, fees(seller, hub));
         }
-        EveCharacter seller = characters.getFirst();
-        return characterFees(seller.characterId(), seller.characterName());
+        return fees;
+    }
+
+    public Optional<SellingFees> chosenSellerFees() {
+        return characterService.roleCharacterId(CharacterRole.SELLING)
+                .flatMap(id -> characterService.listCharacters().stream()
+                        .filter(character -> character.characterId() == id).findFirst())
+                .map(seller -> characterFees(seller.characterId(), seller.characterName()));
     }
 
     public SellingFees characterFees(long characterId, String characterName) {
+        return fees(seller(characterId, characterName), TradeHub.JITA);
+    }
+
+    private Seller seller() {
+        return characterService.characterFor(CharacterRole.SELLING)
+                .map(character -> seller(character.characterId(), character.characterName()))
+                .orElseGet(() -> new Seller(null, skillId -> ASSUMED_LEVEL, Map.of()));
+    }
+
+    private Seller seller(long characterId, String characterName) {
         Map<Integer, Integer> levels = skillService.skills(characterId)
                 .map(skills -> skills.skills().stream()
                         .collect(Collectors.toMap(OwnedSkill::skillId, OwnedSkill::activeLevel, (a, b) -> a)))
@@ -46,14 +70,19 @@ public final class SellingFeesService {
         Map<Long, Double> standings = standingService.getRows().stream()
                 .filter(row -> row.characterId() == characterId)
                 .collect(Collectors.toMap(StandingRow::fromId, StandingRow::standing, (a, b) -> a));
-        return fees(characterName, skillId -> levels == null ? ASSUMED_LEVEL : levels.getOrDefault(skillId, 0),
-                standings);
+        return new Seller(characterName,
+                skillId -> levels == null ? ASSUMED_LEVEL : levels.getOrDefault(skillId, 0), standings);
     }
 
-    static SellingFees fees(String characterName, IntUnaryOperator level, Map<Long, Double> standings) {
+    private static SellingFees fees(Seller seller, TradeHub hub) {
+        return fees(seller.name(), seller.level(), seller.standings(), hub);
+    }
+
+    static SellingFees fees(String characterName, IntUnaryOperator level, Map<Long, Double> standings,
+                            TradeHub hub) {
         return new SellingFees(characterName, IndustryCalculator.salesTax(level),
-                IndustryCalculator.brokerFee(level, standings.getOrDefault(JITA_STATION_FACTION, 0.0),
-                        standings.getOrDefault(JITA_STATION_CORPORATION, 0.0)));
+                IndustryCalculator.brokerFee(level, standings.getOrDefault(hub.factionId(), 0.0),
+                        standings.getOrDefault(hub.corporationId(), 0.0)));
     }
 
     public static LpOfferRow afterFees(LpOfferRow row, SellingFees fees) {

@@ -7,6 +7,7 @@ import com.evefarm.esi.dto.MarketOrderDto;
 import com.evefarm.model.LpOfferRow;
 import com.evefarm.model.LpRequiredItem;
 import com.evefarm.model.SellingFees;
+import com.evefarm.model.TradeHub;
 import com.evefarm.service.LpOfferDepthService.JitaOrders;
 import com.evefarm.service.LpOfferDepthService.Purchase;
 import com.evefarm.service.LpOfferDepthService.Result;
@@ -31,8 +32,8 @@ import static org.mockito.Mockito.when;
 class LpOfferDepthServiceTest {
 
     private static final long FORGE = MarketHistoryService.THE_FORGE;
-    private static final long JITA_4_4 = LpOfferDepthService.JITA_4_4;
-    private static final long JITA = LpOfferDepthService.JITA;
+    private static final long JITA_4_4 = TradeHub.JITA.stationId();
+    private static final long JITA = TradeHub.JITA.systemId();
     private static final long JITA_OTHER_STATION = 60_003_466L;
     private static final long PERIMETER_STATION = 60_000_358L;
     private static final long PERIMETER = 30_000_144L;
@@ -156,16 +157,16 @@ class LpOfferDepthServiceTest {
     void onlyBuyOrdersThatReachJita44Count() {
         Map<Long, Integer> jumps = Map.of(PERIMETER, 1, URLEN, 2);
 
-        assertTrue(LpOfferDepthService.reachesJita44(buy(1, 1, 1, JITA_4_4, "station", 1L), jumps));
-        assertTrue(LpOfferDepthService.reachesJita44(buy(2, 1, 1, PERIMETER_STATION, "region", 1L), jumps));
-        assertTrue(LpOfferDepthService.reachesJita44(buy(3, 1, 1, JITA_OTHER_STATION, "solarsystem", 1L), jumps));
-        assertTrue(LpOfferDepthService.reachesJita44(buy(4, 1, 1, JITA_OTHER_STATION, "5", 1L), jumps));
-        assertTrue(LpOfferDepthService.reachesJita44(buy(5, 1, 1, PERIMETER_STATION, "1", 1L), jumps));
-        assertTrue(LpOfferDepthService.reachesJita44(buy(6, 1, 1, URLEN_STATION, "2", 1L), jumps));
-        assertFalse(LpOfferDepthService.reachesJita44(buy(7, 1, 1, URLEN_STATION, "1", 1L), jumps));
-        assertFalse(LpOfferDepthService.reachesJita44(buy(8, 1, 1, JITA_OTHER_STATION, "station", 1L), jumps));
-        assertFalse(LpOfferDepthService.reachesJita44(buy(9, 1, 1, PERIMETER_STATION, "solarsystem", 1L), jumps));
-        assertFalse(LpOfferDepthService.reachesJita44(buy(10, 1, 1, PERIMETER_STATION, "5", 1L), Map.of()));
+        assertTrue(HubMarket.reaches(buy(1, 1, 1, JITA_4_4, "station", 1L), TradeHub.JITA, jumps));
+        assertTrue(HubMarket.reaches(buy(2, 1, 1, PERIMETER_STATION, "region", 1L), TradeHub.JITA, jumps));
+        assertTrue(HubMarket.reaches(buy(3, 1, 1, JITA_OTHER_STATION, "solarsystem", 1L), TradeHub.JITA, jumps));
+        assertTrue(HubMarket.reaches(buy(4, 1, 1, JITA_OTHER_STATION, "5", 1L), TradeHub.JITA, jumps));
+        assertTrue(HubMarket.reaches(buy(5, 1, 1, PERIMETER_STATION, "1", 1L), TradeHub.JITA, jumps));
+        assertTrue(HubMarket.reaches(buy(6, 1, 1, URLEN_STATION, "2", 1L), TradeHub.JITA, jumps));
+        assertFalse(HubMarket.reaches(buy(7, 1, 1, URLEN_STATION, "1", 1L), TradeHub.JITA, jumps));
+        assertFalse(HubMarket.reaches(buy(8, 1, 1, JITA_OTHER_STATION, "station", 1L), TradeHub.JITA, jumps));
+        assertFalse(HubMarket.reaches(buy(9, 1, 1, PERIMETER_STATION, "solarsystem", 1L), TradeHub.JITA, jumps));
+        assertFalse(HubMarket.reaches(buy(10, 1, 1, PERIMETER_STATION, "5", 1L), TradeHub.JITA, Map.of()));
     }
 
     @Test
@@ -183,12 +184,12 @@ class LpOfferDepthServiceTest {
 
     @Test
     void aBuyOrderWithAMinimumVolumeAboveWhatIsLeftIsSkipped() {
-        List<MarketOrderDto> best = LpOfferDepthService.buyOrders(List.of(
+        List<MarketOrderDto> best = HubMarket.buyOrders(List.of(
                 buy(1, 30_000_000, 100, JITA_4_4, "station", 10L),
                 buy(2, 29_000_000, 100, JITA_4_4, "station", 1L),
-                buy(3, 35_000_000, 4, JITA_4_4, "station", 10L)), Map.of());
+                buy(3, 35_000_000, 4, JITA_4_4, "station", 10L)), TradeHub.JITA, Map.of());
 
-        LpOfferDepthService.Fill fill = LpOfferDepthService.fill(best, 5);
+        HubMarket.Fill fill = HubMarket.fill(best, 5);
 
         assertEquals(5, fill.units());
         assertEquals(4 * 35_000_000.0 + 29_000_000, fill.isk(), 1e-9);

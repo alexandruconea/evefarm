@@ -21,6 +21,7 @@ import com.evefarm.model.NpcCorporationRow;
 import com.evefarm.model.OwnedSkill;
 import com.evefarm.model.PriceMode;
 import com.evefarm.model.StandingRow;
+import com.evefarm.model.TradeHub;
 import com.evefarm.model.TransactionEntry;
 import com.evefarm.model.TypeInfo;
 import com.evefarm.service.LpPurchaseService.Candidate;
@@ -262,7 +263,7 @@ class LpPurchaseServiceTest {
                 List.of(new OwnedSkill(ACCOUNTING, 256_000, 5, 5), new OwnedSkill(BROKER_RELATIONS, 45_255, 4, 4)),
                 null, List.of(), 0, 0, null, null, null, null)));
         when(standings.getRows()).thenReturn(List.of(new StandingRow(PILOT, "Malpais Legate",
-                SellingFeesService.JITA_STATION_CORPORATION, "npc_corp", "Caldari Navy", 5.0, null, null, null, null,
+                TradeHub.JITA.corporationId(), "npc_corp", "Caldari Navy", 5.0, null, null, null, null,
                 null, null, null)));
 
         Lot lot = service.lots().getFirst();

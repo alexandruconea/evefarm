@@ -39,6 +39,8 @@ public final class SettingsDao {
     public static final String BACKUP_COPY_DIRECTORY = "backup_copy_directory";
     public static final String BELT_KILL_MILESTONE = "belt_kill_milestone";
     public static final String MAIN_CHARACTER_ID = "main_character_id";
+    public static final String INDUSTRY_CHARACTER_ID = "industry_character_id";
+    public static final String SELLING_CHARACTER_ID = "selling_character_id";
     public static final String UPDATE_AUTO_CHECK = "update_auto_check";
     public static final String UPDATE_SKIPPED_VERSION = "update_skipped_version";
     public static final String LAST_RUN_VERSION = "last_run_version";
@@ -64,6 +66,7 @@ public final class SettingsDao {
     public static final String INDUSTRY_TE_RIG = "industry_te_rig";
     public static final String INDUSTRY_FACILITY_TAX = "industry_facility_tax";
     public static final String INDUSTRY_BROKER_FEE = "industry_broker_fee";
+    public static final String INDUSTRY_BROKER_FEE_TYPED = "industry_broker_fee_typed";
     public static final String INDUSTRY_BUILD_COMPONENTS = "industry_build_components";
     public static final String INDUSTRY_COMPONENT_ME = "industry_component_me";
     public static final String INDUSTRY_COMPONENT_TE = "industry_component_te";

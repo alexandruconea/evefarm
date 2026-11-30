@@ -109,6 +109,7 @@ import com.evefarm.db.dao.CorporationSnapshotDao;
 import com.evefarm.service.IncomeSources;
 import com.evefarm.service.ForecastSettings;
 import com.evefarm.service.TrackerSnapshotService;
+import com.evefarm.service.TradeHubService;
 import com.evefarm.service.TransactionService;
 import com.evefarm.service.TypeNameCacheService;
 import com.evefarm.service.ValueSummaryService;
@@ -178,6 +179,7 @@ public final class AppContext {
     public final LpOfferPricingService lpOfferPricingService;
     public final LpOfferDepthService lpOfferDepthService;
     public final MarketHistoryService marketHistoryService;
+    public final TradeHubService tradeHubService;
     public final LpPurchaseService lpPurchaseService;
     public final ItemIconService itemIconService;
     public final CharacterPortraits characterPortraits;
@@ -260,6 +262,7 @@ public final class AppContext {
         this.aggroWatchService = new AggroWatchService(killService, characterDao);
         this.voiceService = new VoiceService();
         this.marketHistoryService = new MarketHistoryService(marketsApi, new DailyVolumeDao(database));
+        this.tradeHubService = new TradeHubService(marketsApi, marketHistoryService, universeApi);
         SkillCatalogApi skillCatalogApi = new SkillCatalogApi(esiHttpClient);
         this.industryCatalogService = new IndustryCatalogService(fuzzworkApi, skillCatalogApi,
                 new IndustryCatalogDao(database), settingsDao);
@@ -297,7 +300,7 @@ public final class AppContext {
         this.sellingFeesService = new SellingFeesService(characterService, skillService, standingService);
         this.industryService = new IndustryService(industryCatalogService,
                 new IndustryMarketService(new IndustryIndexApi(esiHttpClient), marketsApi), priceService, skillService,
-                assetService);
+                assetService, sellingFeesService);
         this.valueSummaryService = new ValueSummaryService(snapshotDao, assetDao, characterService,
                 walletJournalDao, loyaltyPointDao, npcCatalogService, settingsDao, Clock.systemDefaultZone());
         IncomeSources incomeSources = new IncomeSources(walletJournalDao, walletTransactionDao, industryJobDao,

@@ -19,6 +19,9 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
+import java.awt.GridLayout;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -32,10 +35,28 @@ final class IndustryResultCard {
         }
     }
 
+    private record Cell(Line line, boolean startsGroup) {
+    }
+
+    private static final int SPENDING = 2;
+    private static final int COLUMN_GAP = 32;
+
     private final CardPanel card = new CardPanel(new GridBagLayout());
+    private Line makes;
+    private List<List<Line>> groups;
+    private int twoColumnWidth;
+    private boolean twoColumns;
 
     IndustryResultCard() {
         card.add(UiColors.mutedLabel("Choose a blueprint to see what it costs and what it earns."));
+        card.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                if (groups != null && fitsTwoColumns() != twoColumns) {
+                    render();
+                }
+            }
+        });
     }
 
     JComponent component() {
@@ -43,22 +64,86 @@ final class IndustryResultCard {
     }
 
     void show(IndustryService.Result result, IndustryService.Option option) {
-        card.removeAll();
-        int row = 0;
-        Line makes = new Line("Makes", String.format(Locale.US, "%,d × %s", option.manufacturing().units(),
+        makes = new Line("Makes", String.format(Locale.US, "%,d × %s", option.manufacturing().units(),
                 result.productName()), null);
-        addRow(row++, makes, false, false);
-        for (List<Line> group : groups(result, option)) {
-            for (int i = 0; i < group.size(); i++) {
-                addRow(row++, group.get(i), true, i == 0);
-            }
+        groups = groups(result, option);
+        render();
+    }
+
+    private boolean fitsTwoColumns() {
+        return card.getWidth() >= twoColumnWidth;
+    }
+
+    private void render() {
+        layOut(true);
+        twoColumnWidth = card.getPreferredSize().width;
+        twoColumns = fitsTwoColumns();
+        if (!twoColumns) {
+            layOut(false);
         }
-        GridBagConstraints filler = new GridBagConstraints();
-        filler.gridy = row;
-        filler.weighty = 1;
-        card.add(Box.createVerticalGlue(), filler);
         card.revalidate();
         card.repaint();
+    }
+
+    private void layOut(boolean inTwo) {
+        card.removeAll();
+        GridBagConstraints c = new GridBagConstraints();
+        c.gridy = 0;
+        c.weightx = 1;
+        c.fill = GridBagConstraints.HORIZONTAL;
+        c.anchor = GridBagConstraints.NORTH;
+        card.add(row(makes, false, false), c);
+        List<Cell> first = cells(inTwo ? groups.subList(0, SPENDING) : groups, inTwo ? -1 : SPENDING);
+        List<Cell> second = inTwo ? cells(groups.subList(SPENDING, groups.size()), -1) : List.of();
+        List<Boolean> gaps = new ArrayList<>();
+        for (int i = 0; i < Math.max(first.size(), second.size()); i++) {
+            gaps.add(startsGroup(first, i) || startsGroup(second, i));
+        }
+        JPanel columns = new JPanel(new GridLayout(1, inTwo ? 2 : 1, COLUMN_GAP, 0));
+        columns.setOpaque(false);
+        columns.add(column(first, gaps));
+        if (inTwo) {
+            columns.add(column(second, gaps));
+        }
+        c.gridy = 1;
+        card.add(columns, c);
+        GridBagConstraints filler = new GridBagConstraints();
+        filler.gridy = 2;
+        filler.weighty = 1;
+        card.add(Box.createVerticalGlue(), filler);
+    }
+
+    private static List<Cell> cells(List<List<Line>> groups, int joinsThePrevious) {
+        List<Cell> cells = new ArrayList<>();
+        for (int g = 0; g < groups.size(); g++) {
+            List<Line> group = groups.get(g);
+            for (int i = 0; i < group.size(); i++) {
+                cells.add(new Cell(group.get(i), i == 0 && g != joinsThePrevious));
+            }
+        }
+        return cells;
+    }
+
+    private static boolean startsGroup(List<Cell> cells, int index) {
+        return index < cells.size() && cells.get(index).startsGroup();
+    }
+
+    private static JPanel column(List<Cell> cells, List<Boolean> gaps) {
+        JPanel column = new JPanel(new GridBagLayout());
+        column.setOpaque(false);
+        GridBagConstraints c = new GridBagConstraints();
+        c.weightx = 1;
+        c.fill = GridBagConstraints.HORIZONTAL;
+        c.anchor = GridBagConstraints.NORTH;
+        for (int i = 0; i < cells.size(); i++) {
+            c.gridy = i;
+            column.add(row(cells.get(i).line(), true, gaps.get(i)), c);
+        }
+        GridBagConstraints filler = new GridBagConstraints();
+        filler.gridy = cells.size();
+        filler.weighty = 1;
+        column.add(Box.createVerticalGlue(), filler);
+        return column;
     }
 
     static List<List<Line>> groups(IndustryService.Result result, IndustryService.Option option) {
@@ -84,11 +169,11 @@ final class IndustryResultCard {
         costs.add(new Line("Total cost", IskFormatter.format(option.totalCost()), each(option.unitCost()), null,
                 true));
         double fromStock = option.stocked().stockValue();
-        String spending = option.invention() == null ? "What is left to buy and the job fees"
+        String spent = option.invention() == null ? "What is left to buy and the job fees"
                 : "What is left to buy, the job fees and the invention";
-        costs.add(new Line("To spend", IskFormatter.format(option.toSpend()),
-                fromStock > 0 ? spending + ". " + IskFormatter.format(fromStock) + " is already in your stock"
-                        : spending));
+        List<Line> spending = List.of(new Line("To spend", IskFormatter.format(option.toSpend()),
+                fromStock > 0 ? spent + ". " + IskFormatter.format(fromStock) + " is already in your stock"
+                        : spent));
 
         List<Line> earnings = List.of(
                 new Line("Profit", IskFormatter.format(option.profit()), each(option.unitProfit()),
@@ -103,7 +188,7 @@ final class IndustryResultCard {
             time.add(new Line("Component time", PlanTableModel.formatDuration(plan.extraTime()),
                     "The reactions and components, built before the final job"));
         }
-        return List.of(selling, costs, earnings, time);
+        return List.of(selling, costs, spending, earnings, time);
     }
 
     private static String surplusDetail(BuildPlanner.Plan plan) {
@@ -124,7 +209,7 @@ final class IndustryResultCard {
         return IskFormatter.format(value) + " each";
     }
 
-    private void addRow(int row, Line line, boolean ruled, boolean startsGroup) {
+    private static JPanel row(Line line, boolean ruled, boolean startsGroup) {
         JLabel label = new Rigid(line.label(), SwingConstants.LEFT);
         label.setForeground(UiColors.muted());
         JLabel value = new Squeezable(line.value(), SwingConstants.RIGHT);
@@ -155,13 +240,7 @@ final class IndustryResultCard {
         panel.setBorder(padding);
         panel.add(label, BorderLayout.WEST);
         panel.add(value, BorderLayout.CENTER);
-
-        GridBagConstraints c = new GridBagConstraints();
-        c.gridy = row;
-        c.weightx = 1;
-        c.fill = GridBagConstraints.HORIZONTAL;
-        c.anchor = GridBagConstraints.NORTH;
-        card.add(panel, c);
+        return panel;
     }
 
     static Color faintLine() {

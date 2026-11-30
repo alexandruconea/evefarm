@@ -216,7 +216,7 @@ public final class BuildPlanner {
                 boolean build = switch (setup.mode()) {
                     case BUY -> false;
                     case CHEAPER -> cheaperToBuild(type);
-                    case ALL -> recipe.get().reaction() || round.manufacturingInputs.contains(type);
+                    case ALL -> true;
                 };
                 decisions.put(type, build);
             }
@@ -232,7 +232,6 @@ public final class BuildPlanner {
         private Round solve(Predicate<Integer> builds) {
             Round round = new Round();
             for (MaterialLine root : roots) {
-                round.manufacturingInputs.add(root.typeId());
                 round.level(root.typeId(), builds, new HashSet<>());
                 round.demand.merge(root.typeId(), root.quantity(), Long::sum);
             }
@@ -311,7 +310,6 @@ public final class BuildPlanner {
         private final class Round {
 
             private final Set<Integer> order = new LinkedHashSet<>();
-            private final Set<Integer> manufacturingInputs = new HashSet<>();
             private final Map<Integer, Integer> levels = new HashMap<>();
             private final Map<Integer, Long> demand = new HashMap<>();
             private final Map<Integer, Job> jobs = new HashMap<>();
@@ -334,10 +332,7 @@ public final class BuildPlanner {
                 path.add(type);
                 int level = 0;
                 for (TypeQuantity material : recipe.get().activity().materials()) {
-                    if (!recipe.get().reaction()) {
-                        manufacturingInputs.add(material.typeId());
-                    }
-                    level = Math.max(level, level(material.typeId(), builds, path));
+                    level =Math.max(level, level(material.typeId(), builds, path));
                 }
                 path.remove(type);
                 levels.put(type, level + 1);

@@ -183,7 +183,7 @@ public final class LpStorePanel extends TabPanel {
     }
 
     private void updateSellingFees() {
-        SellingFees fees = appContext.sellingFeesService.mainCharacterFees();
+        SellingFees fees = appContext.sellingFeesService.sellerFees();
         if (fees.equals(sellingFees)) {
             return;
         }
@@ -299,7 +299,7 @@ public final class LpStorePanel extends TabPanel {
         new SwingWorker<PricedOffers, Void>() {
             @Override
             protected PricedOffers doInBackground() {
-                SellingFees fees = appContext.sellingFeesService.mainCharacterFees();
+                SellingFees fees = appContext.sellingFeesService.sellerFees();
                 return new PricedOffers(appContext.lpOfferPricingService.listPricedOffers(corporationId).stream()
                         .map(row -> SellingFeesService.afterFees(row, fees)).toList(), fees);
             }
@@ -387,7 +387,7 @@ public final class LpStorePanel extends TabPanel {
         severalTimes.setEnabled(selectedRows.size() == 1);
         severalTimes.addActionListener(e -> LpSeveralTimesDialog.open(SwingUtilities.getWindowAncestor(this),
                 appContext, selectedRows.getFirst(),
-                sellingFees != null ? sellingFees : appContext.sellingFeesService.mainCharacterFees(), yourLp));
+                sellingFees != null ? sellingFees : appContext.sellingFeesService.sellerFees(), yourLp));
         menu.addSeparator();
         menu.add(severalTimes);
     }
