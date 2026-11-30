@@ -59,6 +59,10 @@ public final class SettingsDao {
     public static final String SKILL_CATALOG_IMPORTED_AT = "skill_catalog_imported_at";
     public static final String ACCELERATOR_CATALOG_IMPORTED_AT = "accelerator_catalog_imported_at";
     public static final String INDUSTRY_CATALOG_IMPORTED_AT = "industry_catalog_imported_at";
+    public static final String INDUSTRY_CATALOG_FORMAT = "industry_catalog_format";
+    public static final String WHAT_TO_BUILD_SCOPE = "what_to_build_scope";
+    public static final String WHAT_TO_BUILD_TECH = "what_to_build_tech";
+    public static final String WHAT_TO_BUILD_CATEGORY = "what_to_build_category";
     public static final String INDUSTRY_BLUEPRINT = "industry_blueprint";
     public static final String INDUSTRY_SYSTEM = "industry_system";
     public static final String INDUSTRY_STRUCTURE = "industry_structure";

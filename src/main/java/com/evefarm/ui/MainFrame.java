@@ -3,6 +3,7 @@ package com.evefarm.ui;
 import com.evefarm.AppContext;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.IndustryJobRow;
+import com.evefarm.service.BuildRankingService;
 import com.evefarm.service.CorporationService;
 import com.evefarm.update.ReleaseInfo;
 import com.evefarm.update.UpdateInstaller;
@@ -84,6 +85,8 @@ public final class MainFrame extends JFrame {
     private static final int NOTIFICATION_TRAY_MILLIS = 20_000;
     private static final String STANDINGS_GROUP = "group.standings";
     private static final String STANDINGS_PAGE = "standings";
+    private static final String INDUSTRY_GROUP = "group.industry";
+    private static final String CALCULATOR_PAGE = "industry";
 
     private final AppContext appContext;
     private final Map<String, TabGroup> tabGroups = new LinkedHashMap<>();
@@ -92,6 +95,7 @@ public final class MainFrame extends JFrame {
     private TrayIcon trayIcon;
     private MarketOrdersPanel marketOrdersPanel;
     private StandingsPanel standingsPanel;
+    private IndustryPanel industryPanel;
     private final MainTabs mainTabs = new MainTabs(TabPanel::onShown, this::showTabMenu);
     private DataUpdater dataUpdater;
     private BackupRestoreFlow backupRestoreFlow;
@@ -143,8 +147,11 @@ public final class MainFrame extends JFrame {
         tab("lpStore", "LP Store", "star", new LpStoreTabs(appContext, this::showStandings));
         tab("kills", "NPC Kills", "crosshairs", new NpcKillsPanel(appContext));
         tab("abyss", "Abyss", "hurricane", new AbyssPanel(appContext, this::showTrayNotification));
-        group("group.industry", "Industry", "industry",
-                page("industry", "Calculator", "calculator", new IndustryPanel(appContext)),
+        industryPanel = new IndustryPanel(appContext);
+        group(INDUSTRY_GROUP, "Industry", "industry",
+                page(CALCULATOR_PAGE, "Calculator", "calculator", industryPanel),
+                page("whatToBuild", "What to Build", "arrow-trend-up", new WhatToBuildPanel(appContext,
+                        industryPanel::rankingSettings, this::showInCalculator)),
                 page("industryJobs", "Jobs", "hammer", new DataTablePanel<>(appContext, "industryJobs",
                         new IndustryJobsTableModel(), "jobs", () -> CorporationService.merged(
                                 appContext.industryJobService.getJobRows(null),
@@ -541,6 +548,24 @@ public final class MainFrame extends JFrame {
                 .findFirst()
                 .ifPresent(subTabs::select);
         standingsPanel.reveal(target);
+    }
+
+    private void showInCalculator(BuildRankingService.Ranked ranked) {
+        Set<String> hidden = TabVisibility.readHidden(appContext.settingsDao);
+        if (hidden.remove(CALCULATOR_PAGE)) {
+            TabVisibility.writeHidden(appContext.settingsDao, hidden);
+            rebuildTabs();
+        }
+        if (!(tabGroups.get(INDUSTRY_GROUP).panel() instanceof SubTabs subTabs)) {
+            return;
+        }
+        mainTabs.select(subTabs);
+        subTabs.pages().stream()
+                .filter(page -> page.key().equals(CALCULATOR_PAGE))
+                .findFirst()
+                .ifPresent(subTabs::select);
+        industryPanel.open(ranked.choice().blueprintId(), ranked.source() == BuildRankingService.Source.INVENTED,
+                ranked.me(), ranked.te());
     }
 
     private void closeTab(List<String> pageKeys) {

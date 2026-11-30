@@ -12,6 +12,7 @@ import com.evefarm.model.IndustryType;
 import com.evefarm.model.InventionSource;
 import com.evefarm.model.SkillRequirement;
 import com.evefarm.model.SolarSystem;
+import com.evefarm.model.TechLevel;
 import com.evefarm.model.TypeQuantity;
 import org.junit.jupiter.api.Test;
 
@@ -172,6 +173,28 @@ class IndustryCatalogServiceTest {
 
         assertEquals(List.of("Jaguar", "Rifter"), dao.manufacturingChoices().stream()
                 .map(BlueprintChoice::productName).toList());
+    }
+
+    @Test
+    void eachProductKnowsItsMetaGroupAndCategory() {
+        IndustryCatalog catalog = IndustryCatalogService.parse(ACTIVITIES, MATERIALS, PRODUCTS, PROBABILITIES,
+                SKILLS, TYPES, GROUPS, CATEGORIES,
+                "﻿\"typeID\",\"parentTypeID\",\"metaGroupID\"\n\"587\",\"\",\"1\"\n\"11377\",\"587\",\"2\"\n",
+                "\"metaGroupID\",\"metaGroupName\"\n\"1\",\"Tech I\"\n\"2\",\"Tech II\"\n");
+        Database database = new Database(":memory:");
+        MigrationRunner.run(database);
+        IndustryCatalogDao dao = new IndustryCatalogDao(database);
+
+        dao.replaceAll(catalog, List.of(), List.of());
+
+        Map<String, BlueprintChoice> choices = dao.manufacturingChoices().stream()
+                .collect(Collectors.toMap(BlueprintChoice::productName, choice -> choice));
+        assertEquals(new BlueprintChoice(11400, "Jaguar", "Assault Frigate", "Ship", "Tech II"),
+                choices.get("Jaguar"));
+        assertEquals(TechLevel.TECH_I, choices.get("Rifter").techLevel());
+        assertEquals(Map.of(587, "Tech I", 11377, "Tech II"), IndustryCatalogService.metaGroups(
+                "typeID,parentTypeID,metaGroupID\n587,,1\n11377,587,2\n99,,7\n",
+                "metaGroupID,metaGroupName\n1,Tech I\n2,Tech II\n"), "an unknown meta group is left out");
     }
 
     @Test

@@ -35,6 +35,9 @@ public final class IndustryCatalogService {
 
     private static final Logger LOG = Logger.getLogger(IndustryCatalogService.class.getName());
     private static final Duration MAX_AGE = Duration.ofDays(30);
+    private static final String CATALOG_FORMAT = "2";
+    private static final String NO_META_TYPES = "typeID,parentTypeID,metaGroupID\n";
+    private static final String NO_META_GROUPS = "metaGroupID,metaGroupName\n";
     private static final int DECRYPTOR_GROUP_ID = 1304;
     private static final int PROBABILITY_MULTIPLIER = 1112;
     private static final int ME_MODIFIER = 1113;
@@ -60,6 +63,7 @@ public final class IndustryCatalogService {
 
     public boolean isStale() {
         return industryCatalogDao.countActivities() == 0 || industryCatalogDao.countSolarSystems() == 0
+                || !CATALOG_FORMAT.equals(settingsDao.getOrDefault(SettingsDao.INDUSTRY_CATALOG_FORMAT, ""))
                 || lastImportedAt().map(at -> at.plus(MAX_AGE).isBefore(Instant.now())).orElse(true);
     }
 
@@ -75,7 +79,9 @@ public final class IndustryCatalogService {
                 fuzzworkApi.fetchStaticDataCsv("industryActivitySkills.csv"),
                 fuzzworkApi.fetchStaticDataCsv("invTypes.csv"),
                 fuzzworkApi.fetchStaticDataCsv("invGroups.csv"),
-                fuzzworkApi.fetchStaticDataCsv("invCategories.csv"));
+                fuzzworkApi.fetchStaticDataCsv("invCategories.csv"),
+                fuzzworkApi.fetchStaticDataCsv("invMetaTypes.csv"),
+                fuzzworkApi.fetchStaticDataCsv("invMetaGroups.csv"));
         List<SolarSystem> systems = parseSolarSystems(fuzzworkApi.fetchStaticDataCsv("mapSolarSystems.csv"),
                 fuzzworkApi.fetchStaticDataCsv("mapRegions.csv"));
         if (catalog.activities().isEmpty() || systems.isEmpty()) {
@@ -84,6 +90,7 @@ public final class IndustryCatalogService {
         }
         industryCatalogDao.replaceAll(catalog, downloadDecryptors(), systems);
         settingsDao.set(SettingsDao.INDUSTRY_CATALOG_IMPORTED_AT, Instant.now().toString());
+        settingsDao.set(SettingsDao.INDUSTRY_CATALOG_FORMAT, CATALOG_FORMAT);
         choices = null;
         solarSystems = null;
         LOG.info("Imported " + catalog.activities().size() + " industry activities and " + systems.size()
@@ -184,6 +191,13 @@ public final class IndustryCatalogService {
     static IndustryCatalog parse(String activityCsv, String materialsCsv, String productsCsv,
                                  String probabilitiesCsv, String skillsCsv, String typesCsv, String groupsCsv,
                                  String categoriesCsv) {
+        return parse(activityCsv, materialsCsv, productsCsv, probabilitiesCsv, skillsCsv, typesCsv, groupsCsv,
+                categoriesCsv, NO_META_TYPES, NO_META_GROUPS);
+    }
+
+    static IndustryCatalog parse(String activityCsv, String materialsCsv, String productsCsv,
+                                 String probabilitiesCsv, String skillsCsv, String typesCsv, String groupsCsv,
+                                 String categoriesCsv, String metaTypesCsv, String metaGroupsCsv) {
         Map<Long, Builder> builders = new LinkedHashMap<>();
         CsvTable activities = CsvTable.parse(activityCsv);
         for (List<String> row : activities.rows()) {
@@ -241,11 +255,33 @@ public final class IndustryCatalogService {
                     List.copyOf(builder.materials), List.copyOf(builder.products), Map.copyOf(builder.probabilities),
                     List.copyOf(builder.skills)));
         }
-        return new IndustryCatalog(types(referenced, typesCsv, groupsCsv, categoriesCsv), result);
+        return new IndustryCatalog(types(referenced, typesCsv, groupsCsv, categoriesCsv,
+                metaGroups(metaTypesCsv, metaGroupsCsv)), result);
+    }
+
+    static Map<Integer, String> metaGroups(String metaTypesCsv, String metaGroupsCsv) {
+        CsvTable groups = CsvTable.parse(metaGroupsCsv);
+        Map<Integer, String> groupNames = new HashMap<>();
+        for (List<String> row : groups.rows()) {
+            Integer id = groups.integer(row, "metaGroupID");
+            if (id != null) {
+                groupNames.put(id, groups.text(row, "metaGroupName"));
+            }
+        }
+        CsvTable types = CsvTable.parse(metaTypesCsv);
+        Map<Integer, String> byType = new HashMap<>();
+        for (List<String> row : types.rows()) {
+            Integer type = types.integer(row, "typeID");
+            Integer group = types.integer(row, "metaGroupID");
+            if (type != null && group != null && groupNames.containsKey(group)) {
+                byType.put(type, groupNames.get(group));
+            }
+        }
+        return byType;
     }
 
     private static List<IndustryType> types(Set<Integer> referenced, String typesCsv, String groupsCsv,
-                                            String categoriesCsv) {
+                                            String categoriesCsv, Map<Integer, String> metaGroups) {
         CsvTable categories = CsvTable.parse(categoriesCsv);
         Map<Integer, String> categoryNames = new HashMap<>();
         for (List<String> row : categories.rows()) {
@@ -276,7 +312,7 @@ public final class IndustryCatalogService {
             String[] info = group == null ? null : groupInfo.get(group);
             Integer published = types.integer(row, "published");
             result.add(new IndustryType(id, name, info == null ? null : info[0], info == null ? null : info[1],
-                    published != null && published == 1));
+                    published != null && published == 1, metaGroups.get(id)));
         }
         return result;
     }

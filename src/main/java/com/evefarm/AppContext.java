@@ -66,6 +66,7 @@ import com.evefarm.service.AssetService;
 import com.evefarm.service.BackupRestoreService;
 import com.evefarm.service.BeltKillMilestoneService;
 import com.evefarm.service.BlueprintService;
+import com.evefarm.service.BuildRankingService;
 import com.evefarm.service.CharacterPortraits;
 import com.evefarm.service.CharacterService;
 import com.evefarm.service.ContractService;
@@ -165,6 +166,7 @@ public final class AppContext {
     public final SellingFeesService sellingFeesService;
     public final IndustryCatalogService industryCatalogService;
     public final IndustryService industryService;
+    public final BuildRankingService buildRankingService;
     public final LoyaltyPointService loyaltyPointService;
     public final NpcCatalogService npcCatalogService;
     public final KillService killService;
@@ -330,6 +332,8 @@ public final class AppContext {
                 corporationDao, corporationMarketDao,
                 corporationIndustryDao, assetService, transactionService, entityNameCacheService,
                 typeNameCacheService, locationNameCacheService, Clock.systemDefaultZone());
+        this.buildRankingService = new BuildRankingService(industryService, industryCatalogService,
+                blueprintService, corporationService, marketHistoryService, priceService);
         this.schedulerService = new SchedulerService(authService, characterService, priceService, assetService,
                 trackerSnapshotService, updateCooldownDao, backupRestoreService, killService, skillService,
                 notificationService, loyaltyPointService, corporationService, corporationTracker);

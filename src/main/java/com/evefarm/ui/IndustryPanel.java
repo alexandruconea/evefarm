@@ -3,6 +3,7 @@ package com.evefarm.ui;
 import com.evefarm.AppContext;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.BlueprintChoice;
+import com.evefarm.model.BlueprintRow;
 import com.evefarm.model.CharacterRole;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.model.SellingFees;
@@ -16,6 +17,7 @@ import com.evefarm.service.IndustryCalculator.Invention;
 import com.evefarm.service.IndustryCalculator.MaterialLine;
 import com.evefarm.service.IndustryCalculator.Rig;
 import com.evefarm.service.IndustryCalculator.Structure;
+import com.evefarm.service.BlueprintService;
 import com.evefarm.service.IndustryService;
 import com.evefarm.service.TradeHubService;
 import com.evefarm.ui.column.ColumnCopySupport;
@@ -100,6 +102,7 @@ public final class IndustryPanel extends TabPanel {
     private final JLabel salesTaxLabel = new JLabel("-");
     private final JSpinner brokerSpinner = percentSpinner(1.5);
     private final JLabel sellerLabel = UiColors.mutedLabel(" ");
+    private final JLabel ownedLabel = UiColors.mutedLabel(" ");
     private final JButton brokerResetButton = new JButton(Icons.REFRESH);
     private final JLabel hintLabel = new JLabel(" ");
     private final IndustryMaterialsTableModel materialsModel = new IndustryMaterialsTableModel();
@@ -144,6 +147,7 @@ public final class IndustryPanel extends TabPanel {
     private int shownOption;
     private int ownMe;
     private int ownTe;
+    private Optional<BlueprintRow> owned = Optional.empty();
     private int calculatedRuns;
     private List<TradeHubService.Market> markets = List.of();
     private String marketsFor;
@@ -394,6 +398,43 @@ public final class IndustryPanel extends TabPanel {
             }
         });
         changed();
+        loadOwned(choice);
+    }
+
+    private void loadOwned(BlueprintChoice choice) {
+        owned = Optional.empty();
+        ownedLabel.setText(" ");
+        ownedLabel.setToolTipText(null);
+        BackgroundLoader.load(() -> {
+            List<BlueprintRow> rows = new ArrayList<>(appContext.blueprintService.getBlueprintRows());
+            rows.addAll(appContext.corporationService.blueprintRows());
+            return BlueprintService.best(choice.blueprintId(), rows);
+        }, best -> {
+            if (blueprint != choice) {
+                return;
+            }
+            owned = best;
+            best.ifPresent(row -> {
+                ownMe = row.materialEfficiency();
+                ownTe = row.timeEfficiency();
+                changed();
+            });
+            showOwned();
+        }, "your blueprints", failure -> ownedLabel.setText(" "));
+    }
+
+    private void showOwned() {
+        if (owned.isEmpty()) {
+            ownedLabel.setText(blueprint == null ? " "
+                    : "Not among your blueprints or your corporations' - type its ME and TE");
+            ownedLabel.setToolTipText(null);
+            return;
+        }
+        BlueprintRow row = owned.get();
+        String text = BlueprintService.ownedText(row);
+        ownedLabel.setText(text);
+        ownedLabel.setToolTipText("The best blueprint of yours or your corporations': " + text + ". It is in "
+                + row.locationName() + (row.locationFlag() == null ? "" : ", " + row.locationFlag()));
     }
 
     private void chooseSource(int typeId, boolean build) {
@@ -425,6 +466,34 @@ public final class IndustryPanel extends TabPanel {
                 (Integer) componentMeSpinner.getValue(), (Integer) componentTeSpinner.getValue(),
                 Map.copyOf(buildChoices), (BuildPlanner.Surplus) surplusCombo.getSelectedItem(),
                 (IndustryService.Stock) stockCombo.getSelectedItem());
+    }
+
+    IndustryService.Settings rankingSettings() {
+        EveCharacter character = characterCombo.selectedCharacter();
+        return new IndustryService.Settings(0, character == null ? null : character.characterId(), 1, 0, 0, false,
+                systemField.getText(), (Structure) structureCombo.getSelectedItem(),
+                (Rig) materialRigCombo.getSelectedItem(), (Rig) timeRigCombo.getSelectedItem(),
+                percent(taxSpinner), brokerFeeTyped ? percent(brokerSpinner) : null, buildMode(),
+                (Integer) componentMeSpinner.getValue(), (Integer) componentTeSpinner.getValue(), Map.of(),
+                (BuildPlanner.Surplus) surplusCombo.getSelectedItem(), IndustryService.Stock.NONE);
+    }
+
+    void open(int blueprintTypeId, boolean invention, int me, int te) {
+        appContext.industryCatalogService.manufacturingChoices().stream()
+                .filter(choice -> choice.blueprintId() == blueprintTypeId)
+                .findFirst()
+                .ifPresent(choice -> {
+                    loading = true;
+                    try {
+                        inventionCheck.setSelected(invention);
+                        ownMe = me;
+                        ownTe = te;
+                    } finally {
+                        loading = false;
+                    }
+                    setBlueprint(choice);
+                    appContext.settingsDao.set(SettingsDao.INDUSTRY_BLUEPRINT, String.valueOf(choice.blueprintId()));
+                });
     }
 
     private BuildPlanner.Mode buildMode() {
@@ -482,6 +551,10 @@ public final class IndustryPanel extends TabPanel {
         if (calculated.productPrice() <= 0) {
             notes.add("No market price for the product.");
         }
+        if (calculated.invented() && owned.isPresent()) {
+            notes.add(owned.get().ownerName() + " already has this blueprint - clear Include invention to build "
+                    + "from it.");
+        }
         if (buildMode() != BuildPlanner.Mode.BUY && !calculated.reactionsAllowed()) {
             notes.add("Reactions need low-sec or null-sec, so their products are bought.");
         }
@@ -491,6 +564,7 @@ public final class IndustryPanel extends TabPanel {
             warn(String.join("  ", notes));
         }
         showSelling(calculated);
+        showOwned();
         showInventionTab(calculated.invented());
         inventionCheck.setEnabled(calculated.inventable());
         decryptorModel.setRows(calculated.invented() ? calculated.options() : List.of());
@@ -752,6 +826,16 @@ public final class IndustryPanel extends TabPanel {
         field(form, "Character", characterCombo, 0, row++, 3);
         place(form, UiColors.mutedLabel("Runs"), 0, row, 1);
         place(form, runsRow, 1, row++, 3);
+        ownedLabel.putClientProperty("html.disable", Boolean.TRUE);
+        JPanel ownedRow = new JPanel(new BorderLayout()) {
+            @Override
+            public Dimension getPreferredSize() {
+                return new Dimension(0, super.getPreferredSize().height);
+            }
+        };
+        ownedRow.setOpaque(false);
+        ownedRow.add(ownedLabel, BorderLayout.CENTER);
+        place(form, ownedRow, 1, row++, 3);
         place(form, inventionCheck, 0, row++, 4);
         field(form, "Components", buildCombo, 0, row++, 3);
         field(form, "Stock", stockCombo, 0, row, 3);

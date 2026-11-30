@@ -15,7 +15,7 @@ This guide walks through every part of the app. Menu and button names are writte
    - [LP Store](#lp-store)
    - [NPC Kills](#npc-kills)
    - [Abyss](#abyss)
-   - [Industry](#industry): [Calculator](#calculator), [Jobs](#jobs), [Blueprints](#blueprints), [Mining](#mining)
+   - [Industry](#industry): [Calculator](#calculator), [What to Build](#what-to-build), [Jobs](#jobs), [Blueprints](#blueprints), [Mining](#mining)
    - [Standings](#standings): [Standings](#standings-1), [Agents](#agents)
    - [Skills](#skills)
 5. [Working with tables](#working-with-tables)
@@ -353,14 +353,14 @@ It reads your characters' Gamelogs and speaks with Windows' own voice. On Linux 
 
 ### Industry
 
-What you build and mine: the **Calculator**, your industry **Jobs**, your **Blueprints** and your **Mining**.
+What you build and mine: the **Calculator**, **What to Build** with the blueprints you have, your industry **Jobs**, your **Blueprints** and your **Mining**.
 
 #### Calculator
 
 Works out what it costs to build an item and what you make selling it. The first time you open the tab, EVE Farm downloads EVE's blueprint and solar system data (about 27 MB, refreshed once a month).
 
 1. Click **Choose...** and search for what you want to build, for example `Jaguar`.
-2. Pick the **Character:** whose skills build and invent it (your **Industry** character from **Characters** at first), the number of **Runs:**, and the blueprint's **ME:** and **TE:**.
+2. Pick the **Character:** whose skills build and invent it (your **Industry** character from **Characters** at first), the number of **Runs:**, and the blueprint's **ME:** and **TE:**. When your characters or your corporations have the blueprint, EVE Farm fills in the ME and TE of the best one (the highest ME, then TE, an original before a copy) and names it under **Runs**, such as `Isolated Tech [ISOTE]: original, ME 10, TE 20`; you can still change them. If you have a copy of an item you would otherwise invent, the note under the settings says so: clear **Include invention** to build from it. The blueprints are those of the last **Update > Blueprints** and **Corporation**.
 3. Type the **System:** you build in. As you type, EVE Farm suggests matching systems with their security and region; pick one with the arrow keys and Enter, or click it. EVE Farm then shows the system's security and its manufacturing cost index, refreshed every hour.
 4. Choose where you build: an NPC station, or a Raitaru, Azbel or Sotiyo with no rig, a T1 rig or a T2 rig for material (ME) and time (TE), and the structure's **Facility tax %**. The rig bonus grows in low-sec and null-sec, as in the game.
 5. **Selling** names your selling character from **Characters**, whose fees count. The **Sales tax** comes from its Accounting skill: 7.5% less 11% for each level. The **Broker fee %** is its fee in Jita 4-4: 3% less 0.3% for each level of Broker Relations, less 0.03% for each point of standing with the Caldari State and 0.02% for each point with the Caldari Navy. If you sell somewhere else, type your fee, for example in a player structure the owner's fee plus 0.5%; EVE Farm keeps it, and the arrows button next to the character's name goes back to its fee in Jita.
@@ -410,6 +410,22 @@ The numbers follow EVE's rules:
 **Where to sell.** The **Markets** tab shows what the item sells for in the five trade hubs: Jita 4-4, Amarr VIII (Oris), Dodixie IX-20, Hek VIII-12 and Rens VI-8. EVE Farm reads their orders from EVE when you open the tab, and again after 5 minutes. For each hub you see how many jumps it is from the system you build in, the lowest sell order and how many are listed in the hub's station, the highest buy order you can sell to there and, as **Sellable Now**, how many its buy orders take for no less than 90% of that price (lowball orders at a few ISK don't count), and about how many are bought from sell orders each day in its region. Two profits follow, both after the total cost: **Sell Order Profit** lists everything you build at the lowest sell order and pays the broker fee and the sales tax; **Buy Order Profit** sells it all to the buy orders right away, the best price first, and pays only the sales tax. It stays empty when the buy orders can't take everything. The line above the table names the hub and the way of selling that pay most, how much more that is than in Jita, and whether fewer sell there a day than you build. That hub is in bold. Every hub uses your selling character's sales tax and its broker fee in that hub, which drops with its standing with the faction and the corporation that own the station: the Caldari State and the Caldari Navy in Jita, the Amarr Empire and the Emperor Family in Amarr, the Gallente Federation and the Federation Navy in Dodixie, the Minmatar Republic and Boundless Creation in Hek, the Minmatar Republic and the Brutor Tribe in Rens. A broker fee you typed in Selling doesn't count here. Moving the items there is up to you, so the jumps are only shown.
 
 If the character's skills aren't saved yet, they count as level IV; run **Update > Skills** for the real ones. If the character lacks a skill needed to build or invent the item, a note under the settings says so.
+
+#### What to Build
+
+Ranks blueprints by what they earn, so you can see what is worth building: the ones your characters and your corporations have, or every blueprint in EVE. Each kind of blueprint is ranked once, for one run.
+
+The choices at the top decide what you see, and EVE Farm keeps them:
+
+- **Blueprints**: **Yours and your corporations'** ranks what you have, with the best one of each kind (the highest ME, then TE, an original before a copy). **All in EVE** ranks every blueprint that makes an item, about 4,000. A blueprint you don't have counts as a Tech I original researched to ME 10 and TE 20, as a Tech II or Tech III copy invented with the most profitable decryptor (and relic), or, for faction, storyline and other items, as a copy whose own price isn't counted, since those copies come from LP stores, missions and loot.
+- **Tech**: tick **T1**, **T2**, **T3**, **Faction**, **Storyline** or **Other** (officer, deadspace and similar items) to show them.
+- **Category**: one category of products, such as **Ship**, **Module** or **Charge**, or all of them.
+
+The first time you open the page, and the first time you choose **All in EVE**, EVE Farm works out the blueprints with the **Calculator**'s settings: its character, system, structure, rigs, facility tax, **Components** and **Surplus**, and the fees of your selling character. Your blueprints take a few seconds, all of EVE's about a minute; a bar shows how far it is. **Tech** and **Category** only filter what was worked out, so they change the list at once. **Rank Again** works the blueprints out again, for example after you change the Calculator's settings, run **Update > Blueprints** or want today's prices. The line at the top says when the ranking was made and with which settings.
+
+For each blueprint you see the product, its tech and group, who has the blueprint, which blueprint the numbers count with (the **Original** or a copy and the runs it has left, or **Researched original**, **Invented** or **Copy, price not counted** for one you don't have), its ME and TE, how many one run makes, the **Cost** and **Profit** of one run, the **All Runs Profit** of a copy you have, the **Margin** (the profit as a share of the cost), the **ISK/h** with the components' time included, the **Time** of one run, and how many are **Sold per Day** in The Forge, read for the 200 most profitable ones shown. **Skills** says **Missing** when the Calculator's character lacks a skill to build it. What that character can build comes first, the most ISK per hour at the top; click a column to sort by it, and search or filter as in any table. Reaction formulas aren't ranked.
+
+Double-click a blueprint to open it in the **Calculator** with the same ME and TE, and with **Include invention** ticked only for one that is invented.
 
 #### Jobs
 

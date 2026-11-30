@@ -90,4 +90,36 @@ class BlueprintServiceTest {
 
         assertEquals(List.of(), service.getBlueprintRows());
     }
+
+    private static final int HECATE_BLUEPRINT = 35684;
+
+    private static BlueprintRow owned(String owner, int typeId, int quantity, int me, int te, int runs,
+                                      boolean corporation) {
+        return new BlueprintRow(1, owner, 1, typeId, "Hecate Blueprint", "Tactical Destroyer Blueprint", quantity,
+                me, te, runs, "Jita IV - Moon 4 - Caldari Navy Assembly Plant", null, "Hangar", corporation);
+    }
+
+    @Test
+    void theBestOwnedBlueprintHasTheHighestMeThenTeAndAnOriginalBeatsACopy() {
+        BlueprintRow copy = owned("Malpais Legate", HECATE_BLUEPRINT, -2, 10, 20, 5, false);
+        BlueprintRow original = owned("Isolated Tech [ISOTE]", HECATE_BLUEPRINT, -1, 10, 20, -1, true);
+        BlueprintRow worse = owned("Isolated Tech [ISOTE]", HECATE_BLUEPRINT, -1, 8, 20, -1, true);
+        BlueprintRow other = owned("Isolated Tech [ISOTE]", 999, -1, 10, 20, -1, true);
+
+        assertEquals(original, BlueprintService.best(HECATE_BLUEPRINT, List.of(copy, worse, original, other))
+                .orElseThrow());
+        assertEquals(copy, BlueprintService.best(HECATE_BLUEPRINT, List.of(copy, worse)).orElseThrow(),
+                "a better ME counts more than being an original");
+        assertTrue(BlueprintService.best(HECATE_BLUEPRINT, List.of(other)).isEmpty());
+    }
+
+    @Test
+    void theNoteSaysWhoHasTheBlueprintAndWhatKind() {
+        assertEquals("Isolated Tech [ISOTE]: original, ME 10, TE 20", BlueprintService.ownedText(
+                owned("Isolated Tech [ISOTE]", HECATE_BLUEPRINT, -1, 10, 20, -1, true)));
+        assertEquals("Malpais Legate: copy with 1 run, ME 2, TE 4", BlueprintService.ownedText(
+                owned("Malpais Legate", HECATE_BLUEPRINT, -2, 2, 4, 1, false)));
+        assertEquals("Malpais Legate: copy with 9 runs, ME 2, TE 4", BlueprintService.ownedText(
+                owned("Malpais Legate", HECATE_BLUEPRINT, -2, 2, 4, 9, false)));
+    }
 }

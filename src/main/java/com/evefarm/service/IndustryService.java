@@ -55,6 +55,16 @@ public final class IndustryService {
                            String systemName, Structure structure, Rig materialRig, Rig timeRig, double facilityTax,
                            Double brokerFee, BuildPlanner.Mode buildMode, int componentMe, int componentTe,
                            Map<Integer, Boolean> buildChoices, BuildPlanner.Surplus surplus, Stock stock) {
+
+        public Settings forBlueprint(int blueprint, int blueprintMe, int blueprintTe) {
+            return forBlueprint(blueprint, blueprintMe, blueprintTe, includeInvention);
+        }
+
+        public Settings forBlueprint(int blueprint, int blueprintMe, int blueprintTe, boolean invention) {
+            return new Settings(blueprint, characterId, runs, blueprintMe, blueprintTe, invention, systemName,
+                    structure, materialRig, timeRig, facilityTax, brokerFee, buildMode, componentMe, componentTe,
+                    buildChoices, surplus, stock);
+        }
     }
 
     public record SkillEffects(boolean assumed, boolean canBuild, boolean canInvent, int lines) {
