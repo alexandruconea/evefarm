@@ -50,6 +50,16 @@ function Move-Children([string]$From, [string]$To, [string[]]$Names) {
     }
 }
 
+function Get-Sha256([string]$Path) {
+    $stream = [IO.File]::OpenRead($Path)
+    try {
+        $sha = [Security.Cryptography.SHA256]::Create()
+        return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '')
+    } finally {
+        $stream.Dispose()
+    }
+}
+
 function Expand-Update([string]$Archive, [string]$Sha256, [string]$Into) {
     foreach ($leftover in $unpackDir, $Into) {
         if (Test-Path -LiteralPath $leftover) {
@@ -59,7 +69,7 @@ function Expand-Update([string]$Archive, [string]$Sha256, [string]$Into) {
     New-Item -ItemType Directory -Path $unpackDir | Out-Null
     $copy = Join-Path $unpackDir 'update.zip'
     Copy-Item -LiteralPath $Archive -Destination $copy
-    if ((Get-FileHash -LiteralPath $copy -Algorithm SHA256).Hash -ne $Sha256) {
+    if ((Get-Sha256 $copy) -ne $Sha256) {
         throw "the downloaded update was changed after EVE Farm checked its signature"
     }
     Add-Type -AssemblyName System.IO.Compression.FileSystem

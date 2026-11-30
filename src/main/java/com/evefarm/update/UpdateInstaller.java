@@ -241,8 +241,8 @@ public final class UpdateInstaller {
 
     static ProcessBuilder elevateProcess(Path script, Path workingDirectory, PreparedUpdate update,
                                          String encodedCommand, Path log, Path result, long processId) {
-        return new ProcessBuilder(AppPaths.powerShell(), "-NoProfile", "-ExecutionPolicy", "Bypass",
-                "-WindowStyle", "Hidden", "-File", script.toString(),
+        return windowsPowerShellModules(new ProcessBuilder(AppPaths.powerShell(), "-NoProfile", "-ExecutionPolicy",
+                "Bypass", "-WindowStyle", "Hidden", "-File", script.toString(),
                 "-ProcessId", String.valueOf(processId),
                 "-InstallDir", update.installDir().toString(),
                 "-SwapCommand", encodedCommand,
@@ -250,7 +250,12 @@ public final class UpdateInstaller {
                 "-ResultFile", result.toString())
                 .directory(workingDirectory.toFile())
                 .redirectErrorStream(true)
-                .redirectOutput(ProcessBuilder.Redirect.DISCARD);
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD));
+    }
+
+    static ProcessBuilder windowsPowerShellModules(ProcessBuilder powerShell) {
+        powerShell.environment().remove("PSModulePath");
+        return powerShell;
     }
 
     static boolean awaitElevation(Process asking, Path result) throws IOException {
@@ -298,8 +303,9 @@ public final class UpdateInstaller {
                 .redirectOutput(ProcessBuilder.Redirect.DISCARD);
         if (layout == AppLayout.LINUX) {
             swap.redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null")));
+            return swap;
         }
-        return swap;
+        return windowsPowerShellModules(swap);
     }
 
     public static Optional<String> takeUpdateFailure() {

@@ -47,7 +47,7 @@ class ApplyUpdateScriptTest {
                 "-InstallDir", install.toString(), "-StagedDir", staged.toString(), "-LogFile", log.toString(),
                 "-NoLaunch"));
         command.addAll(List.of(extra));
-        Process process = new ProcessBuilder(command)
+        Process process = UpdateInstaller.windowsPowerShellModules(new ProcessBuilder(command))
                 .directory(workingDirectory.toFile())
                 .redirectErrorStream(true)
                 .redirectOutput(ProcessBuilder.Redirect.DISCARD)
@@ -160,6 +160,20 @@ class ApplyUpdateScriptTest {
 
     private void runAsAdministratorWould(Path install, Path zip, String scriptSha256, String zipSha256)
             throws Exception {
+        runAsAdministratorWould(install, zip, scriptSha256, zipSha256, false);
+    }
+
+    private Path powerShell7Modules() throws IOException {
+        Path utility = Files.createDirectories(temp.resolve("pwsh7").resolve("Modules")
+                .resolve("Microsoft.PowerShell.Utility"));
+        Files.writeString(utility.resolve("Microsoft.PowerShell.Utility.psd1"), "@{ ModuleVersion = '7.0.0'; "
+                + "GUID = '1da87e53-152b-403e-98dc-74d7b4d63d59'; PowerShellVersion = '7.0'; "
+                + "CompatiblePSEditions = @('Core'); CmdletsToExport = @('Get-FileHash') }");
+        return utility.getParent();
+    }
+
+    private void runAsAdministratorWould(Path install, Path zip, String scriptSha256, String zipSha256,
+                                         boolean powerShell7ModulesFirst) throws Exception {
         Process finished = new ProcessBuilder("cmd.exe", "/c", "exit").start();
         finished.waitFor(10, TimeUnit.SECONDS);
         UpdateInstaller.PreparedUpdate update = new UpdateInstaller.PreparedUpdate(install,
@@ -171,13 +185,32 @@ class ApplyUpdateScriptTest {
         String command = UpdateInstaller.elevatedCommand(script,
                 scriptSha256 == null ? ReleaseSignature.sha256Hex(script) : scriptSha256,
                 temp.resolve("update-failed.txt"));
-        Process process = new ProcessBuilder("powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
+        ProcessBuilder powerShell = new ProcessBuilder("powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
                 "-EncodedCommand", UpdateInstaller.encodeCommand(command))
                 .directory(temp.toFile())
                 .redirectErrorStream(true)
-                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                .start();
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD);
+        if (powerShell7ModulesFirst) {
+            powerShell.environment().put("PSModulePath", String.join(";",
+                    Path.of(System.getProperty("user.home"), "Documents", "PowerShell", "Modules").toString(),
+                    powerShell7Modules().toString(), System.getenv().getOrDefault("PSModulePath", "")));
+        } else {
+            UpdateInstaller.windowsPowerShellModules(powerShell);
+        }
+        Process process = powerShell.start();
         assertTrue(process.waitFor(60, TimeUnit.SECONDS), "the script finished");
+    }
+
+    @Test
+    void theZipIsCheckedEvenWhenPowerShell7ModulesComeFirst() throws Exception {
+        Path install = oldInstall();
+        Path zip = releaseZip();
+
+        runAsAdministratorWould(install, zip, null, ReleaseSignature.sha256Hex(zip), true);
+
+        assertEquals("new", Files.readString(install.resolve("version.txt")),
+                "Get-FileHash can't load from PowerShell 7's modules, so the script must not need it");
+        assertFalse(Files.exists(temp.resolve("update-failed.txt")));
     }
 
     @Test

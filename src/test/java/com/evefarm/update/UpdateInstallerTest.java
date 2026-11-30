@@ -194,6 +194,23 @@ class UpdateInstallerTest {
     }
 
     @Test
+    void theUpdatesPowerShellUsesOnlyWindowsPowerShellsOwnModules() {
+        Path install = temp.resolve("Program Files").resolve("EVEFarm");
+        Path script = temp.resolve("work").resolve("apply-update.ps1");
+        UpdateInstaller.PreparedUpdate update = new UpdateInstaller.PreparedUpdate(install,
+                install.resolveSibling("EVEFarm.update"), temp.resolve("work").resolve("update.zip"), "ab");
+
+        ProcessBuilder asking = UpdateInstaller.elevateProcess(script, script.getParent(), update, "QUJD",
+                temp.resolve("updater.log"), temp.resolve("elevation.txt"), 42);
+        ProcessBuilder swap = UpdateInstaller.swapProcess(AppLayout.WINDOWS, script, script.getParent(), update,
+                temp.resolve("updater.log"), 42);
+
+        assertFalse(asking.environment().containsKey("PSModulePath"),
+                "PowerShell 7's modules, inherited from a pwsh terminal, break Windows PowerShell");
+        assertFalse(swap.environment().containsKey("PSModulePath"));
+    }
+
+    @Test
     void theCommandWindowsRunsAsAdministratorStaysShortEvenForLongPaths() {
         Path home = Path.of("C:\\Users\\" + "a".repeat(40) + "\\.evefarm");
         String command = UpdateInstaller.elevatedCommand(
@@ -206,9 +223,9 @@ class UpdateInstallerTest {
 
     @Test
     void theAdministratorsScriptRunsTheSwapWithTheUpdateItWasWrittenFor() {
-        Path install = Path.of("C:\\Program Files\\EVEFarm");
-        UpdateInstaller.PreparedUpdate update = new UpdateInstaller.PreparedUpdate(install,
-                install.resolveSibling("EVEFarm.update"), Path.of("C:\\Users\\Alex\\update.zip"), "ab");
+        UpdateInstaller.PreparedUpdate update = new UpdateInstaller.PreparedUpdate(
+                Path.of("C:\\Program Files\\EVEFarm"), Path.of("C:\\Program Files\\EVEFarm.update"),
+                Path.of("C:\\Users\\Alex\\update.zip"), "ab");
 
         String script = UpdateInstaller.administratorScript("param($ProcessId)".getBytes(StandardCharsets.UTF_8),
                 update, Path.of("C:\\logs\\updater.log"), 42);
