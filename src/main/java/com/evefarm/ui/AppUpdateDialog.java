@@ -5,6 +5,7 @@ import com.evefarm.update.ReleaseInfo;
 import com.evefarm.update.UpdateInstaller;
 import com.evefarm.util.AppInfo;
 import com.evefarm.util.Browser;
+import com.evefarm.util.Text;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -25,7 +26,6 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Frame;
 import java.awt.Insets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
@@ -60,14 +60,37 @@ final class AppUpdateDialog extends JDialog {
         setLocationRelativeTo(owner);
     }
 
+    private boolean hasSignedDownload() {
+        return installDir.isPresent() && release.assetUrl() != null && release.signatureUrl() != null;
+    }
+
     private boolean canInstallHere() {
-        return installDir.isPresent() && release.assetUrl() != null && release.signatureUrl() != null
-                && installDir.get().getParent() != null && Files.isWritable(installDir.get().getParent());
+        return hasSignedDownload() && appContext.updateInstaller.canInstall(installDir.get());
+    }
+
+    private Optional<String> installNote() {
+        if (!hasSignedDownload()) {
+            return Optional.empty();
+        }
+        Path dir = installDir.get();
+        if (!canInstallHere()) {
+            return Optional.of(AppInfo.NAME + " can't change " + dir + ", so it can't update itself. "
+                    + "Download the new version and replace that folder with it.");
+        }
+        if (appContext.updateInstaller.needsAdministrator(dir)) {
+            return Optional.of("Windows will ask you to allow the update, because only an administrator can change "
+                    + dir + ".");
+        }
+        return Optional.empty();
     }
 
     private void buildUi() {
         JLabel header = new JLabel("<html><b>" + AppInfo.NAME + " " + release.version() + " is available.</b>"
                 + "<br>You have " + AppInfo.version() + ".</html>");
+        JPanel top = new JPanel(new BorderLayout(0, 8));
+        top.add(header, BorderLayout.NORTH);
+        installNote().ifPresent(note -> top.add(new JLabel("<html><body style=\"width: 520px\">"
+                + Text.escapeHtml(note) + "</body></html>", Icons.INFO, JLabel.LEADING), BorderLayout.CENTER));
 
         JEditorPane notes = new JEditorPane();
         notes.setEditable(false);
@@ -116,7 +139,7 @@ final class AppUpdateDialog extends JDialog {
 
         JPanel content = new JPanel(new BorderLayout(0, 10));
         content.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
-        content.add(header, BorderLayout.NORTH);
+        content.add(top, BorderLayout.NORTH);
         content.add(notesScroll, BorderLayout.CENTER);
         content.add(south, BorderLayout.SOUTH);
         setContentPane(content);
@@ -164,11 +187,15 @@ final class AppUpdateDialog extends JDialog {
         progressBar.setVisible(true);
         progressBar.setIndeterminate(true);
         pack();
-        new SwingWorker<UpdateInstaller.PreparedUpdate, Step>() {
+        new SwingWorker<Boolean, Step>() {
             @Override
-            protected UpdateInstaller.PreparedUpdate doInBackground() throws Exception {
-                return appContext.updateInstaller.prepare(release, installDir.get(),
-                        (text, done, total) -> publish(new Step(text, done, total)));
+            protected Boolean doInBackground() throws Exception {
+                UpdateInstaller.PreparedUpdate prepared = appContext.updateInstaller.prepare(release,
+                        installDir.get(), (text, done, total) -> publish(new Step(text, done, total)));
+                publish(new Step(prepared.needsAdministrator()
+                        ? "Waiting for you to allow the update in Windows"
+                        : "Restarting into " + release.version(), 0, 0));
+                return appContext.updateInstaller.launchSwap(prepared);
             }
 
             @Override
@@ -189,16 +216,21 @@ final class AppUpdateDialog extends JDialog {
             @Override
             protected void done() {
                 try {
-                    UpdateInstaller.PreparedUpdate prepared = get();
-                    statusLabel.setText("Restarting into " + release.version() + "...");
-                    appContext.updateInstaller.launchSwap(prepared);
-                    exitApp.run();
+                    if (get()) {
+                        exitApp.run();
+                        return;
+                    }
+                    stopProgress();
+                    JOptionPane.showMessageDialog(AppUpdateDialog.this,
+                            "Windows didn't allow the update, so nothing was changed.\n\n"
+                                    + "Only an administrator can change " + installDir.get() + ", where "
+                                    + AppInfo.NAME + " is installed.\nClick Update Now and choose Yes when Windows "
+                                    + "asks, or download the new version from the release page.",
+                            "Update " + AppInfo.NAME, JOptionPane.INFORMATION_MESSAGE);
                 } catch (Exception e) {
                     Throwable cause = e.getCause() == null ? e : e.getCause();
                     LOG.log(Level.WARNING, "Update to " + release.version() + " failed", cause);
-                    progressBar.setVisible(false);
-                    statusLabel.setText(" ");
-                    setButtonsEnabled(true);
+                    stopProgress();
                     JOptionPane.showMessageDialog(AppUpdateDialog.this,
                             "The update couldn't be installed:\n" + cause.getMessage()
                                     + "\n\nNothing was changed. You can try again or download it from the release page.",
@@ -206,6 +238,12 @@ final class AppUpdateDialog extends JDialog {
                 }
             }
         }.execute();
+    }
+
+    private void stopProgress() {
+        progressBar.setVisible(false);
+        statusLabel.setText(" ");
+        setButtonsEnabled(true);
     }
 
     private void setButtonsEnabled(boolean enabled) {

@@ -36,6 +36,14 @@ public final class ReleaseSignature {
         }
     }
 
+    static String sha256Hex(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("SHA-256 is not available", e);
+        }
+    }
+
     static byte[] message(String version, String fileName, String sha256Hex) {
         return ("EVEFarm release\nversion=" + version + "\nfile=" + fileName + "\nsha256=" + sha256Hex + "\n")
                 .getBytes(StandardCharsets.UTF_8);

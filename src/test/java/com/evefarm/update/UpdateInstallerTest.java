@@ -12,6 +12,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -134,6 +136,155 @@ class UpdateInstallerTest {
         assertEquals("new jar", Files.readString(update.stagedDir().resolve("app").resolve("evefarm.jar")));
         assertEquals("old launcher", Files.readString(install.resolve("EVEFarm.exe")), "the running copy is untouched");
         assertTrue(Files.exists(temp.resolve("backups").resolve("evefarm-before-update-1.4.0.db")));
+    }
+
+    @Test
+    void anInstallOnlyAnAdministratorCanChangeKeepsTheSignedZipForTheSwap() throws Exception {
+        Path zip = appZip(NEW_APP);
+        ReleaseInfo release = publish(zip, ReleaseSignature.sign(privateKey, VERSION, zip));
+        Path install = installedOldVersion();
+
+        UpdateInstaller.PreparedUpdate update = installer().prepare(release, install, true, (step, done, total) -> {
+        });
+
+        assertTrue(update.needsAdministrator());
+        assertEquals(install.resolveSibling("EVEFarm.update"), update.stagedDir());
+        assertFalse(Files.exists(update.stagedDir()), "only the administrator's swap may write next to the install");
+        assertEquals(ReleaseSignature.sha256Hex(zip), update.archiveSha256());
+        assertEquals(ReleaseSignature.sha256Hex(zip), ReleaseSignature.sha256Hex(update.archive()));
+        assertTrue(Files.exists(temp.resolve("backups").resolve("evefarm-before-update-1.4.0.db")));
+    }
+
+    @Test
+    void onWindowsAnyInstallCanBeUpdatedButOnLinuxOnlyAWritableOne() throws Exception {
+        Path install = installedOldVersion();
+
+        assertTrue(installer(AppLayout.WINDOWS).canInstall(install));
+        assertFalse(installer(AppLayout.WINDOWS).needsAdministrator(install));
+        assertFalse(installer(AppLayout.LINUX).needsAdministrator(install));
+        assertFalse(installer(AppLayout.WINDOWS).canInstall(install.getRoot()));
+    }
+
+    @Test
+    void pathsAreQuotedForPowerShellWithEveryKindOfSingleQuoteDoubled() {
+        assertEquals("'C:\\Program Files\\EVEFarm'", UpdateInstaller.quoted(Path.of("C:\\Program Files\\EVEFarm")));
+        assertEquals("'C:\\Users\\Alex''s PC'", UpdateInstaller.quoted("C:\\Users\\Alex's PC"));
+        assertEquals("'D:\\Ana\u2019\u2019s'", UpdateInstaller.quoted("D:\\Ana\u2019s"));
+    }
+
+    @Test
+    void theAdministratorsSwapGetsItsCommandThroughTheScriptThatAsksWindows() {
+        Path install = temp.resolve("Program Files").resolve("EVEFarm");
+        Path script = temp.resolve("work").resolve("elevate-update.ps1");
+        UpdateInstaller.PreparedUpdate update = new UpdateInstaller.PreparedUpdate(install,
+                install.resolveSibling("EVEFarm.update"), temp.resolve("work").resolve("update.zip"), "ab");
+        Path log = temp.resolve("updater.log");
+        Path result = temp.resolve("work").resolve("elevation.txt");
+
+        ProcessBuilder asking = UpdateInstaller.elevateProcess(script, script.getParent(), update, "QUJD", log,
+                result, 42);
+
+        List<String> command = asking.command();
+        assertEquals(AppPaths.powerShell(), command.getFirst());
+        assertEquals(script.toString(), command.get(command.indexOf("-File") + 1));
+        assertEquals("QUJD", command.get(command.indexOf("-SwapCommand") + 1));
+        assertEquals(result.toString(), command.get(command.indexOf("-ResultFile") + 1));
+        assertEquals(install.toString(), command.get(command.indexOf("-InstallDir") + 1));
+        assertEquals(script.getParent().toFile(), asking.directory());
+    }
+
+    @Test
+    void theCommandWindowsRunsAsAdministratorStaysShortEvenForLongPaths() {
+        Path home = Path.of("C:\\Users\\" + "a".repeat(40) + "\\.evefarm");
+        String command = UpdateInstaller.elevatedCommand(
+                home.resolve("updates").resolve("apply-update-as-administrator.ps1"), "ab".repeat(32),
+                home.resolve("logs").resolve("update-failed.txt"));
+
+        assertTrue(UpdateInstaller.encodeCommand(command).length() < 2048,
+                "ShellExecute may cut longer command lines: " + UpdateInstaller.encodeCommand(command).length());
+    }
+
+    @Test
+    void theAdministratorsScriptRunsTheSwapWithTheUpdateItWasWrittenFor() {
+        Path install = Path.of("C:\\Program Files\\EVEFarm");
+        UpdateInstaller.PreparedUpdate update = new UpdateInstaller.PreparedUpdate(install,
+                install.resolveSibling("EVEFarm.update"), Path.of("C:\\Users\\Alex\\update.zip"), "ab");
+
+        String script = UpdateInstaller.administratorScript("param($ProcessId)".getBytes(StandardCharsets.UTF_8),
+                update, Path.of("C:\\logs\\updater.log"), 42);
+
+        assertTrue(script.startsWith("& {\r\nparam($ProcessId)\r\n}"), script);
+        assertTrue(script.contains(" -ProcessId 42 -InstallDir 'C:\\Program Files\\EVEFarm'"
+                + " -StagedDir 'C:\\Program Files\\EVEFarm.update' -LogFile 'C:\\logs\\updater.log'"
+                + " -ArchivePath 'C:\\Users\\Alex\\update.zip' -ArchiveSha256 'ab' -NoLaunch"), script);
+    }
+
+    @Test
+    void theAnswerFromWindowsIsReadOnceTheScriptWritesIt() throws Exception {
+        Path result = temp.resolve("elevation.txt");
+        Thread answer = new Thread(() -> {
+            try {
+                Thread.sleep(300);
+                Files.writeString(result, "allowed\r\n");
+            } catch (Exception ignored) {
+            }
+        });
+        answer.start();
+
+        assertTrue(UpdateInstaller.awaitElevation(new FakeProcess(true), result));
+        answer.join();
+
+        Files.writeString(result, "declined\r\n");
+        assertFalse(UpdateInstaller.awaitElevation(new FakeProcess(false), result));
+    }
+
+    @Test
+    void aScriptThatEndsWithoutAnAnswerIsAnError() {
+        Path result = temp.resolve("elevation.txt");
+
+        IOException error = assertThrows(IOException.class,
+                () -> UpdateInstaller.awaitElevation(new FakeProcess(false), result));
+        assertTrue(error.getMessage().contains("Windows"), error.getMessage());
+    }
+
+    private static final class FakeProcess extends Process {
+        private final boolean running;
+
+        FakeProcess(boolean running) {
+            this.running = running;
+        }
+
+        @Override
+        public OutputStream getOutputStream() {
+            return OutputStream.nullOutputStream();
+        }
+
+        @Override
+        public InputStream getInputStream() {
+            return InputStream.nullInputStream();
+        }
+
+        @Override
+        public InputStream getErrorStream() {
+            return InputStream.nullInputStream();
+        }
+
+        @Override
+        public int waitFor() {
+            return 0;
+        }
+
+        @Override
+        public int exitValue() {
+            if (running) {
+                throw new IllegalThreadStateException("still running");
+            }
+            return 0;
+        }
+
+        @Override
+        public void destroy() {
+        }
     }
 
     @Test

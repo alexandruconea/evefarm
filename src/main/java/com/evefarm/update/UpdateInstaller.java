@@ -17,13 +17,14 @@ import java.nio.file.AccessDeniedException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.Duration;
+import java.util.Base64;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -42,7 +43,14 @@ public final class UpdateInstaller {
         void report(String step, long done, long total);
     }
 
-    public record PreparedUpdate(Path installDir, Path stagedDir) {
+    public record PreparedUpdate(Path installDir, Path stagedDir, Path archive, String archiveSha256) {
+        public PreparedUpdate(Path installDir, Path stagedDir) {
+            this(installDir, stagedDir, null, null);
+        }
+
+        public boolean needsAdministrator() {
+            return archive != null;
+        }
     }
 
     private final BackupRestoreService backupRestoreService;
@@ -79,7 +87,25 @@ public final class UpdateInstaller {
         return AppLayout.current().flatMap(layout -> layout.installDirectory(Path.of(launcher)));
     }
 
+    public boolean canInstall(Path installDir) {
+        return installDir.getParent() != null && (layout == AppLayout.WINDOWS || parentIsWritable(installDir));
+    }
+
+    public boolean needsAdministrator(Path installDir) {
+        return layout == AppLayout.WINDOWS && !parentIsWritable(installDir);
+    }
+
+    private static boolean parentIsWritable(Path installDir) {
+        Path parent = installDir.getParent();
+        return parent != null && Files.isWritable(parent);
+    }
+
     public PreparedUpdate prepare(ReleaseInfo release, Path installDir, Progress progress) throws IOException {
+        return prepare(release, installDir, needsAdministrator(installDir), progress);
+    }
+
+    PreparedUpdate prepare(ReleaseInfo release, Path installDir, boolean asAdministrator, Progress progress)
+            throws IOException {
         if (release.assetUrl() == null || release.signatureUrl() == null) {
             throw new IOException("Release " + release.version() + " has no signed download for this system.");
         }
@@ -99,46 +125,160 @@ public final class UpdateInstaller {
                     + "it was not installed.");
         }
 
-        progress.report("Unpacking", 0, 0);
         Path staged = installDir.resolveSibling(installDir.getFileName() + ".update");
-        deleteRecursively(staged);
-        try {
-            AppArchive.extract(archive, staged);
-        } catch (IOException | RuntimeException e) {
+        if (!asAdministrator) {
+            progress.report("Unpacking", 0, 0);
             deleteRecursively(staged);
-            throw e;
-        }
-        if (!layout.isAppFolder(staged)) {
-            deleteRecursively(staged);
-            throw new IOException("The update doesn't contain " + layout.launcher() + " - it was not installed.");
+            try {
+                AppArchive.extract(archive, staged);
+            } catch (IOException | RuntimeException e) {
+                deleteRecursively(staged);
+                throw e;
+            }
+            if (!layout.isAppFolder(staged)) {
+                deleteRecursively(staged);
+                throw new IOException("The update doesn't contain " + layout.launcher() + " - it was not installed.");
+            }
         }
 
         progress.report("Backing up your data", 0, 0);
         backupRestoreService.backupTo(backupDir.resolve(BEFORE_UPDATE_PREFIX + release.version() + ".db"));
         pruneBeforeUpdateBackups(backupDir, KEEP_BEFORE_UPDATE_BACKUPS);
 
+        if (asAdministrator) {
+            return new PreparedUpdate(installDir, staged, archive, sha256);
+        }
         Files.deleteIfExists(archive);
         return new PreparedUpdate(installDir, staged);
     }
 
-    public void launchSwap(PreparedUpdate update) throws IOException {
-        String scriptName = layout == AppLayout.LINUX ? "apply-update.sh" : "apply-update.ps1";
-        Path script = workDir.resolve(scriptName);
+    public boolean launchSwap(PreparedUpdate update) throws IOException {
         Files.createDirectories(workDir);
-        try (InputStream in = UpdateInstaller.class.getResourceAsStream("/update/" + scriptName)) {
+        Path log = AppPaths.appDataDir().resolve("logs").resolve("updater.log");
+        Files.createDirectories(log.getParent());
+        long processId = ProcessHandle.current().pid();
+        if (layout == AppLayout.LINUX) {
+            Path script = workDir.resolve("apply-update.sh");
+            Files.write(script, new String(scriptBytes("apply-update.sh"), StandardCharsets.UTF_8)
+                    .replace("\r\n", "\n").getBytes(StandardCharsets.UTF_8));
+            swapProcess(layout, script, workDir, update, log, processId).start();
+            return true;
+        }
+        if (!update.needsAdministrator()) {
+            Path script = workDir.resolve("apply-update.ps1");
+            Files.write(script, scriptBytes("apply-update.ps1"));
+            swapProcess(layout, script, workDir, update, log, processId).start();
+            return true;
+        }
+        Path script = workDir.resolve("apply-update-as-administrator.ps1");
+        byte[] swap = administratorScript(scriptBytes("apply-update.ps1"), update, log, processId)
+                .getBytes(StandardCharsets.UTF_8);
+        Files.write(script, swap);
+        Path elevate = workDir.resolve("elevate-update.ps1");
+        Files.write(elevate, scriptBytes("elevate-update.ps1"));
+        Path result = workDir.resolve("elevation.txt");
+        Files.deleteIfExists(result);
+        String command = elevatedCommand(script, ReleaseSignature.sha256Hex(swap),
+                log.resolveSibling("update-failed.txt"));
+        Process asking = elevateProcess(elevate, workDir, update, encodeCommand(command), log, result, processId)
+                .start();
+        boolean allowed = awaitElevation(asking, result);
+        if (!allowed) {
+            Files.deleteIfExists(update.archive());
+        }
+        return allowed;
+    }
+
+    static byte[] scriptBytes(String name) throws IOException {
+        try (InputStream in = UpdateInstaller.class.getResourceAsStream("/update/" + name)) {
             if (in == null) {
                 throw new IOException("The update script is missing from this build.");
             }
-            if (layout == AppLayout.LINUX) {
-                String text = new String(in.readAllBytes(), StandardCharsets.UTF_8).replace("\r\n", "\n");
-                Files.writeString(script, text, StandardCharsets.UTF_8);
-            } else {
-                Files.copy(in, script, StandardCopyOption.REPLACE_EXISTING);
+            return in.readAllBytes();
+        }
+    }
+
+    static String administratorScript(byte[] swapScript, PreparedUpdate update, Path log, long processId) {
+        return "& {\r\n" + new String(swapScript, StandardCharsets.UTF_8) + "\r\n}"
+                + " -ProcessId " + processId
+                + " -InstallDir " + quoted(update.installDir())
+                + " -StagedDir " + quoted(update.stagedDir())
+                + " -LogFile " + quoted(log)
+                + " -ArchivePath " + quoted(update.archive())
+                + " -ArchiveSha256 " + quoted(update.archiveSha256())
+                + " -NoLaunch\r\n";
+    }
+
+    static String elevatedCommand(Path script, String scriptSha256, Path failureFile) {
+        return String.join("\n",
+                "try {",
+                "  $b = [IO.File]::ReadAllBytes(" + quoted(script) + ")",
+                "  $h = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b))",
+                "  if ($h.Replace('-', '') -ne '" + scriptSha256 + "') {",
+                "    throw 'the update script was changed after EVE Farm wrote it'",
+                "  }",
+                "} catch {",
+                "  Set-Content -LiteralPath " + quoted(failureFile) + " -Value $_.Exception.Message -Encoding UTF8",
+                "  exit 1",
+                "}",
+                "& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString($b)))");
+    }
+
+    static String encodeCommand(String command) {
+        return Base64.getEncoder().encodeToString(command.getBytes(StandardCharsets.UTF_16LE));
+    }
+
+    static String quoted(Object value) {
+        StringBuilder out = new StringBuilder("'");
+        for (char c : value.toString().toCharArray()) {
+            out.append(c);
+            if (c == 0x27 || (c >= 0x2018 && c <= 0x201B)) {
+                out.append(c);
             }
         }
-        Path log = AppPaths.appDataDir().resolve("logs").resolve("updater.log");
-        Files.createDirectories(log.getParent());
-        swapProcess(layout, script, workDir, update, log, ProcessHandle.current().pid()).start();
+        return out.append('\'').toString();
+    }
+
+    static ProcessBuilder elevateProcess(Path script, Path workingDirectory, PreparedUpdate update,
+                                         String encodedCommand, Path log, Path result, long processId) {
+        return new ProcessBuilder(AppPaths.powerShell(), "-NoProfile", "-ExecutionPolicy", "Bypass",
+                "-WindowStyle", "Hidden", "-File", script.toString(),
+                "-ProcessId", String.valueOf(processId),
+                "-InstallDir", update.installDir().toString(),
+                "-SwapCommand", encodedCommand,
+                "-LogFile", log.toString(),
+                "-ResultFile", result.toString())
+                .directory(workingDirectory.toFile())
+                .redirectErrorStream(true)
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD);
+    }
+
+    static boolean awaitElevation(Process asking, Path result) throws IOException {
+        while (true) {
+            boolean finished = !asking.isAlive();
+            Optional<String> answer = readAnswer(result);
+            if (answer.isPresent()) {
+                return answer.get().equals("allowed");
+            }
+            if (finished) {
+                throw new IOException("Windows couldn't be asked to allow the update.");
+            }
+            try {
+                asking.waitFor(200, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IOException("Interrupted while waiting for Windows to allow the update", e);
+            }
+        }
+    }
+
+    private static Optional<String> readAnswer(Path result) {
+        try {
+            String text = Files.readString(result, StandardCharsets.US_ASCII).strip();
+            return text.equals("allowed") || text.equals("declined") ? Optional.of(text) : Optional.empty();
+        } catch (IOException e) {
+            return Optional.empty();
+        }
     }
 
     static ProcessBuilder swapProcess(AppLayout layout, Path script, Path workingDirectory, PreparedUpdate update,

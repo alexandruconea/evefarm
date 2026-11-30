@@ -7,12 +7,15 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -130,6 +133,96 @@ class ApplyUpdateScriptTest {
         assertTrue(written.contains("replacing the files inside it"), written);
         assertTrue(written.contains("installed the new version"), written);
         assertFalse(Files.exists(staged));
+    }
+
+    private Path releaseZip() throws IOException {
+        Path zip = temp.resolve("download").resolve("EVEFarm-1.4.0-win64.zip");
+        Files.createDirectories(zip.getParent());
+        try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(zip))) {
+            for (String[] entry : new String[][]{{"EVEFarm/EVEFarm.exe", "new launcher"},
+                    {"EVEFarm/app/evefarm.jar", "new jar"}, {"EVEFarm/version.txt", "new"}}) {
+                out.putNextEntry(new ZipEntry(entry[0]));
+                out.write(entry[1].getBytes(StandardCharsets.UTF_8));
+                out.closeEntry();
+            }
+        }
+        return zip;
+    }
+
+    private Path oldInstall() throws IOException {
+        Path install = Files.createDirectories(temp.resolve("Program Files").resolve("EVEFarm"));
+        Files.createDirectories(install.resolve("app"));
+        Files.writeString(install.resolve("EVEFarm.exe"), "old launcher");
+        Files.writeString(install.resolve("app").resolve("evefarm.jar"), "old jar");
+        Files.writeString(install.resolve("version.txt"), "old");
+        return install;
+    }
+
+    private void runAsAdministratorWould(Path install, Path zip, String scriptSha256, String zipSha256)
+            throws Exception {
+        Process finished = new ProcessBuilder("cmd.exe", "/c", "exit").start();
+        finished.waitFor(10, TimeUnit.SECONDS);
+        UpdateInstaller.PreparedUpdate update = new UpdateInstaller.PreparedUpdate(install,
+                install.resolveSibling("EVEFarm.update"), zip, zipSha256);
+        Path script = temp.resolve("work").resolve("apply-update-as-administrator.ps1");
+        Files.createDirectories(script.getParent());
+        Files.writeString(script, UpdateInstaller.administratorScript(UpdateInstaller.scriptBytes("apply-update.ps1"),
+                update, temp.resolve("updater.log"), finished.pid()), StandardCharsets.UTF_8);
+        String command = UpdateInstaller.elevatedCommand(script,
+                scriptSha256 == null ? ReleaseSignature.sha256Hex(script) : scriptSha256,
+                temp.resolve("update-failed.txt"));
+        Process process = new ProcessBuilder("powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
+                "-EncodedCommand", UpdateInstaller.encodeCommand(command))
+                .directory(temp.toFile())
+                .redirectErrorStream(true)
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                .start();
+        assertTrue(process.waitFor(60, TimeUnit.SECONDS), "the script finished");
+    }
+
+    @Test
+    void asAdministratorTheSignedZipIsUnpackedIntoPlaceAndTheOldVersionRemoved() throws Exception {
+        Path install = oldInstall();
+        Files.writeString(install.resolve("EVEFarm.exe - Shortcut.lnk"), "shortcut");
+        Path zip = releaseZip();
+
+        runAsAdministratorWould(install, zip, null, ReleaseSignature.sha256Hex(zip));
+
+        assertEquals("new", Files.readString(install.resolve("version.txt")));
+        assertEquals("new jar", Files.readString(install.resolve("app").resolve("evefarm.jar")));
+        assertEquals("shortcut", Files.readString(install.resolve("EVEFarm.exe - Shortcut.lnk")));
+        assertFalse(Files.exists(install.resolveSibling("EVEFarm.old")), "the app can't remove it later itself");
+        assertFalse(Files.exists(install.resolveSibling("EVEFarm.update")));
+        assertFalse(Files.exists(install.resolveSibling("EVEFarm.unpack")));
+        assertTrue(Files.readString(temp.resolve("updater.log")).contains("installed the new version"));
+        assertFalse(Files.exists(temp.resolve("update-failed.txt")));
+    }
+
+    @Test
+    void aZipChangedAfterItsSignatureWasCheckedIsNotInstalled() throws Exception {
+        Path install = oldInstall();
+        Path zip = releaseZip();
+
+        runAsAdministratorWould(install, zip, null, "ab".repeat(32));
+
+        assertEquals("old", Files.readString(install.resolve("version.txt")));
+        assertFalse(Files.exists(install.resolveSibling("EVEFarm.unpack")));
+        assertFalse(Files.exists(install.resolveSibling("EVEFarm.update")));
+        String reason = UpdateInstaller.takeUpdateFailure(temp.resolve("update-failed.txt")).orElseThrow();
+        assertTrue(reason.contains("changed after EVE Farm checked its signature"), reason);
+    }
+
+    @Test
+    void aSwapScriptChangedAfterEveFarmWroteItIsNotRun() throws Exception {
+        Path install = oldInstall();
+        Path zip = releaseZip();
+
+        runAsAdministratorWould(install, zip, "00".repeat(32), ReleaseSignature.sha256Hex(zip));
+
+        assertEquals("old", Files.readString(install.resolve("version.txt")));
+        assertFalse(Files.exists(temp.resolve("updater.log")), "the swap script never started");
+        String reason = UpdateInstaller.takeUpdateFailure(temp.resolve("update-failed.txt")).orElseThrow();
+        assertTrue(reason.contains("changed after EVE Farm wrote it"), reason);
     }
 
     @Test

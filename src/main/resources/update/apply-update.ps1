@@ -3,15 +3,19 @@ param(
     [Parameter(Mandatory = $true)][string]$InstallDir,
     [Parameter(Mandatory = $true)][string]$StagedDir,
     [Parameter(Mandatory = $true)][string]$LogFile,
+    [string]$ArchivePath,
+    [string]$ArchiveSha256,
     [int]$MoveAttempts = 40,
     [switch]$NoLaunch
 )
 
 $ErrorActionPreference = 'Stop'
 $previousDir = "$InstallDir.old"
-$failureFile = Join-Path (Split-Path -Parent $LogFile) 'update-failed.txt'
-Set-Location -LiteralPath $PSScriptRoot
-[System.IO.Directory]::SetCurrentDirectory($PSScriptRoot)
+$unpackDir = "$InstallDir.unpack"
+$logDir = Split-Path -Parent $LogFile
+$failureFile = Join-Path $logDir 'update-failed.txt'
+Set-Location -LiteralPath $logDir
+[System.IO.Directory]::SetCurrentDirectory($logDir)
 
 function Write-Log([string]$Message) {
     Add-Content -LiteralPath $LogFile -Value ("{0:s} {1}" -f (Get-Date), $Message)
@@ -46,6 +50,30 @@ function Move-Children([string]$From, [string]$To, [string[]]$Names) {
     }
 }
 
+function Expand-Update([string]$Archive, [string]$Sha256, [string]$Into) {
+    foreach ($leftover in $unpackDir, $Into) {
+        if (Test-Path -LiteralPath $leftover) {
+            Remove-Item -LiteralPath $leftover -Recurse -Force
+        }
+    }
+    New-Item -ItemType Directory -Path $unpackDir | Out-Null
+    $copy = Join-Path $unpackDir 'update.zip'
+    Copy-Item -LiteralPath $Archive -Destination $copy
+    if ((Get-FileHash -LiteralPath $copy -Algorithm SHA256).Hash -ne $Sha256) {
+        throw "the downloaded update was changed after EVE Farm checked its signature"
+    }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $files = Join-Path $unpackDir 'files'
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($copy, $files)
+    $app = Join-Path $files 'EVEFarm'
+    if (-not (Test-Path -LiteralPath (Join-Path $app 'EVEFarm.exe') -PathType Leaf) -or
+        -not (Test-Path -LiteralPath (Join-Path $app 'app\evefarm.jar') -PathType Leaf)) {
+        throw "the update doesn't contain EVEFarm.exe"
+    }
+    Move-Item -LiteralPath $app -Destination $Into
+    Remove-Item -LiteralPath $unpackDir -Recurse -Force
+}
+
 try {
     Write-Log "waiting for EVE Farm (pid $ProcessId) to exit"
     $process = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
@@ -59,6 +87,9 @@ try {
             Where-Object { $_.Path -and $_.Path.StartsWith($appPrefix, [System.StringComparison]::OrdinalIgnoreCase) }
         if (-not $running) { break }
         Start-Sleep -Milliseconds 500
+    }
+    if ($ArchivePath) {
+        Expand-Update $ArchivePath $ArchiveSha256 $StagedDir
     }
     $newNames = @(Get-ChildItem -LiteralPath $StagedDir -Force | ForEach-Object { $_.Name })
     if (Test-Path -LiteralPath $previousDir) {
@@ -106,9 +137,21 @@ try {
     }
     Write-Log "installed the new version in $InstallDir"
     Remove-Item -LiteralPath $failureFile -ErrorAction SilentlyContinue
+    if ($ArchivePath) {
+        try {
+            Remove-Item -LiteralPath $previousDir -Recurse -Force
+        } catch {
+            Write-Log "couldn't remove the previous version: $($_.Exception.Message)"
+        }
+    }
 } catch {
     $reason = $_.Exception.Message
     Write-Log "update failed: $reason"
+    foreach ($leftover in $unpackDir, $(if ($ArchivePath) { $StagedDir })) {
+        if ($leftover -and (Test-Path -LiteralPath $leftover)) {
+            Remove-Item -LiteralPath $leftover -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
     try {
         Set-Content -LiteralPath $failureFile -Value $reason -Encoding UTF8
     } catch {
