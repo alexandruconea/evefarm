@@ -22,6 +22,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+          cache: maven
+      - name: Download Maven and the libraries
+        run: |
+          for attempt in 1 2 3; do
+            ./mvnw -B -q dependency:go-offline && exit 0
+            echo "Couldn't download everything (try $attempt of 3); trying again in 20 seconds"
+            sleep 20
+          done
+          exit 1
       - name: Build and test
         run: ./mvnw -B verify
       - name: Check libraries for known vulnerabilities
