@@ -3,8 +3,11 @@ package com.evefarm.service;
 import com.evefarm.auth.AuthService;
 import com.evefarm.auth.LoginExpiredException;
 import com.evefarm.db.dao.UpdateCooldownDao;
+import com.evefarm.esi.EsiException;
 import com.evefarm.model.EveCharacter;
+import com.fasterxml.jackson.core.JsonProcessingException;
 
+import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -27,6 +30,8 @@ public final class SchedulerService {
     static final Duration LOYALTY_POINT_RETRY = Duration.ofMinutes(30);
     private static final int GAMELOG_SCAN_SECONDS = 600;
     private static final int NOTIFICATION_CHECK_MINUTES = 15;
+    private static final int SNAPSHOT_RETRY_MINUTES = 5;
+    private static final int SNAPSHOT_RETRIES = 12;
 
     private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "evefarm-scheduler");
@@ -157,7 +162,7 @@ public final class SchedulerService {
     }
 
     private void refreshTokens() {
-        forEachCharacter("refresh token", id -> {
+        forCharacters(Batch.of(characterIds()), "refresh token", id -> {
             authService.getValidAccessToken(id);
             return null;
         });
@@ -204,29 +209,95 @@ public final class SchedulerService {
     }
 
     void captureAllSnapshots() {
-        boolean allSucceeded = forEachCharacter("capture snapshot", id -> {
+        tryAgainLater(captureSnapshots(SnapshotRound.everyone(characterIds())), 1);
+    }
+
+    SnapshotRound captureSnapshots(SnapshotRound round) {
+        List<Long> present = characterIds();
+        Batch snapshots = forCharacters(round.snapshots().stillIn(present), "capture snapshot", id -> {
             assetService.refreshAssetsForCharacter(id);
             trackerSnapshotService.captureSnapshot(id);
             return null;
         });
-        if (allSucceeded) {
+        if (snapshots.complete() && !round.snapshots().pending().isEmpty()) {
             updateCooldownDao.markRefreshed(UpdateCategories.ASSETS);
             updateCooldownDao.markRefreshed(UpdateCategories.TRACKER);
         }
-        boolean skillsSucceeded = forEachCharacter("refresh skills", id -> {
+        Batch skills = forCharacters(round.skills().stillIn(present), "refresh skills", id -> {
             skillService.refreshSkillsForCharacter(id);
             return null;
         });
-        if (skillsSucceeded) {
+        if (skills.complete() && !round.skills().pending().isEmpty()) {
             updateCooldownDao.markRefreshed(UpdateCategories.SKILLS);
         }
-        refreshCorporations();
+        boolean corporations = round.corporations() && !refreshCorporations();
         for (Runnable listener : snapshotListeners) {
             listener.run();
         }
+        return new SnapshotRound(snapshots, skills, corporations);
     }
 
-    private void refreshCorporations() {
+    private void tryAgainLater(SnapshotRound left, int attempt) {
+        if (left.done()) {
+            return;
+        }
+        if (attempt > SNAPSHOT_RETRIES) {
+            LOG.warning("Gave up reading the snapshots ESI couldn't be reached for; Update > Update... reads them");
+            return;
+        }
+        LOG.info("ESI couldn't be reached for some snapshots; trying them again in " + SNAPSHOT_RETRY_MINUTES
+                + " minutes");
+        executor.schedule(logged("capture snapshots", () -> tryAgainLater(captureSnapshots(left), attempt + 1)),
+                SNAPSHOT_RETRY_MINUTES, TimeUnit.MINUTES);
+    }
+
+    record Batch(List<Long> pending, boolean leftOut) {
+
+        static Batch of(List<Long> characterIds) {
+            return new Batch(List.copyOf(characterIds), false);
+        }
+
+        Batch stillIn(List<Long> characterIds) {
+            return new Batch(pending.stream().filter(characterIds::contains).toList(), leftOut);
+        }
+
+        boolean complete() {
+            return pending.isEmpty() && !leftOut;
+        }
+    }
+
+    record SnapshotRound(Batch snapshots, Batch skills, boolean corporations) {
+
+        static SnapshotRound everyone(List<Long> characterIds) {
+            return new SnapshotRound(Batch.of(characterIds), Batch.of(characterIds), true);
+        }
+
+        boolean done() {
+            return snapshots.pending().isEmpty() && skills.pending().isEmpty() && !corporations;
+        }
+    }
+
+    static boolean worthTryingAgain(Throwable failure) {
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof JsonProcessingException) {
+                return false;
+            }
+            if (cause instanceof IOException) {
+                return true;
+            }
+            if (cause instanceof EsiException esi) {
+                int status = esi.statusCode();
+                return status >= 500 || status == 420 || status == 429;
+            }
+        }
+        return false;
+    }
+
+    private List<Long> characterIds() {
+        return characterService.listCharacters().stream().map(EveCharacter::characterId).toList();
+    }
+
+    private boolean refreshCorporations() {
         List<String> failures = new ArrayList<>();
         try {
             corporationService.refresh(characterService.listCharacters(), failures);
@@ -244,23 +315,27 @@ public final class SchedulerService {
         } catch (RuntimeException e) {
             LOG.log(Level.WARNING, "Failed to capture the corporation snapshots", e);
         }
+        return failures.isEmpty();
     }
 
-    private boolean forEachCharacter(String action, Function<Long, Void> work) {
-        List<EveCharacter> characters = characterService.listCharacters();
-        boolean allSucceeded = true;
-        for (EveCharacter character : characters) {
+    private Batch forCharacters(Batch batch, String action, Function<Long, Void> work) {
+        List<Long> again = new ArrayList<>();
+        boolean leftOut = batch.leftOut();
+        for (long characterId : batch.pending()) {
             try {
-                work.apply(character.characterId());
+                work.apply(characterId);
             } catch (LoginExpiredException e) {
-                allSucceeded = false;
-                LOG.warning("Couldn't " + action + " for character " + character.characterId() + ": "
-                        + e.getMessage());
+                leftOut = true;
+                LOG.warning("Couldn't " + action + " for character " + characterId + ": " + e.getMessage());
             } catch (Exception e) {
-                allSucceeded = false;
-                LOG.log(Level.WARNING, "Failed to " + action + " for character " + character.characterId(), e);
+                LOG.log(Level.WARNING, "Failed to " + action + " for character " + characterId, e);
+                if (worthTryingAgain(e)) {
+                    again.add(characterId);
+                } else {
+                    leftOut = true;
+                }
             }
         }
-        return allSucceeded;
+        return new Batch(List.copyOf(again), leftOut);
     }
 }
