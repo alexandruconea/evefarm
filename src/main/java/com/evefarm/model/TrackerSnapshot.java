@@ -56,10 +56,6 @@ public record TrackerSnapshot(
                 contractsValue, skillPoints, skillPointValue, lpValue, total, false);
     }
 
-    /**
-     * A corporation's snapshot. {@code characterId} then holds the corporation ID: EVE never gives a character
-     * and a corporation the same ID, so both can be added up together.
-     */
     public static TrackerSnapshot ofCorporation(long corporationId, Instant capturedAt, double walletBalance,
                                                 double assetsValue, double sellOrdersValue, double escrowValue,
                                                 double escrowToCoverValue, double manufacturingValue,

@@ -364,11 +364,9 @@ public final class CorporationDao {
         }
     }
 
-    /** An amount in a corporation's wallet journal. */
     public record Amount(long corporationId, Instant date, double amount) {
     }
 
-    /** When the wallets, assets or market orders of the corporation were last read, if ever. */
     public Optional<Instant> lastRead(long corporationId) {
         List<String> latest = Queries.list(database, """
                 SELECT MAX(at) FROM (
@@ -402,7 +400,6 @@ public final class CorporationDao {
                         rs.getDouble("amount")));
     }
 
-    /** What the corporations sold on the market (positive) and bought (negative). */
     public List<Amount> findTrades(Set<Long> corporationIds, Instant since) {
         if (corporationIds.isEmpty()) {
             return List.of();

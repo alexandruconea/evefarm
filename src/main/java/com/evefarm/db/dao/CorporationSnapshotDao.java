@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-/** One snapshot per corporation and day: a newer capture on the same day replaces the older one. */
 public final class CorporationSnapshotDao {
 
     private final Database database;
@@ -90,7 +89,6 @@ public final class CorporationSnapshotDao {
                 rs.getDouble("contract_collateral_value"), rs.getDouble("contracts_value")));
     }
 
-    /** The corporations with at least one snapshot. */
     public List<Long> corporationIds() {
         return Queries.list(database, "SELECT DISTINCT corporation_id FROM corporation_snapshot",
                 "the corporations with snapshots", ps -> {

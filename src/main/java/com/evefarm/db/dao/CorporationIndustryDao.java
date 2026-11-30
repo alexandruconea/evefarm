@@ -71,7 +71,6 @@ public final class CorporationIndustryDao {
         });
     }
 
-    /** The jobs still running, paused or waiting to be delivered. */
     public List<IndustryJobDao.FinishedJob> listOpenJobs(long corporationId) {
         return Queries.list(database, """
                 SELECT corporation_id, end_date, activity_id, blueprint_type_id, product_type_id, runs
@@ -81,7 +80,6 @@ public final class CorporationIndustryDao {
                 ps -> ps.setLong(1, corporationId), CorporationIndustryDao::job);
     }
 
-    /** The jobs that ended between {@code since} and {@code until}, as {@link IndustryJobDao#findFinished}. */
     public List<IndustryJobDao.FinishedJob> findFinished(Set<Long> corporationIds, Instant since, Instant until) {
         if (corporationIds.isEmpty()) {
             return List.of();

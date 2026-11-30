@@ -120,7 +120,6 @@ public final class CorporationMarketDao {
                 """, corporationId);
     }
 
-    /** The ISK held in escrow by the active buy orders. */
     public double escrowValue(long corporationId) {
         return Queries.sum(database, """
                 SELECT COALESCE(SUM(COALESCE(escrow, 0)), 0) FROM corporation_market_order
@@ -128,7 +127,6 @@ public final class CorporationMarketDao {
                 """, corporationId);
     }
 
-    /** What the active buy orders still need beyond their escrow, if they all fill. */
     public double escrowToCoverValue(long corporationId) {
         return Queries.sum(database, """
                 SELECT COALESCE(SUM(MAX(0, price * volume_remain - COALESCE(escrow, 0))), 0)
@@ -137,7 +135,6 @@ public final class CorporationMarketDao {
                 """, corporationId);
     }
 
-    /** The price and reward of the open contracts issued for the corporation. */
     public double contractsValue(long corporationId) {
         return Queries.sum(database, """
                 SELECT COALESCE(SUM(COALESCE(price, 0) + COALESCE(reward, 0)), 0) FROM corporation_contract
@@ -145,7 +142,6 @@ public final class CorporationMarketDao {
                 """, corporationId);
     }
 
-    /** The collateral of the open couriers the corporation issued or is carrying. */
     public double contractCollateralValue(long corporationId) {
         return Queries.list(database, """
                 SELECT COALESCE(SUM(COALESCE(collateral, 0)), 0) FROM corporation_contract

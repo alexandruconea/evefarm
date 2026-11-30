@@ -25,14 +25,9 @@ import java.util.TreeMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-/**
- * The corporations in the Tracker and the Forecast: one snapshot a day of what the corporation owns, and what it
- * earned from its own wallet journal, market transactions and industry jobs.
- */
 public final class CorporationTracker {
 
     private static final Logger LOG = Logger.getLogger(CorporationTracker.class.getName());
-    /** Data older than this is not captured again, so a corporation that can't be read any more stops. */
     static final Duration FRESH = Duration.ofDays(1);
     static final Set<String> MISSION_TAX = Set.of(MissionIncome.REWARD, MissionIncome.TIME_BONUS);
     static final Set<String> BOUNTY_TAX = Set.of("bounty_prizes", "ess_escrow_transfer");
@@ -57,7 +52,6 @@ public final class CorporationTracker {
         this.clock = clock;
     }
 
-    /** Captures today's snapshot of every corporation read in the last day, replacing an earlier one of today. */
     public void capture() {
         Instant now = clock.instant();
         LocalDate today = LocalDate.ofInstant(now, clock.getZone());
@@ -101,7 +95,6 @@ public final class CorporationTracker {
         snapshotDao.delete(snapshot.characterId(), snapshot.capturedAt());
     }
 
-    /** The corporations that have snapshots, by name. */
     public List<Corporation> corporations() {
         Set<Long> tracked = new HashSet<>(snapshotDao.corporationIds());
         return corporationDao.listCorporations().stream()
@@ -110,17 +103,12 @@ public final class CorporationTracker {
                 .toList();
     }
 
-    /** ISK moved into or out of the corporation wallets, which is not earned. */
     public List<Transfer> transfers(Set<Long> corporationIds, Instant since) {
         return corporationDao.findJournal(corporationIds, Forecast.TRANSFER_REF_TYPES, since).stream()
                 .map(entry -> new Transfer(entry.date(), entry.amount()))
                 .toList();
     }
 
-    /**
-     * What the corporations earned each day: the corporation tax on missions and bounties, the market trades
-     * less their fees, and the finished manufacturing and reaction jobs. The other sources stay empty.
-     */
     public Map<Source, NavigableMap<LocalDate, Double>> daily(Set<Source> sources, Set<Long> corporationIds,
                                                               Instant since) {
         Map<Source, NavigableMap<LocalDate, Double>> bySource = new EnumMap<>(Source.class);
