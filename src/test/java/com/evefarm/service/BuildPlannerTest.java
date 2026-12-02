@@ -1,6 +1,8 @@
 package com.evefarm.service;
 
 import com.evefarm.model.IndustryActivity;
+import com.evefarm.model.ItemKind;
+import com.evefarm.model.StructureRig;
 import com.evefarm.model.TypeQuantity;
 import com.evefarm.service.BuildPlanner.Mode;
 import com.evefarm.service.BuildPlanner.Plan;
@@ -9,7 +11,6 @@ import com.evefarm.service.BuildPlanner.Setup;
 import com.evefarm.service.BuildPlanner.Surplus;
 import com.evefarm.service.IndustryCalculator.Facility;
 import com.evefarm.service.IndustryCalculator.MaterialLine;
-import com.evefarm.service.IndustryCalculator.Rig;
 import com.evefarm.service.IndustryCalculator.Security;
 import com.evefarm.service.IndustryCalculator.Structure;
 import org.junit.jupiter.api.Test;
@@ -20,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -42,21 +44,41 @@ class BuildPlannerTest {
                     List.of(new TypeQuantity(ALLOY, 100)), Map.of(), List.of()));
     private static final Map<Integer, Double> PRICES = Map.of(COMPONENT, 1000.0, ALLOY, 5.0, MOON_GOO, 1.0,
             FUEL, 10.0);
-    private static final Facility FREE = new Facility(Structure.REFINERY, Rig.NONE, Rig.NONE, Security.NULL, 0);
+    private static final Facility FREE = new Facility(Structure.ATHANOR, Security.NULL, 0);
     private static final List<MaterialLine> THREE_COMPONENTS = List.of(new MaterialLine(COMPONENT, 3, 1000));
 
     private static Setup setup(Map<Integer, IndustryActivity> producers, Map<Integer, Double> prices, Mode mode) {
-        return new Setup(type -> Optional.ofNullable(producers.get(type)), prices, Map.of(), FREE, FREE, 0, 0, 0, 0,
-                skill -> 0, true, mode, Map.of(), Surplus.KEEP, 0.1);
+        return new Setup(type -> Optional.ofNullable(producers.get(type)), type -> ItemKind.UNKNOWN, prices,
+                Map.of(), FREE, FREE, 0, 0, 0, 0, skill -> 0, true, mode, Map.of(), Surplus.KEEP, 0.1);
     }
 
     private static Setup setup(boolean reactions, Mode mode, Map<Integer, Boolean> choices, Surplus surplus) {
-        return new Setup(type -> Optional.ofNullable(PRODUCERS.get(type)), PRICES, Map.of(), FREE, FREE, 0, 0, 0, 0,
-                skill -> 0, reactions, mode, choices, surplus, 0.1);
+        return new Setup(type -> Optional.ofNullable(PRODUCERS.get(type)), type -> ItemKind.UNKNOWN, PRICES,
+                Map.of(), FREE, FREE, 0, 0, 0, 0, skill -> 0, reactions, mode, choices, surplus, 0.1);
+    }
+
+    private static Setup builtIn(Facility facility, Function<Integer, ItemKind> kinds) {
+        return new Setup(type -> Optional.ofNullable(PRODUCERS.get(type)), kinds, PRICES, Map.of(), facility, FREE,
+                0, 0, 0, 0, skill -> 0, true, Mode.ALL, Map.of(), Surplus.KEEP, 0.1);
     }
 
     private static Setup setup(boolean reactions, Mode mode, Map<Integer, Boolean> choices) {
         return setup(reactions, mode, choices, Surplus.KEEP);
+    }
+
+    @Test
+    void theStructureRigsCountForTheComponentsTheyCover() {
+        StructureRig advancedComponents = StructureRigs.byId(43866).orElseThrow();
+        Facility raitaru = new Facility(Structure.RAITARU, List.of(advancedComponents), Security.NULL, 0);
+        ItemKind constructionComponent = new ItemKind(334, 17);
+
+        Plan rigged = BuildPlanner.plan(THREE_COMPONENTS,
+                builtIn(raitaru, type -> type == COMPONENT ? constructionComponent : ItemKind.UNKNOWN), 1, 1);
+        Plan uncovered = BuildPlanner.plan(THREE_COMPONENTS, builtIn(raitaru, type -> ItemKind.UNKNOWN), 1, 1);
+
+        assertEquals(29, rigged.component(COMPONENT).orElseThrow().inputs().getFirst().quantity(),
+                "30 alloy less 1% for the Raitaru and 2.4% x 2.1 for the rig in null-sec");
+        assertEquals(30, uncovered.component(COMPONENT).orElseThrow().inputs().getFirst().quantity());
     }
 
     @Test

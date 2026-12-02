@@ -89,7 +89,7 @@ class IndustryCatalogServiceTest {
                 .collect(Collectors.toMap(IndustryType::typeId, type -> type));
 
         assertFalse(types.containsKey(99999));
-        assertEquals(new IndustryType(11377, "Jaguar", "Assault Frigate", "Ship", true), types.get(11377));
+        assertEquals(new IndustryType(11377, "Jaguar", "Assault Frigate", "Ship", true, null, 324, 6), types.get(11377));
         assertEquals("Blueprint", types.get(691).categoryName());
     }
 

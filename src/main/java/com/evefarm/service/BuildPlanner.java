@@ -1,6 +1,7 @@
 package com.evefarm.service;
 
 import com.evefarm.model.IndustryActivity;
+import com.evefarm.model.ItemKind;
 import com.evefarm.model.TypeQuantity;
 import com.evefarm.service.IndustryCalculator.Facility;
 import com.evefarm.service.IndustryCalculator.MaterialLine;
@@ -61,14 +62,15 @@ public final class BuildPlanner {
         }
     }
 
-    public record Setup(Function<Integer, Optional<IndustryActivity>> producer, Map<Integer, Double> prices,
-                        Map<Integer, Double> adjustedPrices, Facility componentFacility, Facility reactionFacility,
+    public record Setup(Function<Integer, Optional<IndustryActivity>> producer, Function<Integer, ItemKind> kinds,
+                        Map<Integer, Double> prices, Map<Integer, Double> adjustedPrices,
+                        Facility componentFacility, Facility reactionFacility,
                         double manufacturingIndex, double reactionIndex, int componentMe, int componentTe,
                         IntUnaryOperator level, boolean reactionsAllowed, Mode mode,
                         Map<Integer, Boolean> choices, Surplus surplus, double sellFees) {
 
         Setup withChoices(Map<Integer, Boolean> decided) {
-            return new Setup(producer, prices, adjustedPrices, componentFacility, reactionFacility,
+            return new Setup(producer, kinds, prices, adjustedPrices, componentFacility, reactionFacility,
                     manufacturingIndex, reactionIndex, componentMe, componentTe, level, reactionsAllowed, mode,
                     Map.copyOf(decided), surplus, sellFees);
         }
@@ -132,8 +134,8 @@ public final class BuildPlanner {
         }
     }
 
-    private record Recipe(IndustryActivity activity, boolean reaction, Facility facility, int me, int te,
-                          long portion, double costIndex) {
+    private record Recipe(IndustryActivity activity, boolean reaction, Facility facility, double materialMultiplier,
+                          double timeMultiplier, int me, int te, long portion, double costIndex) {
     }
 
     private record Job(int runs, long produced, List<TypeQuantity> inputs, double fee, double seconds) {
@@ -251,7 +253,7 @@ public final class BuildPlanner {
                 List<TypeQuantity> inputs = new ArrayList<>();
                 for (TypeQuantity material : recipe.activity().materials()) {
                     long quantity = IndustryCalculator.materialQuantity(material.quantity(), runs, recipe.me(),
-                            recipe.facility().materialMultiplier());
+                            recipe.materialMultiplier());
                     inputs.add(new TypeQuantity(material.typeId(), quantity));
                     round.demand.merge(material.typeId(), quantity, Long::sum);
                 }
@@ -286,9 +288,11 @@ public final class BuildPlanner {
 
         private Recipe toRecipe(IndustryActivity activity) {
             boolean reaction = activity.activityId() == IndustryActivity.REACTION;
-            return new Recipe(activity, reaction, reaction ? setup.reactionFacility() : setup.componentFacility(),
-                    reaction ? 0 : setup.componentMe(), reaction ? 0 : setup.componentTe(),
-                    Math.max(1, activity.product().quantity()),
+            Facility facility = reaction ? setup.reactionFacility() : setup.componentFacility();
+            ItemKind kind = setup.kinds().apply(activity.product().typeId());
+            return new Recipe(activity, reaction, facility, facility.materialMultiplier(kind),
+                    facility.timeMultiplier(kind), reaction ? 0 : setup.componentMe(),
+                    reaction ? 0 : setup.componentTe(), Math.max(1, activity.product().quantity()),
                     reaction ? setup.reactionIndex() : setup.manufacturingIndex());
         }
 
@@ -296,7 +300,7 @@ public final class BuildPlanner {
             double skills = recipe.reaction() ? IndustryCalculator.reactionTimeMultiplier(setup.level())
                     : IndustryCalculator.skillTimeMultiplier(recipe.activity().skills(), setup.level());
             return recipe.activity().timeSeconds() * runs * (1 - recipe.te() / 100.0)
-                    * recipe.facility().timeMultiplier() * skills;
+                    * recipe.timeMultiplier() * skills;
         }
 
         private double market(int type) {

@@ -11,6 +11,7 @@ import com.evefarm.model.IndustryActivity;
 import com.evefarm.model.IndustryCatalog;
 import com.evefarm.model.IndustryType;
 import com.evefarm.model.InventionSource;
+import com.evefarm.model.ItemKind;
 import com.evefarm.model.SkillRequirement;
 import com.evefarm.model.SolarSystem;
 import com.evefarm.model.TypeQuantity;
@@ -35,7 +36,7 @@ public final class IndustryCatalogService {
 
     private static final Logger LOG = Logger.getLogger(IndustryCatalogService.class.getName());
     private static final Duration MAX_AGE = Duration.ofDays(30);
-    private static final String CATALOG_FORMAT = "2";
+    private static final String CATALOG_FORMAT = "3";
     private static final String NO_META_TYPES = "typeID,parentTypeID,metaGroupID\n";
     private static final String NO_META_GROUPS = "metaGroupID,metaGroupName\n";
     private static final int DECRYPTOR_GROUP_ID = 1304;
@@ -52,6 +53,7 @@ public final class IndustryCatalogService {
     private final SettingsDao settingsDao;
     private volatile List<BlueprintChoice> choices;
     private volatile List<SolarSystem> solarSystems;
+    private volatile Map<Integer, ItemKind> kinds;
 
     public IndustryCatalogService(FuzzworkApi fuzzworkApi, SkillCatalogApi skillCatalogApi,
                                   IndustryCatalogDao industryCatalogDao, SettingsDao settingsDao) {
@@ -93,6 +95,7 @@ public final class IndustryCatalogService {
         settingsDao.set(SettingsDao.INDUSTRY_CATALOG_FORMAT, CATALOG_FORMAT);
         choices = null;
         solarSystems = null;
+        kinds = null;
         LOG.info("Imported " + catalog.activities().size() + " industry activities and " + systems.size()
                 + " solar systems");
     }
@@ -135,6 +138,15 @@ public final class IndustryCatalogService {
 
     public Map<Integer, String> names(Collection<Integer> typeIds) {
         return industryCatalogDao.names(typeIds);
+    }
+
+    public Optional<ItemKind> kind(int typeId) {
+        Map<Integer, ItemKind> cached = kinds;
+        if (cached == null) {
+            cached = industryCatalogDao.kinds();
+            kinds = cached;
+        }
+        return Optional.ofNullable(cached.get(typeId));
     }
 
     public List<Decryptor> decryptors() {
@@ -292,12 +304,16 @@ public final class IndustryCatalogService {
         }
         CsvTable groups = CsvTable.parse(groupsCsv);
         Map<Integer, String[]> groupInfo = new HashMap<>();
+        Map<Integer, Integer> groupCategories = new HashMap<>();
         for (List<String> row : groups.rows()) {
             Integer id = groups.integer(row, "groupID");
             Integer category = groups.integer(row, "categoryID");
             if (id != null) {
                 groupInfo.put(id, new String[]{groups.text(row, "groupName"),
                         category == null ? null : categoryNames.get(category)});
+                if (category != null) {
+                    groupCategories.put(id, category);
+                }
             }
         }
         CsvTable types = CsvTable.parse(typesCsv);
@@ -312,7 +328,8 @@ public final class IndustryCatalogService {
             String[] info = group == null ? null : groupInfo.get(group);
             Integer published = types.integer(row, "published");
             result.add(new IndustryType(id, name, info == null ? null : info[0], info == null ? null : info[1],
-                    published != null && published == 1, metaGroups.get(id)));
+                    published != null && published == 1, metaGroups.get(id), group == null ? 0 : group,
+                    group == null ? 0 : groupCategories.getOrDefault(group, 0)));
         }
         return result;
     }

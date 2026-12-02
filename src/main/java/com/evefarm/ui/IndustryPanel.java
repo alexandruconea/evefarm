@@ -8,6 +8,7 @@ import com.evefarm.model.CharacterRole;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.model.SellingFees;
 import com.evefarm.model.SolarSystem;
+import com.evefarm.model.StructureRig;
 import com.evefarm.model.TradeHub;
 import com.evefarm.model.TypeQuantity;
 import com.evefarm.service.BuildPlanner;
@@ -15,8 +16,8 @@ import com.evefarm.service.BuildPlanner.Plan;
 import com.evefarm.service.IndustryCalculator;
 import com.evefarm.service.IndustryCalculator.Invention;
 import com.evefarm.service.IndustryCalculator.MaterialLine;
-import com.evefarm.service.IndustryCalculator.Rig;
 import com.evefarm.service.IndustryCalculator.Structure;
+import com.evefarm.service.StructureRigs;
 import com.evefarm.service.BlueprintService;
 import com.evefarm.service.IndustryService;
 import com.evefarm.service.TradeHubService;
@@ -58,6 +59,7 @@ import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -81,6 +83,7 @@ public final class IndustryPanel extends TabPanel {
     private static final int SYSTEM_SUGGESTIONS = 12;
     private static final int DEFAULT_COMPONENT_ME = 10;
     private static final int DEFAULT_COMPONENT_TE = 20;
+    private static final int RIG_BUTTON_WIDTH = 170;
 
     private final AppContext appContext;
     private final JLabel blueprintLabel = new JLabel("No blueprint chosen");
@@ -96,8 +99,9 @@ public final class IndustryPanel extends TabPanel {
     private final JLabel systemLabel = new JLabel(" ");
     private final JComboBox<Structure> structureCombo =
             new JComboBox<>(Structure.BUILD_SITES.toArray(new Structure[0]));
-    private final JComboBox<Rig> materialRigCombo = new JComboBox<>(Rig.values());
-    private final JComboBox<Rig> timeRigCombo = new JComboBox<>(Rig.values());
+    private final JButton rigsButton = new JButton("None fitted");
+    private final JButton refineryButton = new JButton("Athanor, no rigs");
+    private final Map<Structure, List<StructureRig>> fittedRigs = new EnumMap<>(Structure.class);
     private final JSpinner taxSpinner = percentSpinner(0);
     private final JLabel salesTaxLabel = new JLabel("-");
     private final JSpinner brokerSpinner = percentSpinner(1.5);
@@ -156,6 +160,7 @@ public final class IndustryPanel extends TabPanel {
     private boolean catalogLoading;
     private boolean loading;
     private boolean brokerFeeTyped;
+    private Structure refinery = Structure.ATHANOR;
 
     public IndustryPanel(AppContext appContext) {
         this.appContext = appContext;
@@ -178,8 +183,15 @@ public final class IndustryPanel extends TabPanel {
             systemField.setText(settings.getOrDefault(SettingsDao.INDUSTRY_SYSTEM, "Jita"));
             settings.getEnum(SettingsDao.INDUSTRY_STRUCTURE, Structure.class)
                     .ifPresent(structureCombo::setSelectedItem);
-            settings.getEnum(SettingsDao.INDUSTRY_ME_RIG, Rig.class).ifPresent(materialRigCombo::setSelectedItem);
-            settings.getEnum(SettingsDao.INDUSTRY_TE_RIG, Rig.class).ifPresent(timeRigCombo::setSelectedItem);
+            for (Structure structure : Structure.values()) {
+                if (structure.rigSize() != null) {
+                    fittedRigs.put(structure, StructureRigs.parse(
+                            settings.getOrDefault(SettingsDao.INDUSTRY_RIGS + structure.name(), ""), structure));
+                }
+            }
+            settings.getEnum(SettingsDao.INDUSTRY_REFINERY, Structure.class)
+                    .filter(Structure.REACTION_SITES::contains)
+                    .ifPresent(saved -> refinery = saved);
             settings.getEnum(SettingsDao.INDUSTRY_SURPLUS, BuildPlanner.Surplus.class)
                     .ifPresent(surplusCombo::setSelectedItem);
             settings.getEnum(SettingsDao.INDUSTRY_STOCK, IndustryService.Stock.class)
@@ -236,8 +248,8 @@ public final class IndustryPanel extends TabPanel {
             updateStructureControls();
             changed();
         });
-        materialRigCombo.addActionListener(e -> changed());
-        timeRigCombo.addActionListener(e -> changed());
+        rigsButton.addActionListener(e -> chooseRigs());
+        refineryButton.addActionListener(e -> chooseRefinery());
         SuggestionPopup.install(systemField,
                 text -> appContext.industryCatalogService.suggestSystems(text, SYSTEM_SUGGESTIONS),
                 SolarSystem::name, IndustryPanel::systemDetail);
@@ -444,9 +456,77 @@ public final class IndustryPanel extends TabPanel {
 
     private void updateStructureControls() {
         boolean structure = structureCombo.getSelectedItem() != Structure.NPC_STATION;
-        materialRigCombo.setEnabled(structure);
-        timeRigCombo.setEnabled(structure);
+        rigsButton.setEnabled(structure);
         taxSpinner.setEnabled(structure);
+        showRigs(null);
+    }
+
+    private Structure structure() {
+        return (Structure) structureCombo.getSelectedItem();
+    }
+
+    private List<StructureRig> rigs() {
+        return fittedRigs.getOrDefault(structure(), List.of());
+    }
+
+    private void showRigs(List<StructureRig> forProduct) {
+        Structure structure = structure();
+        List<StructureRig> rigs = rigs();
+        rigsButton.setText(structure.rigSize() == null ? "None in a station"
+                : StructureRigsDialog.summary(rigs.size(), forProduct));
+        String fitted = rigs.isEmpty() ? "No rigs are fitted"
+                : "Fitted: " + rigs.stream().map(StructureRig::label).collect(Collectors.joining(", "));
+        String used = forProduct == null || result == null || rigs.isEmpty() ? ""
+                : forProduct.isEmpty() ? ". None of them counts for " + result.productName()
+                : ". " + forProduct.size() + " count for " + result.productName() + ": " + forProduct.stream()
+                .map(StructureRig::label).collect(Collectors.joining(", "));
+        rigsButton.setToolTipText(structure.rigSize() == null ? "NPC stations have no rigs"
+                : "The rigs of your " + structure + ", which count for the items they cover, the components you "
+                + "build too. " + fitted + used + ". Click to change them");
+        List<StructureRig> reactors = fittedRigs.getOrDefault(refinery, List.of());
+        refineryButton.setText(refinery + ", " + (reactors.isEmpty() ? "no rigs"
+                : reactors.size() == 1 ? "1 rig" : reactors.size() + " rigs"));
+        refineryButton.setToolTipText("Where you run reactions when you build the chain from them, and its rigs. "
+                + (reactors.isEmpty() ? "No rigs are fitted"
+                : "Fitted: " + reactors.stream().map(StructureRig::label).collect(Collectors.joining(", ")))
+                + ". Click to change them");
+    }
+
+    private IndustryCalculator.Security security() {
+        SolarSystem system = result == null ? null : result.system();
+        return system == null ? IndustryCalculator.Security.HIGH
+                : IndustryCalculator.Security.of(system.roundedSecurity());
+    }
+
+    private void chooseRigs() {
+        Structure structure = structure();
+        StructureRigsDialog.choose(this, structure + " Rigs", List.of(structure), structure, fittedRigs,
+                        security(), "A rig counts only for the items it covers, the components you build in the "
+                                + "chain too. Rigs count 1.9 times in low-sec and 2.1 times in null-sec and "
+                                + "wormholes; Thukker rigs are made for low-sec. You can't fit two of a kind, "
+                                + "such as the T1 and the T2.")
+                .ifPresent(choice -> {
+                    fittedRigs.put(choice.structure(), choice.rigs());
+                    appContext.settingsDao.set(SettingsDao.INDUSTRY_RIGS + choice.structure().name(),
+                            StructureRigs.format(choice.rigs()));
+                    showRigs(null);
+                    changed();
+                });
+    }
+
+    private void chooseRefinery() {
+        StructureRigsDialog.choose(this, "Reactions", Structure.REACTION_SITES, refinery, fittedRigs, security(),
+                        "Reactions run in low-sec and null-sec, in the system you build in. Reactor rigs count 1.1 "
+                                + "times in null-sec and wormholes, and a Tatara takes 25% off the reaction time.")
+                .ifPresent(choice -> {
+                    refinery = choice.structure();
+                    fittedRigs.put(choice.structure(), choice.rigs());
+                    appContext.settingsDao.set(SettingsDao.INDUSTRY_REFINERY, refinery.name());
+                    appContext.settingsDao.set(SettingsDao.INDUSTRY_RIGS + refinery.name(),
+                            StructureRigs.format(choice.rigs()));
+                    showRigs(null);
+                    changed();
+                });
     }
 
     private void changed() {
@@ -459,9 +539,8 @@ public final class IndustryPanel extends TabPanel {
         EveCharacter character = characterCombo.selectedCharacter();
         Long characterId = character == null ? null : character.characterId();
         return new IndustryService.Settings(blueprint.blueprintId(), characterId, (Integer) runsSpinner.getValue(),
-                ownMe, ownTe, inventionCheck.isSelected(),
-                systemField.getText(), (Structure) structureCombo.getSelectedItem(),
-                (Rig) materialRigCombo.getSelectedItem(), (Rig) timeRigCombo.getSelectedItem(),
+                ownMe, ownTe, inventionCheck.isSelected(), systemField.getText(), structure(), rigs(), refinery,
+                fittedRigs.getOrDefault(refinery, List.of()),
                 percent(taxSpinner), brokerFeeTyped ? percent(brokerSpinner) : null, buildMode(),
                 (Integer) componentMeSpinner.getValue(), (Integer) componentTeSpinner.getValue(),
                 Map.copyOf(buildChoices), (BuildPlanner.Surplus) surplusCombo.getSelectedItem(),
@@ -471,8 +550,7 @@ public final class IndustryPanel extends TabPanel {
     IndustryService.Settings rankingSettings() {
         EveCharacter character = characterCombo.selectedCharacter();
         return new IndustryService.Settings(0, character == null ? null : character.characterId(), 1, 0, 0, false,
-                systemField.getText(), (Structure) structureCombo.getSelectedItem(),
-                (Rig) materialRigCombo.getSelectedItem(), (Rig) timeRigCombo.getSelectedItem(),
+                systemField.getText(), structure(), rigs(), refinery, fittedRigs.getOrDefault(refinery, List.of()),
                 percent(taxSpinner), brokerFeeTyped ? percent(brokerSpinner) : null, buildMode(),
                 (Integer) componentMeSpinner.getValue(), (Integer) componentTeSpinner.getValue(), Map.of(),
                 (BuildPlanner.Surplus) surplusCombo.getSelectedItem(), IndustryService.Stock.NONE);
@@ -508,8 +586,6 @@ public final class IndustryPanel extends TabPanel {
         SettingsDao settings = appContext.settingsDao;
         settings.set(SettingsDao.INDUSTRY_SYSTEM, systemField.getText().strip());
         settings.set(SettingsDao.INDUSTRY_STRUCTURE, ((Structure) structureCombo.getSelectedItem()).name());
-        settings.set(SettingsDao.INDUSTRY_ME_RIG, ((Rig) materialRigCombo.getSelectedItem()).name());
-        settings.set(SettingsDao.INDUSTRY_TE_RIG, ((Rig) timeRigCombo.getSelectedItem()).name());
         settings.set(SettingsDao.INDUSTRY_FACILITY_TAX, String.valueOf(taxSpinner.getValue()));
         settings.set(SettingsDao.INDUSTRY_BROKER_FEE, String.valueOf(brokerSpinner.getValue()));
         settings.set(SettingsDao.INDUSTRY_BUILD_COMPONENTS, buildMode().name());
@@ -535,6 +611,7 @@ public final class IndustryPanel extends TabPanel {
     private void showResult(IndustryService.Result calculated) {
         result = calculated;
         shownOption = calculated.bestIndex();
+        showRigs(calculated.productRigs());
         SolarSystem system = calculated.system();
         systemLabel.setText(system == null ? "System not found, cost index 0"
                 : String.format(Locale.US, "%.1f  ·  cost index %.2f%%", system.roundedSecurity(),
@@ -783,8 +860,10 @@ public final class IndustryPanel extends TabPanel {
                 + "reaction's output");
         multibuyButton.setToolTipText("Copies the shopping list: everything you need to buy");
         systemLabel.setToolTipText("The system's security status and manufacturing cost index");
-        materialRigCombo.setToolTipText("The structure's material efficiency rig for this kind of item");
-        timeRigCombo.setToolTipText("The structure's time efficiency rig for this kind of item");
+        for (JButton button : List.of(rigsButton, refineryButton)) {
+            button.setHorizontalAlignment(JButton.LEFT);
+            ComboSizing.fix(button, RIG_BUTTON_WIDTH);
+        }
         characterCombo.setToolTipText("Whose skills build and invent it. Choose your industry character in "
                 + "Characters");
         salesTaxLabel.setToolTipText("Your selling character's sales tax: 7.5% less 11% for each level of "
@@ -851,8 +930,8 @@ public final class IndustryPanel extends TabPanel {
         facility.add(systemLabel, underSystem);
         field(facility, "Built in", structureCombo, 0, row++, 1);
         field(facility, "Facility tax %", taxSpinner, 0, row++, 1);
-        field(facility, "Material rig", materialRigCombo, 0, row++, 1);
-        field(facility, "Time rig", timeRigCombo, 0, row++, 1);
+        field(facility, "Rigs", rigsButton, 0, row++, 1);
+        field(facility, "Reactions in", refineryButton, 0, row++, 1);
         place(facility, heading("Selling", sellerLabel, brokerResetButton), 0, row++, 2);
         JPanel sellingRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         sellingRow.setOpaque(false);

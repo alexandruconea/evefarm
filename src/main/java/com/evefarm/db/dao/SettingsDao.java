@@ -66,8 +66,8 @@ public final class SettingsDao {
     public static final String INDUSTRY_BLUEPRINT = "industry_blueprint";
     public static final String INDUSTRY_SYSTEM = "industry_system";
     public static final String INDUSTRY_STRUCTURE = "industry_structure";
-    public static final String INDUSTRY_ME_RIG = "industry_me_rig";
-    public static final String INDUSTRY_TE_RIG = "industry_te_rig";
+    public static final String INDUSTRY_RIGS = "industry_rigs_";
+    public static final String INDUSTRY_REFINERY = "industry_refinery";
     public static final String INDUSTRY_FACILITY_TAX = "industry_facility_tax";
     public static final String INDUSTRY_BROKER_FEE = "industry_broker_fee";
     public static final String INDUSTRY_BROKER_FEE_TYPED = "industry_broker_fee_typed";

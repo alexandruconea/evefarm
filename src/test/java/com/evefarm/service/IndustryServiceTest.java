@@ -3,12 +3,13 @@ package com.evefarm.service;
 import com.evefarm.model.Decryptor;
 import com.evefarm.model.IndustryActivity;
 import com.evefarm.model.InventionSource;
+import com.evefarm.model.ItemKind;
 import com.evefarm.model.SellingFees;
 import com.evefarm.model.SkillRequirement;
 import com.evefarm.model.SolarSystem;
+import com.evefarm.model.StructureRig;
 import com.evefarm.model.TradeHub;
 import com.evefarm.model.TypeQuantity;
-import com.evefarm.service.IndustryCalculator.Rig;
 import com.evefarm.service.IndustryCalculator.Structure;
 import com.evefarm.service.IndustryService.Option;
 import com.evefarm.service.IndustryService.Result;
@@ -68,7 +69,7 @@ class IndustryServiceTest {
 
     private static IndustryService.Settings settings(int blueprintId, boolean invention, Double brokerFee) {
         return new IndustryService.Settings(blueprintId, null, 10, 10, 20, invention, "Jita", Structure.NPC_STATION,
-                Rig.NONE, Rig.NONE, 0, brokerFee, BuildPlanner.Mode.BUY, 0, 0, Map.of(), BuildPlanner.Surplus.KEEP,
+                List.of(), Structure.ATHANOR, List.of(), 0, brokerFee, BuildPlanner.Mode.BUY, 0, 0, Map.of(), BuildPlanner.Surplus.KEEP,
                 IndustryService.Stock.NONE);
     }
 
@@ -104,6 +105,26 @@ class IndustryServiceTest {
         assertEquals(option.sale().net() - option.totalCost(), option.profit(), 1e-6);
         assertEquals(Duration.ofSeconds(Math.round(10 * 6_000 * 0.8 * 0.84 * 0.88)), option.manufacturing().time(),
                 "TE 20, Industry IV and Advanced Industry IV");
+    }
+
+    @Test
+    void theRigsThatCoverTheProductCountAndAreNamed() {
+        StructureRig smallShips = StructureRigs.byId(37155).orElseThrow();
+        StructureRig largeShips = StructureRigs.byId(37152).orElseThrow();
+        when(catalog.activity(RIFTER_BLUEPRINT, IndustryActivity.MANUFACTURING)).thenReturn(Optional.of(
+                manufacturing(RIFTER_BLUEPRINT, RIFTER, new TypeQuantity(TRITANIUM, 32_000),
+                        new TypeQuantity(PYERITE, 6_000))));
+        when(catalog.findSystem("Jita")).thenReturn(Optional.of(JITA));
+        when(catalog.kind(RIFTER)).thenReturn(Optional.of(new ItemKind(25, 6)));
+        when(prices.getUnitPrices()).thenReturn(Map.of(TRITANIUM, 4.0, PYERITE, 12.0, RIFTER, 500_000.0));
+
+        Result result = industry.calculate(new IndustryService.Settings(RIFTER_BLUEPRINT, null, 10, 10, 20, false,
+                "Jita", Structure.RAITARU, List.of(smallShips, largeShips), Structure.ATHANOR, List.of(), 0, 0.02,
+                BuildPlanner.Mode.BUY, 0, 0, Map.of(), BuildPlanner.Surplus.KEEP, IndustryService.Stock.NONE));
+
+        assertEquals(List.of(smallShips), result.productRigs());
+        assertEquals(278_278 * 4.0 + 52_177 * 12.0, result.options().getFirst().plan().materialsCost(), 1e-6,
+                "ME 10, 1% for the Raitaru and 2.4% for the small ship rig in high-sec");
     }
 
     @Test

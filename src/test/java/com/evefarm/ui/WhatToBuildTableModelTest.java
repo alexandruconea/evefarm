@@ -5,12 +5,13 @@ import com.evefarm.model.BlueprintRow;
 import com.evefarm.service.BuildPlanner;
 import com.evefarm.service.BuildRankingService.Ranked;
 import com.evefarm.service.BuildRankingService.Source;
-import com.evefarm.service.IndustryCalculator.Rig;
 import com.evefarm.service.IndustryCalculator.Structure;
 import com.evefarm.service.IndustryService;
+import com.evefarm.service.StructureRigs;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -47,14 +48,14 @@ class WhatToBuildTableModelTest {
     @Test
     void theSummarySaysWhatWasRankedAndWithWhichSettings() {
         IndustryService.Settings settings = new IndustryService.Settings(0, 1L, 1, 0, 0, false, "Ranni",
-                Structure.RAITARU, Rig.T1, Rig.T1, 0, null, BuildPlanner.Mode.ALL, 10, 20, Map.of(),
+                Structure.RAITARU, List.of(StructureRigs.byId(37155).orElseThrow()), Structure.ATHANOR, List.of(), 0, null, BuildPlanner.Mode.ALL, 10, 20, Map.of(),
                 BuildPlanner.Surplus.KEEP, IndustryService.Stock.NONE);
 
         String yours = WhatToBuildPanel.summary(692, false, settings, "Sabina Preda");
         String all = WhatToBuildPanel.summary(4_049, true, settings, "Sabina Preda");
 
         assertTrue(yours.startsWith("692 blueprints of yours and your corporations' ranked at "), yours);
-        assertTrue(yours.contains("with the Calculator's settings: Sabina Preda, Raitaru in Ranni, T1 rigs, "
+        assertTrue(yours.contains("with the Calculator's settings: Sabina Preda, Raitaru in Ranni, 1 rig, "
                 + "Build all from reactions."), yours);
         assertTrue(all.startsWith("4,049 blueprints in EVE ranked at "), all);
         assertTrue(WhatToBuildPanel.summary(0, false, settings, null).startsWith("None of your blueprints"));

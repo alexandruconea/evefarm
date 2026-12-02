@@ -318,7 +318,8 @@ final class WhatToBuildPanel extends TabPanel {
                 everything ? "in EVE" : "of yours and your corporations'",
                 LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")),
                 characterName == null ? "" : characterName + ", ", settings.structure(), settings.systemName(),
-                settings.materialRig() + "s", settings.buildMode());
+                settings.rigs().isEmpty() ? "no rigs" : settings.rigs().size() == 1 ? "1 rig"
+                        : settings.rigs().size() + " rigs", settings.buildMode());
         return ranked + " Double-click one to open it in the Calculator.";
     }
 }

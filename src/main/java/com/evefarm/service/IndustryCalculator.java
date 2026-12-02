@@ -2,11 +2,14 @@ package com.evefarm.service;
 
 import com.evefarm.model.Decryptor;
 import com.evefarm.model.IndustryActivity;
+import com.evefarm.model.ItemKind;
 import com.evefarm.model.SkillRequirement;
+import com.evefarm.model.StructureRig;
 import com.evefarm.model.TypeQuantity;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -41,45 +44,39 @@ public final class IndustryCalculator {
     private static final Set<Integer> ENCRYPTION_SKILLS = Set.of(3408, 21790, 21791, 23087, 23121, 52308, 55025);
 
     public enum Structure {
-        NPC_STATION("NPC station", 1.0, 1.0, 1.0),
-        RAITARU("Raitaru", 0.99, 0.85, 0.97),
-        AZBEL("Azbel", 0.99, 0.80, 0.96),
-        SOTIYO("Sotiyo", 0.99, 0.70, 0.95),
-        REFINERY("Refinery", 1.0, 1.0, 1.0);
+        NPC_STATION("NPC station", 1.0, 1.0, 1.0, null, false),
+        RAITARU("Raitaru", 0.99, 0.85, 0.97, StructureRig.Size.M, false),
+        AZBEL("Azbel", 0.99, 0.80, 0.96, StructureRig.Size.L, false),
+        SOTIYO("Sotiyo", 0.99, 0.70, 0.95, StructureRig.Size.XL, false),
+        ATHANOR("Athanor", 1.0, 1.0, 1.0, StructureRig.Size.M, true),
+        TATARA("Tatara", 1.0, 0.75, 1.0, StructureRig.Size.L, true);
 
         public static final List<Structure> BUILD_SITES = List.of(NPC_STATION, RAITARU, AZBEL, SOTIYO);
+        public static final List<Structure> REACTION_SITES = List.of(ATHANOR, TATARA);
 
         private final String label;
         private final double materialMultiplier;
         private final double timeMultiplier;
         private final double costMultiplier;
+        private final StructureRig.Size rigSize;
+        private final boolean reactions;
 
-        Structure(String label, double materialMultiplier, double timeMultiplier, double costMultiplier) {
+        Structure(String label, double materialMultiplier, double timeMultiplier, double costMultiplier,
+                  StructureRig.Size rigSize, boolean reactions) {
             this.label = label;
             this.materialMultiplier = materialMultiplier;
             this.timeMultiplier = timeMultiplier;
             this.costMultiplier = costMultiplier;
+            this.rigSize = rigSize;
+            this.reactions = reactions;
         }
 
-        @Override
-        public String toString() {
-            return label;
+        public StructureRig.Size rigSize() {
+            return rigSize;
         }
-    }
 
-    public enum Rig {
-        NONE("No rig", 0, 0),
-        T1("T1 rig", 0.02, 0.20),
-        T2("T2 rig", 0.024, 0.24);
-
-        private final String label;
-        private final double materialBonus;
-        private final double timeBonus;
-
-        Rig(String label, double materialBonus, double timeBonus) {
-            this.label = label;
-            this.materialBonus = materialBonus;
-            this.timeBonus = timeBonus;
+        public boolean fits(StructureRig rig) {
+            return rigSize != null && rig.size() == rigSize && rig.reaction() == reactions;
         }
 
         @Override
@@ -89,15 +86,9 @@ public final class IndustryCalculator {
     }
 
     public enum Security {
-        HIGH(1.0),
-        LOW(1.9),
-        NULL(2.1);
-
-        private final double rigMultiplier;
-
-        Security(double rigMultiplier) {
-            this.rigMultiplier = rigMultiplier;
-        }
+        HIGH,
+        LOW,
+        NULL;
 
         public static Security of(double roundedSecurity) {
             if (roundedSecurity >= 0.5) {
@@ -107,18 +98,57 @@ public final class IndustryCalculator {
         }
     }
 
-    public record Facility(Structure structure, Rig materialRig, Rig timeRig, Security security, double taxRate) {
+    public record Facility(Structure structure, List<StructureRig> rigs, Security security, double taxRate) {
 
-        public double materialMultiplier() {
-            return structure.materialMultiplier * (1 - rigBonus(materialRig.materialBonus));
+        public Facility {
+            rigs = fitted(structure, rigs == null ? List.of() : rigs, security);
         }
 
-        public double timeMultiplier() {
-            return structure.timeMultiplier * (1 - rigBonus(timeRig.timeBonus));
+        public Facility(Structure structure, Security security, double taxRate) {
+            this(structure, List.of(), security, taxRate);
         }
 
-        private double rigBonus(double bonus) {
-            return structure == Structure.NPC_STATION ? 0 : bonus * security.rigMultiplier;
+        public double materialMultiplier(ItemKind kind) {
+            double multiplier = structure.materialMultiplier;
+            for (StructureRig rig : rigsFor(kind)) {
+                multiplier *= 1 - rig.material() * strength(rig, security);
+            }
+            return multiplier;
+        }
+
+        public double timeMultiplier(ItemKind kind) {
+            double multiplier = structure.timeMultiplier;
+            for (StructureRig rig : rigsFor(kind)) {
+                multiplier *= 1 - rig.time() * strength(rig, security);
+            }
+            return multiplier;
+        }
+
+        public List<StructureRig> rigsFor(ItemKind kind) {
+            return rigs.stream().filter(rig -> rig.affects(kind)).toList();
+        }
+
+        public static double strength(StructureRig rig, Security security) {
+            return switch (security) {
+                case HIGH -> rig.highSec();
+                case LOW -> rig.lowSec();
+                case NULL -> rig.nullSec();
+            };
+        }
+
+        private static List<StructureRig> fitted(Structure structure, List<StructureRig> rigs, Security security) {
+            Map<Integer, StructureRig> byFamily = new LinkedHashMap<>();
+            for (StructureRig rig : rigs) {
+                if (structure.fits(rig)) {
+                    byFamily.merge(rig.family(), rig, (kept, other) ->
+                            bonus(other, security) > bonus(kept, security) ? other : kept);
+                }
+            }
+            return List.copyOf(byFamily.values());
+        }
+
+        private static double bonus(StructureRig rig, Security security) {
+            return (rig.material() + rig.time()) * strength(rig, security);
         }
 
         public double tax() {
@@ -236,23 +266,24 @@ public final class IndustryCalculator {
         return facility.jobFee(SCIENCE_JOB_SHARE * estimatedItemValue(productMaterials, 1, adjustedPrices), costIndex);
     }
 
-    public static Manufacturing manufacture(IndustryActivity activity, Jobs jobs, int me, int te, Facility facility,
-                                            double costIndex, double timeMultiplier, Map<Integer, Double> prices,
-                                            Map<Integer, Double> adjustedPrices) {
+    public static Manufacturing manufacture(IndustryActivity activity, ItemKind kind, Jobs jobs, int me, int te,
+                                            Facility facility, double costIndex, double timeMultiplier,
+                                            Map<Integer, Double> prices, Map<Integer, Double> adjustedPrices) {
         List<MaterialLine> lines = new ArrayList<>();
+        double materialMultiplier = facility.materialMultiplier(kind);
         for (TypeQuantity material : activity.materials()) {
             long quantity = jobs.fullJobs() * materialQuantity(material.quantity(), jobs.runsPerFullJob(), me,
-                    facility.materialMultiplier());
+                    materialMultiplier);
             if (jobs.lastJobRuns() > 0) {
-                quantity += materialQuantity(material.quantity(), jobs.lastJobRuns(), me,
-                        facility.materialMultiplier());
+                quantity += materialQuantity(material.quantity(), jobs.lastJobRuns(), me, materialMultiplier);
             }
             lines.add(new MaterialLine(material.typeId(), quantity, prices.getOrDefault(material.typeId(), 0.0)));
         }
         double estimatedItemValue = estimatedItemValue(activity.materials(), jobs.runs(), adjustedPrices);
         TypeQuantity product = activity.product();
         long units = product == null ? 0 : product.quantity() * jobs.runs();
-        double secondsPerRun = activity.timeSeconds() * (1 - te / 100.0) * facility.timeMultiplier() * timeMultiplier;
+        double secondsPerRun = activity.timeSeconds() * (1 - te / 100.0) * facility.timeMultiplier(kind)
+                * timeMultiplier;
         return new Manufacturing(List.copyOf(lines), estimatedItemValue, facility.jobFee(estimatedItemValue, costIndex),
                 units, jobs.count(), Duration.ofSeconds(Math.round(elapsedSeconds(jobs, secondsPerRun))));
     }

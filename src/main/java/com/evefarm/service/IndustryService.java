@@ -4,9 +4,11 @@ import com.evefarm.model.CharacterSkills;
 import com.evefarm.model.Decryptor;
 import com.evefarm.model.IndustryActivity;
 import com.evefarm.model.InventionSource;
+import com.evefarm.model.ItemKind;
 import com.evefarm.model.OwnedSkill;
 import com.evefarm.model.SellingFees;
 import com.evefarm.model.SolarSystem;
+import com.evefarm.model.StructureRig;
 import com.evefarm.model.TradeHub;
 import com.evefarm.model.TypeQuantity;
 import com.evefarm.service.BuildPlanner.Plan;
@@ -14,7 +16,6 @@ import com.evefarm.service.IndustryCalculator.Facility;
 import com.evefarm.service.IndustryCalculator.Invention;
 import com.evefarm.service.IndustryCalculator.Jobs;
 import com.evefarm.service.IndustryCalculator.Manufacturing;
-import com.evefarm.service.IndustryCalculator.Rig;
 import com.evefarm.service.IndustryCalculator.Sale;
 import com.evefarm.service.IndustryCalculator.Security;
 import com.evefarm.service.IndustryCalculator.Structure;
@@ -52,9 +53,15 @@ public final class IndustryService {
     }
 
     public record Settings(int blueprintId, Long characterId, int runs, int me, int te, boolean includeInvention,
-                           String systemName, Structure structure, Rig materialRig, Rig timeRig, double facilityTax,
-                           Double brokerFee, BuildPlanner.Mode buildMode, int componentMe, int componentTe,
+                           String systemName, Structure structure, List<StructureRig> rigs, Structure refinery,
+                           List<StructureRig> refineryRigs, double facilityTax, Double brokerFee,
+                           BuildPlanner.Mode buildMode, int componentMe, int componentTe,
                            Map<Integer, Boolean> buildChoices, BuildPlanner.Surplus surplus, Stock stock) {
+
+        public Settings {
+            rigs = List.copyOf(rigs);
+            refineryRigs = List.copyOf(refineryRigs);
+        }
 
         public Settings forBlueprint(int blueprint, int blueprintMe, int blueprintTe) {
             return forBlueprint(blueprint, blueprintMe, blueprintTe, includeInvention);
@@ -62,8 +69,8 @@ public final class IndustryService {
 
         public Settings forBlueprint(int blueprint, int blueprintMe, int blueprintTe, boolean invention) {
             return new Settings(blueprint, characterId, runs, blueprintMe, blueprintTe, invention, systemName,
-                    structure, materialRig, timeRig, facilityTax, brokerFee, buildMode, componentMe, componentTe,
-                    buildChoices, surplus, stock);
+                    structure, rigs, refinery, refineryRigs, facilityTax, brokerFee, buildMode, componentMe,
+                    componentTe, buildChoices, surplus, stock);
         }
     }
 
@@ -86,7 +93,8 @@ public final class IndustryService {
     public record Result(int productId, String productName, SolarSystem system, double manufacturingIndex,
                          SkillEffects skills, SellingFees selling, Map<TradeHub, SellingFees> hubFees,
                          boolean inventable, boolean invented, boolean reactionsAllowed,
-                         double productPrice, Map<Integer, String> names, List<Option> options, int bestIndex) {
+                         double productPrice, Map<Integer, String> names, List<Option> options, int bestIndex,
+                         List<StructureRig> productRigs) {
     }
 
     private final IndustryCatalogService industryCatalogService;
@@ -115,8 +123,10 @@ public final class IndustryService {
             throw new IllegalStateException("The blueprint makes nothing");
         }
         SolarSystem system = industryCatalogService.findSystem(settings.systemName()).orElse(null);
-        Facility facility = new Facility(settings.structure(), settings.materialRig(), settings.timeRig(),
+        Facility facility = new Facility(settings.structure(), settings.rigs(),
                 system == null ? Security.HIGH : Security.of(system.roundedSecurity()), settings.facilityTax());
+        Function<Integer, ItemKind> kinds = typeId -> industryCatalogService.kind(typeId).orElse(ItemKind.UNKNOWN);
+        ItemKind productKind = kinds.apply(product.typeId());
         CharacterSkills character = characterSkills(settings.characterId());
         Map<Integer, Integer> levels = activeLevels(character);
         IntUnaryOperator level = skillId -> levels == null ? ASSUMED_LEVEL : levels.getOrDefault(skillId, 0);
@@ -162,9 +172,9 @@ public final class IndustryService {
                 * IndustryCalculator.implantTimeMultiplier(character == null ? List.of() : character.implants());
         double productPrice = prices.getOrDefault(product.typeId(), 0.0);
         boolean reactionsAllowed = system != null && facility.security() != Security.HIGH;
-        BuildPlanner.Setup setup = new BuildPlanner.Setup(producer, prices, adjusted,
-                new Facility(settings.structure(), Rig.NONE, Rig.NONE, facility.security(), settings.facilityTax()),
-                new Facility(Structure.REFINERY, Rig.NONE, Rig.NONE, facility.security(), settings.facilityTax()),
+        BuildPlanner.Setup setup = new BuildPlanner.Setup(producer, kinds, prices, adjusted, facility,
+                new Facility(settings.refinery(), settings.refineryRigs(), facility.security(),
+                        settings.facilityTax()),
                 manufacturingIndex, costIndex(system, "reaction"), settings.componentMe(), settings.componentTe(),
                 level, reactionsAllowed, settings.buildMode(), settings.buildChoices(), settings.surplus(),
                 selling.sellOrderRate());
@@ -177,7 +187,7 @@ public final class IndustryService {
 
         List<Option> options = new ArrayList<>();
         if (invention == null) {
-            Manufacturing built = IndustryCalculator.manufacture(manufacturing,
+            Manufacturing built = IndustryCalculator.manufacture(manufacturing, productKind,
                     new Jobs(settings.runs(), 0, skills.lines()), settings.me(), settings.te(), facility,
                     manufacturingIndex, timeMultiplier, prices, adjusted);
             Plan plan = BuildPlanner.plan(built.materials(), setup, skills.lines(), reactionLines);
@@ -205,7 +215,7 @@ public final class IndustryService {
                     double decryptorPrice = decryptor == null ? 0 : prices.getOrDefault(decryptor.typeId(), 0.0);
                     Invention invented = IndustryCalculator.invent(activity, settings.blueprintId(), decryptor, level,
                             datacores, decryptorPrice, inventionFee, sourceCost);
-                    Manufacturing built = IndustryCalculator.manufacture(manufacturing,
+                    Manufacturing built = IndustryCalculator.manufacture(manufacturing, productKind,
                             new Jobs(settings.runs(), invented.runsPerCopy(), skills.lines()), invented.me(),
                             invented.te(), facility, manufacturingIndex, timeMultiplier, prices, adjusted);
                     Plan plan = BuildPlanner.plan(built.materials(), setup, skills.lines(), reactionLines);
@@ -225,7 +235,8 @@ public final class IndustryService {
         Map<Integer, String> names = industryCatalogService.names(typeIds);
         return new Result(product.typeId(), names.getOrDefault(product.typeId(), "Type #" + product.typeId()), system,
                 manufacturingIndex, skills, selling, Map.copyOf(hubFees), inventionActivity != null,
-                invention != null, reactionsAllowed, productPrice, names, List.copyOf(options), best);
+                invention != null, reactionsAllowed, productPrice, names, List.copyOf(options), best,
+                facility.rigsFor(productKind));
     }
 
     private double costIndex(SolarSystem system, String activity) {

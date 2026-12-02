@@ -7,6 +7,7 @@ import com.evefarm.model.IndustryActivity;
 import com.evefarm.model.IndustryCatalog;
 import com.evefarm.model.IndustryType;
 import com.evefarm.model.InventionSource;
+import com.evefarm.model.ItemKind;
 import com.evefarm.model.SkillRequirement;
 import com.evefarm.model.SolarSystem;
 import com.evefarm.model.TypeQuantity;
@@ -52,8 +53,9 @@ public final class IndustryCatalogDao {
 
     private static void insertTypes(Connection connection, List<IndustryType> types) throws SQLException {
         try (PreparedStatement ps = connection.prepareStatement("""
-                INSERT INTO sde_industry_type(type_id, name, group_name, category_name, published, meta_group)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO sde_industry_type(type_id, name, group_name, category_name, published, meta_group,
+                                              group_id, category_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """)) {
             for (IndustryType type : types) {
                 ps.setInt(1, type.typeId());
@@ -62,6 +64,8 @@ public final class IndustryCatalogDao {
                 ps.setString(4, type.categoryName());
                 ps.setInt(5, type.published() ? 1 : 0);
                 ps.setString(6, type.metaGroup());
+                ps.setInt(7, type.groupId());
+                ps.setInt(8, type.categoryId());
                 ps.addBatch();
             }
             ps.executeBatch();
@@ -369,6 +373,22 @@ public final class IndustryCatalogDao {
             }
         }
         return names;
+    }
+
+    public Map<Integer, ItemKind> kinds() {
+        synchronized (database) {
+            try (Statement statement = database.connection().createStatement();
+                 ResultSet rs = statement.executeQuery(
+                         "SELECT type_id, group_id, category_id FROM sde_industry_type WHERE group_id > 0")) {
+                Map<Integer, ItemKind> kinds = new HashMap<>();
+                while (rs.next()) {
+                    kinds.put(rs.getInt(1), new ItemKind(rs.getInt(2), rs.getInt(3)));
+                }
+                return Map.copyOf(kinds);
+            } catch (SQLException e) {
+                throw new IllegalStateException("Failed to read the item groups", e);
+            }
+        }
     }
 
     public List<Decryptor> decryptors() {

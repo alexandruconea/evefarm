@@ -2,14 +2,15 @@ package com.evefarm.service;
 
 import com.evefarm.model.Decryptor;
 import com.evefarm.model.IndustryActivity;
+import com.evefarm.model.ItemKind;
 import com.evefarm.model.SkillRequirement;
 import com.evefarm.model.SolarSystem;
+import com.evefarm.model.StructureRig;
 import com.evefarm.model.TypeQuantity;
 import com.evefarm.service.IndustryCalculator.Facility;
 import com.evefarm.service.IndustryCalculator.Invention;
 import com.evefarm.service.IndustryCalculator.Jobs;
 import com.evefarm.service.IndustryCalculator.Manufacturing;
-import com.evefarm.service.IndustryCalculator.Rig;
 import com.evefarm.service.IndustryCalculator.Security;
 import com.evefarm.service.IndustryCalculator.Structure;
 import org.junit.jupiter.api.Test;
@@ -38,7 +39,12 @@ class IndustryCalculatorTest {
     private static final int ADVANCED_MASS_PRODUCTION = 24625;
     private static final int ACCOUNTING = 16622;
     private static final int BEANCOUNTER_BX_804 = 27171;
-    private static final Facility NPC_STATION = new Facility(Structure.NPC_STATION, Rig.T2, Rig.T2, Security.NULL, 0.1);
+    private static final ItemKind FRIGATE = new ItemKind(25, 6);
+    private static final ItemKind ASSAULT_FRIGATE = new ItemKind(324, 6);
+    private static final StructureRig SMALL_SHIP_ME = StructureRigs.byId(37155).orElseThrow();
+    private static final StructureRig SMALL_SHIP_TE = StructureRigs.byId(37162).orElseThrow();
+    private static final Facility NPC_STATION = new Facility(Structure.NPC_STATION,
+            List.of(SMALL_SHIP_ME, SMALL_SHIP_TE), Security.NULL, 0.1);
     private static final IndustryActivity RIFTER = new IndustryActivity(691, IndustryActivity.MANUFACTURING, 6000,
             List.of(new TypeQuantity(TRITANIUM, 32000), new TypeQuantity(PYERITE, 1)),
             List.of(new TypeQuantity(587, 1)), Map.of(), List.of());
@@ -57,26 +63,74 @@ class IndustryCalculatorTest {
 
     @Test
     void structuresAndRigsCountOnlyOutsideNpcStations() {
-        Facility raitaru = new Facility(Structure.RAITARU, Rig.T2, Rig.T1, Security.NULL, 0.05);
+        Facility raitaru = new Facility(Structure.RAITARU, List.of(SMALL_SHIP_ME, SMALL_SHIP_TE), Security.NULL, 0.05);
 
-        assertEquals(0.99 * (1 - 0.024 * 2.1), raitaru.materialMultiplier(), 1e-12);
-        assertEquals(0.85 * (1 - 0.20 * 2.1), raitaru.timeMultiplier(), 1e-12);
+        assertEquals(0.99 * (1 - 0.024 * 2.1), raitaru.materialMultiplier(FRIGATE), 1e-12);
+        assertEquals(0.85 * (1 - 0.20 * 2.1), raitaru.timeMultiplier(FRIGATE), 1e-12);
         assertEquals(0.05, raitaru.tax());
-        assertEquals(1.0, NPC_STATION.materialMultiplier());
-        assertEquals(1.0, NPC_STATION.timeMultiplier());
+        assertEquals(List.of(), NPC_STATION.rigs());
+        assertEquals(1.0, NPC_STATION.materialMultiplier(FRIGATE));
+        assertEquals(1.0, NPC_STATION.timeMultiplier(FRIGATE));
         assertEquals(IndustryCalculator.NPC_STATION_TAX, NPC_STATION.tax());
     }
 
     @Test
+    void aRigCountsOnlyForTheItemsItCovers() {
+        Facility raitaru = new Facility(Structure.RAITARU, List.of(SMALL_SHIP_ME), Security.HIGH, 0);
+
+        assertEquals(0.99 * (1 - 0.024), raitaru.materialMultiplier(FRIGATE), 1e-12);
+        assertEquals(0.99, raitaru.materialMultiplier(ASSAULT_FRIGATE), 1e-12);
+        assertEquals(0.99, raitaru.materialMultiplier(ItemKind.UNKNOWN), 1e-12);
+        assertEquals(0.85, raitaru.timeMultiplier(FRIGATE), 1e-12);
+        assertEquals(List.of(SMALL_SHIP_ME), raitaru.rigsFor(FRIGATE));
+        assertEquals(List.of(), raitaru.rigsFor(ASSAULT_FRIGATE));
+    }
+
+    @Test
+    void aStructureTakesOnlyRigsOfItsSizeAndOneOfAKind() {
+        StructureRig smallShipMeOne = StructureRigs.byId(37154).orElseThrow();
+        StructureRig largeSmallShip = StructureRigs.byId(43715).orElseThrow();
+
+        Facility raitaru = new Facility(Structure.RAITARU, List.of(smallShipMeOne, SMALL_SHIP_ME, largeSmallShip),
+                Security.LOW, 0);
+        Facility azbel = new Facility(Structure.AZBEL, List.of(SMALL_SHIP_ME, largeSmallShip), Security.LOW, 0);
+
+        assertEquals(List.of(SMALL_SHIP_ME), raitaru.rigs(), "the T2 beats the T1 of the same kind");
+        assertEquals(List.of(largeSmallShip), azbel.rigs());
+        assertEquals(0.99 * (1 - 0.024 * 1.9), azbel.materialMultiplier(FRIGATE), 1e-12);
+        assertEquals(0.80 * (1 - 0.24 * 1.9), azbel.timeMultiplier(FRIGATE), 1e-12);
+    }
+
+    @Test
+    void thukkerRigsAreForLowSecAndReactorRigsForRefineries() {
+        StructureRig thukker = StructureRigs.byId(45544).orElseThrow();
+        StructureRig composite = StructureRigs.byId(46487).orElseThrow();
+        ItemKind capitalComponent = new ItemKind(873, 17);
+        ItemKind compositeMaterial = new ItemKind(429, 4);
+
+        assertEquals(0.99 * (1 - 0.037 * 1.9), new Facility(Structure.RAITARU, List.of(thukker), Security.LOW, 0)
+                .materialMultiplier(capitalComponent), 1e-12);
+        assertEquals(0.99 * (1 - 0.037 * 0.1), new Facility(Structure.RAITARU, List.of(thukker), Security.NULL, 0)
+                .materialMultiplier(capitalComponent), 1e-12);
+        assertEquals(List.of(), new Facility(Structure.RAITARU, List.of(composite), Security.NULL, 0).rigs());
+        assertEquals(1 - 0.024 * 1.1, new Facility(Structure.ATHANOR, List.of(composite), Security.NULL, 0)
+                .materialMultiplier(compositeMaterial), 1e-12);
+        assertEquals(1.0, new Facility(Structure.ATHANOR, List.of(composite), Security.HIGH, 0)
+                .materialMultiplier(compositeMaterial), 1e-12);
+        assertEquals(0.75, new Facility(Structure.TATARA, Security.NULL, 0).timeMultiplier(compositeMaterial),
+                1e-12);
+    }
+
+    @Test
     void theJobFeeIsTheIndexTaxAndSurchargeOnTheItemValue() {
-        Facility azbel = new Facility(Structure.AZBEL, Rig.NONE, Rig.NONE, Security.HIGH, 0.01);
+        Facility azbel = new Facility(Structure.AZBEL, Security.HIGH, 0.01);
 
         assertEquals(1_000_000 * (0.05 * 0.96 + 0.01 + 0.04), azbel.jobFee(1_000_000, 0.05), 1e-6);
     }
 
     @Test
     void scienceJobsPayOnTwoPercentOfTheProductValue() {
-        Facility azbel = new Facility(Structure.AZBEL, Rig.NONE, Rig.NONE, Security.HIGH, 0.01);
+        Facility azbel = new Facility(Structure.AZBEL, Security.HIGH, 0.01);
 
         assertEquals(0.02 * 32_000 * 3.5 * (0.05 * 0.96 + 0.01 + 0.04), IndustryCalculator.scienceJobFee(azbel,
                 List.of(new TypeQuantity(TRITANIUM, 32_000)), 0.05, Map.of(TRITANIUM, 3.5)), 1e-6);
@@ -140,7 +194,7 @@ class IndustryCalculatorTest {
 
     @Test
     void aJobAddsUpMaterialsFeeUnitsAndTime() {
-        Manufacturing built = IndustryCalculator.manufacture(RIFTER, new Jobs(10, 0, 1), 10, 20, NPC_STATION, 0.02,
+        Manufacturing built = IndustryCalculator.manufacture(RIFTER, FRIGATE, new Jobs(10, 0, 1), 10, 20, NPC_STATION, 0.02,
                 0.68, Map.of(TRITANIUM, 4.0, PYERITE, 10.0), Map.of(TRITANIUM, 3.5, PYERITE, 8.0));
 
         assertEquals(288_000, built.materials().get(0).quantity());
@@ -160,9 +214,9 @@ class IndustryCalculatorTest {
                 List.of(new TypeQuantity(TRITANIUM, 4)), List.of(new TypeQuantity(3, 1)), Map.of(), List.of());
         Map<Integer, Double> prices = Map.of(TRITANIUM, 1.0);
 
-        Manufacturing oneJob = IndustryCalculator.manufacture(frigate, new Jobs(10, 0, 9), 4, 0, NPC_STATION, 0, 1,
+        Manufacturing oneJob = IndustryCalculator.manufacture(frigate, FRIGATE, new Jobs(10, 0, 9), 4, 0, NPC_STATION, 0, 1,
                 prices, prices);
-        Manufacturing tenJobs = IndustryCalculator.manufacture(frigate, new Jobs(10, 1, 9), 4, 0, NPC_STATION, 0, 1,
+        Manufacturing tenJobs = IndustryCalculator.manufacture(frigate, FRIGATE, new Jobs(10, 1, 9), 4, 0, NPC_STATION, 0, 1,
                 prices, prices);
 
         assertEquals(39, oneJob.materials().getFirst().quantity());
@@ -171,9 +225,9 @@ class IndustryCalculatorTest {
         assertEquals(Duration.ofSeconds(10_000), oneJob.time());
         assertEquals(Duration.ofSeconds(2_000), tenJobs.time());
         assertEquals(oneJob.jobFee(), tenJobs.jobFee(), 1e-9);
-        assertEquals(Duration.ofSeconds(10_000), IndustryCalculator.manufacture(frigate, new Jobs(25, 10, 9), 0, 0,
+        assertEquals(Duration.ofSeconds(10_000), IndustryCalculator.manufacture(frigate, FRIGATE, new Jobs(25, 10, 9), 0, 0,
                 NPC_STATION, 0, 1, prices, prices).time());
-        assertEquals(Duration.ofSeconds(15_000), IndustryCalculator.manufacture(frigate, new Jobs(25, 10, 2), 0, 0,
+        assertEquals(Duration.ofSeconds(15_000), IndustryCalculator.manufacture(frigate, FRIGATE, new Jobs(25, 10, 2), 0, 0,
                 NPC_STATION, 0, 1, prices, prices).time());
         assertEquals(3, new Jobs(25, 10, 2).count());
     }
