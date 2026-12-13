@@ -112,6 +112,25 @@ class PriceServiceTest {
     }
 
     @Test
+    void anAveragePriceLeftFromCcpIsAskedForAgainAfterChoosingFuzzwork() {
+        SettingsDao settings = mock(SettingsDao.class);
+        FuzzworkApi fuzzwork = mock(FuzzworkApi.class);
+        PriceCacheDao prices = mock(PriceCacheDao.class);
+        when(settings.getOrDefault(SettingsDao.PRICE_PROVIDER, PriceService.PROVIDER_CCP))
+                .thenReturn(PriceService.PROVIDER_FUZZWORK);
+        when(prices.findStaleTypeIds(eq(List.of(34, 35)), any())).thenReturn(Set.of());
+        when(prices.findAveragePricedTypeIds()).thenReturn(Set.of(35, 36));
+        when(fuzzwork.fetchAggregates(List.of(35))).thenReturn(Map.of());
+        PriceService service = new PriceService(mock(MarketsApi.class), fuzzwork, mock(JaniceApi.class),
+                prices, mock(TypeCacheDao.class), settings);
+
+        service.ensureFreshPrices(List.of(34, 35));
+        service.ensureFreshPrices(List.of(34, 35));
+
+        verify(fuzzwork, times(1)).fetchAggregates(List.of(35));
+    }
+
+    @Test
     void anItemTheProviderHasNoPriceForIsNotAskedForAgainWithinAnHour() {
         SettingsDao settings = mock(SettingsDao.class);
         FuzzworkApi fuzzwork = mock(FuzzworkApi.class);

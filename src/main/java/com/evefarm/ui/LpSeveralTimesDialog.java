@@ -59,7 +59,8 @@ final class LpSeveralTimesDialog extends JDialog {
             new ColumnDef<>("forSale", "For Sale", String.class, r -> Text.count(r.forSale()),
                     "How many are for sale in Jita 4-4 right now"),
             new ColumnDef<>("lowestPrice", "Lowest Price", String.class, r -> isk(r.lowestPrice()),
-                    "The lowest sell price in Jita 4-4, the one the LP Store table counts every unit at"),
+                    "The lowest sell price in Jita 4-4. The LP Store table counts every unit at this price, or at "
+                            + "CCP's average price when CCP is your price provider"),
             new ColumnDef<>("averagePrice", "Average Price", String.class, r -> isk(r.averagePrice()),
                     "What each unit really costs you, buying from the cheapest sell order up"),
             new ColumnDef<>("cost", "Cost", Isk.class, r -> Isk.of(r.cost()),
@@ -97,6 +98,7 @@ final class LpSeveralTimesDialog extends JDialog {
     private final AppContext appContext;
     private final LpOfferRow offer;
     private final SellingFees fees;
+    private final boolean averagePrices;
     private final ColumnTableModel<Purchase> purchaseModel = new ColumnTableModel<>(PURCHASE_COLUMNS);
     private final ColumnTableModel<SaleRow> saleModel = new ColumnTableModel<>(SALE_COLUMNS);
     private final JTable purchaseTable = new JTable(purchaseModel);
@@ -112,11 +114,12 @@ final class LpSeveralTimesDialog extends JDialog {
     private int tableWidth = 760;
 
     private LpSeveralTimesDialog(Window owner, AppContext appContext, LpOfferRow offer, SellingFees fees,
-                                 long yourLp) {
+                                 long yourLp, boolean averagePrices) {
         super(owner, "Buy Several Times - " + offer.itemName(), ModalityType.MODELESS);
         this.appContext = appContext;
         this.offer = offer;
         this.fees = fees;
+        this.averagePrices = averagePrices;
         perOfferLabel = UiColors.mutedLabel(perOfferText(offer, null));
         perOfferLabel.putClientProperty("html.disable", Boolean.TRUE);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
@@ -126,8 +129,9 @@ final class LpSeveralTimesDialog extends JDialog {
         load();
     }
 
-    static void open(Window owner, AppContext appContext, LpOfferRow offer, SellingFees fees, long yourLp) {
-        new LpSeveralTimesDialog(owner, appContext, offer, fees, yourLp).setVisible(true);
+    static void open(Window owner, AppContext appContext, LpOfferRow offer, SellingFees fees, long yourLp,
+                     boolean averagePrices) {
+        new LpSeveralTimesDialog(owner, appContext, offer, fees, yourLp, averagePrices).setVisible(true);
     }
 
     private void buildUi(long yourLp) {
@@ -208,7 +212,7 @@ final class LpSeveralTimesDialog extends JDialog {
         JButton close = new JButton("Close", Icons.CANCEL);
         close.addActionListener(e -> dispose());
         JPanel bottom = new JPanel(new BorderLayout());
-        bottom.add(UiColors.mutedLabel(tableText(offer)), BorderLayout.CENTER);
+        bottom.add(UiColors.mutedLabel(tableText(offer, averagePrices)), BorderLayout.CENTER);
         bottom.add(close, BorderLayout.EAST);
 
         JPanel content = new JPanel(new BorderLayout(0, 8));
@@ -307,10 +311,11 @@ final class LpSeveralTimesDialog extends JDialog {
         return "Your LP is enough for " + Text.count(times);
     }
 
-    static String tableText(LpOfferRow offer) {
+    static String tableText(LpOfferRow offer, boolean averagePrices) {
         return "The LP Store table shows " + orDash(LpStoreTableModel.formatIskPerLp(offer.iskPerLpSell()))
                 + " ISK/LP (Sell) and " + orDash(LpStoreTableModel.formatIskPerLp(offer.iskPerLpBuy()))
-                + " ISK/LP (Buy) for one offer, at the lowest and highest price only";
+                + " ISK/LP (Buy) for one offer, at " + (averagePrices
+                ? "CCP's average prices, not the prices in Jita 4-4" : "the lowest and highest price only");
     }
 
     static String costText(Result result) {

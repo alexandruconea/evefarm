@@ -8,8 +8,11 @@ import com.evefarm.service.LpOfferDepthService.Sale;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LpSeveralTimesDialogTest {
 
@@ -69,6 +72,28 @@ class LpSeveralTimesDialogTest {
         assertEquals("2.5", LpSeveralTimesDialog.daysToSell(5, 2.0));
         assertEquals("No sales", LpSeveralTimesDialog.daysToSell(5, 0.0));
         assertEquals("", LpSeveralTimesDialog.daysToSell(5, null));
+    }
+
+    @Test
+    void theTableLineSaysWhichPricesTheTableUses() {
+        LpOfferRow offer = new LpOfferRow(1, 17_627, "Imperial Navy Heat Sink Blueprint", "Blueprint", 5, 90_000,
+                36_000_000, 0, "", List.of(), 0.0, "", List.of(), 0.0, null, null, 1_939.45, 1_939.45, null, null,
+                15_810, 5, null, null, null);
+
+        assertEquals("The LP Store table shows 1,939.45 ISK/LP (Sell) and 1,939.45 ISK/LP (Buy) for one offer, at "
+                + "CCP's average prices, not the prices in Jita 4-4", LpSeveralTimesDialog.tableText(offer, true));
+        assertEquals("The LP Store table shows 1,939.45 ISK/LP (Sell) and 1,939.45 ISK/LP (Buy) for one offer, at "
+                + "the lowest and highest price only", LpSeveralTimesDialog.tableText(offer, false));
+    }
+
+    @Test
+    void anOfferUsesThePricesOfWhatItGivesAndOfWhatItNeeds() {
+        LpOfferRow offer = offer(List.of(TAGS));
+
+        assertTrue(offer.usesPriceOfAny(Set.of(15_810)));
+        assertTrue(offer.usesPriceOfAny(Set.of(17_202)));
+        assertFalse(offer.usesPriceOfAny(Set.of(17_627)), "the blueprint itself isn't priced");
+        assertFalse(offer.usesPriceOfAny(Set.of()));
     }
 
     private static LpOfferRow offer(List<LpRequiredItem> materials) {

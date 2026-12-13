@@ -19,6 +19,7 @@ import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
 import com.formdev.flatlaf.FlatLaf;
 
+import javax.swing.BorderFactory;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.GroupLayout;
 import javax.swing.JButton;
@@ -47,6 +48,7 @@ import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -55,6 +57,8 @@ public final class LpStorePanel extends TabPanel {
 
     private static final Logger LOG = Logger.getLogger(LpStorePanel.class.getName());
     private static final String PANEL_KEY = "lpStore";
+    private static final String AVERAGE_PRICE_WARNING = "These are CCP's average prices, not the prices in Jita 4-4, so "
+            + "the real profit can be very different. Choose Fuzzwork in Options > Settings, then click Show Offers again";
 
     private final AppContext appContext;
     private final LpStoreTableModel tableModel;
@@ -67,8 +71,9 @@ public final class LpStorePanel extends TabPanel {
     private double targetIskPerLp;
     private long yourLp = 0;
     private SellingFees sellingFees;
+    private Set<Integer> averagePricedTypeIds = Set.of();
 
-    private record PricedOffers(List<LpOfferRow> rows, SellingFees fees) {
+    private record PricedOffers(List<LpOfferRow> rows, SellingFees fees, Set<Integer> averagePricedTypeIds) {
     }
 
     public LpStorePanel(AppContext appContext) {
@@ -267,9 +272,15 @@ public final class LpStorePanel extends TabPanel {
         }
         updateFavoriteCheckBox();
         tableModel.setRows(List.of());
+        showAveragePriceWarning(Set.of());
         offerCount = 0;
         updateOfferCountLabel();
         applyFilter();
+    }
+
+    private void showAveragePriceWarning(Set<Integer> typeIds) {
+        averagePricedTypeIds = typeIds;
+        averagePriceLabel.setVisible(tableModel.rows().stream().anyMatch(row -> row.usesPriceOfAny(typeIds)));
     }
 
     private void updateFavoriteCheckBox() {
@@ -289,6 +300,7 @@ public final class LpStorePanel extends TabPanel {
     private void fetchOffers() {
         if (selectedCorporationId < 0) {
             tableModel.setRows(List.of());
+            showAveragePriceWarning(Set.of());
             offerCount = 0;
             updateOfferCountLabel();
             applyFilter();
@@ -300,8 +312,9 @@ public final class LpStorePanel extends TabPanel {
             @Override
             protected PricedOffers doInBackground() {
                 SellingFees fees = appContext.sellingFeesService.sellerFees();
-                return new PricedOffers(appContext.lpOfferPricingService.listPricedOffers(corporationId).stream()
-                        .map(row -> SellingFeesService.afterFees(row, fees)).toList(), fees);
+                List<LpOfferRow> rows = appContext.lpOfferPricingService.listPricedOffers(corporationId).stream()
+                        .map(row -> SellingFeesService.afterFees(row, fees)).toList();
+                return new PricedOffers(rows, fees, appContext.priceService.getAveragePricedTypeIds());
             }
 
             @Override
@@ -315,6 +328,7 @@ public final class LpStorePanel extends TabPanel {
                     List<LpOfferRow> rows = priced.rows();
                     showSellingFees(priced.fees());
                     tableModel.setRows(rows);
+                    showAveragePriceWarning(priced.averagePricedTypeIds());
                     offerCount = rows.size();
                     TableStyler.packColumns(table);
                     applyFilter();
@@ -387,7 +401,8 @@ public final class LpStorePanel extends TabPanel {
         severalTimes.setEnabled(selectedRows.size() == 1);
         severalTimes.addActionListener(e -> LpSeveralTimesDialog.open(SwingUtilities.getWindowAncestor(this),
                 appContext, selectedRows.getFirst(),
-                sellingFees != null ? sellingFees : appContext.sellingFeesService.sellerFees(), yourLp));
+                sellingFees != null ? sellingFees : appContext.sellingFeesService.sellerFees(), yourLp,
+                selectedRows.getFirst().usesPriceOfAny(averagePricedTypeIds)));
         menu.addSeparator();
         menu.add(severalTimes);
     }
@@ -445,6 +460,7 @@ public final class LpStorePanel extends TabPanel {
     private JLabel wealthLabel;
     private JLabel yourLpLabel;
     private JLabel feesLabel;
+    private JLabel averagePriceLabel;
 
     private void initComponents() {
 
@@ -459,6 +475,13 @@ public final class LpStorePanel extends TabPanel {
         feesLabel.setToolTipText("The Net columns take these off. The broker fee is the one in Jita 4-4: 3% less 0.3% "
                 + "for each level of Broker Relations, less the standings with Caldari State and Caldari Navy. "
                 + "Selling to buy orders has no broker fee");
+        averagePriceLabel = new JLabel(AVERAGE_PRICE_WARNING);
+        averagePriceLabel.setForeground(UiColors.danger());
+        averagePriceLabel.setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
+        averagePriceLabel.setToolTipText("CCP's price is an average over all of EVE. It has no separate sell and buy "
+                + "price and can be far from what you pay or get in Jita 4-4. Right-click an offer and choose Buy "
+                + "Several Times... to see it at the orders in Jita 4-4");
+        averagePriceLabel.setVisible(false);
         refreshOffersButton = new JButton();
         setTargetButton = new JButton();
         historyButton = new JButton("LP History...");
@@ -495,6 +518,7 @@ public final class LpStorePanel extends TabPanel {
                 .addGroup(layout.createParallelGroup(GroupLayout.Alignment.LEADING)
                     .addComponent(filterBarContainer, GroupLayout.DEFAULT_SIZE, GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(jScrollPane2)
+                    .addComponent(averagePriceLabel)
                     .addGroup(layout.createSequentialGroup()
                         .addGroup(layout.createParallelGroup(GroupLayout.Alignment.LEADING)
                             .addGroup(layout.createSequentialGroup()
@@ -550,6 +574,7 @@ public final class LpStorePanel extends TabPanel {
                     .addComponent(yourLpLabel)
                     .addComponent(wealthLabel)
                     .addComponent(feesLabel))
+                .addComponent(averagePriceLabel)
                 .addContainerGap())
         );
     }

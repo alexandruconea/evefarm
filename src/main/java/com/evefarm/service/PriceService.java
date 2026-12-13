@@ -17,6 +17,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalDouble;
@@ -185,6 +186,10 @@ public final class PriceService {
         return priceCacheDao.findAllSellVolumes();
     }
 
+    public Set<Integer> getAveragePricedTypeIds() {
+        return priceCacheDao.findAveragePricedTypeIds();
+    }
+
     public void ensureFreshPrices(Collection<Integer> typeIds) {
         String provider = settingsDao.getOrDefault(SettingsDao.PRICE_PROVIDER, PROVIDER_CCP);
         if (!PROVIDER_FUZZWORK.equals(provider) && !PROVIDER_JANICE.equals(provider)) {
@@ -194,7 +199,10 @@ public final class PriceService {
             return;
         }
         Instant freshSince = Instant.now().minus(MAX_AGE);
-        List<Integer> stale = priceCacheDao.findStaleTypeIds(typeIds, freshSince).stream()
+        Set<Integer> outdated = new HashSet<>(priceCacheDao.findStaleTypeIds(typeIds, freshSince));
+        Set<Integer> averagePriced = priceCacheDao.findAveragePricedTypeIds();
+        typeIds.stream().filter(averagePriced::contains).forEach(outdated::add);
+        List<Integer> stale = outdated.stream()
                 .filter(typeId -> !unpricedSince(provider, typeId, freshSince))
                 .toList();
         if (stale.isEmpty()) {

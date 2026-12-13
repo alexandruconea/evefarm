@@ -63,6 +63,22 @@ class PriceCacheDaoTest {
     }
 
     @Test
+    void onlyItemsWithoutSellAndBuyPricesAreAveragePriced() {
+        Database database = new Database(":memory:");
+        MigrationRunner.run(database);
+        PriceCacheDao dao = new PriceCacheDao(database);
+        dao.replaceAll(Map.of(34, new PriceCacheDao.AverageAdjusted(5.0, 4.0),
+                35, new PriceCacheDao.AverageAdjusted(null, 7.0),
+                36, new PriceCacheDao.AverageAdjusted(60.0, 55.0)));
+        dao.replaceAllDetailed(Map.of(
+                36, new PriceBreakdown(null, null, null, null, 61.0, null, null, null, null, null, null, null),
+                47_000, new PriceBreakdown(null, null, null, null, null, null, null, null, null, null, null, null),
+                47_001, new PriceBreakdown(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)));
+
+        assertEquals(Set.of(34, 35), dao.findAveragePricedTypeIds());
+    }
+
+    @Test
     void aCcpRefreshReplacesThePricesOfAnotherProvider() {
         Database database = new Database(":memory:");
         MigrationRunner.run(database);

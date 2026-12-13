@@ -258,6 +258,24 @@ public final class PriceCacheDao {
         }
     }
 
+    public Set<Integer> findAveragePricedTypeIds() {
+        String sql = "SELECT type_id FROM price_cache WHERE COALESCE(" + String.join(", ", MARKET_SIDE_COLUMNS)
+                + ") IS NULL AND (average_price > 0 OR adjusted_price > 0)";
+        synchronized (database) {
+            Set<Integer> result = new HashSet<>();
+            Connection connection = database.connection();
+            try (PreparedStatement ps = connection.prepareStatement(sql);
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    result.add(rs.getInt("type_id"));
+                }
+            } catch (SQLException e) {
+                throw new IllegalStateException("Failed to read price_cache average prices", e);
+            }
+            return result;
+        }
+    }
+
     public Set<Integer> findStaleTypeIds(Collection<Integer> typeIds, Instant freshSince) {
         List<Integer> distinct = typeIds.stream().distinct().toList();
         Set<Integer> known = new HashSet<>();

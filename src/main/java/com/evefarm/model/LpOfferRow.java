@@ -1,6 +1,7 @@
 package com.evefarm.model;
 
 import java.util.List;
+import java.util.Set;
 
 public record LpOfferRow(
         long offerId,
@@ -53,6 +54,12 @@ public record LpOfferRow(
 
     public Double otherCost() {
         return requiredItemsCost == null || buildMaterialsCost == null ? null : requiredItemsCost + buildMaterialsCost;
+    }
+
+    public boolean usesPriceOfAny(Set<Integer> typeIds) {
+        return typeIds.contains(outputTypeId)
+                || requiredItems.stream().anyMatch(item -> typeIds.contains(item.typeId()))
+                || buildMaterials.stream().anyMatch(item -> typeIds.contains(item.typeId()));
     }
 
     public Double netIskPerLpSell() {

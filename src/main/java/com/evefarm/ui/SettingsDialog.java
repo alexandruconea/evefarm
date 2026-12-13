@@ -369,7 +369,8 @@ public final class SettingsDialog extends JDialog {
 
         JOptionPane.showMessageDialog(this,
                 "Saved. Restart EVE Farm for theme changes to take effect. For price provider or "
-                        + "default price changes, use Update -> Market Prices -> Force to refresh right away.\n\n"
+                        + "default price changes, click Now next to Market Prices in Update > Update... to load "
+                        + "the new prices right away.\n\n"
                         + "Note: \"Default price\" only affects Fuzzwork/Janice - CCP has no buy/sell "
                         + "breakdown to choose from.",
                 "Settings saved", JOptionPane.INFORMATION_MESSAGE);
