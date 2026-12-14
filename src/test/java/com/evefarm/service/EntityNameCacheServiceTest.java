@@ -8,18 +8,26 @@ import com.evefarm.esi.UniverseApi;
 import com.evefarm.esi.dto.UniverseNameDto;
 import org.junit.jupiter.api.Test;
 
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class EntityNameCacheServiceTest {
 
     private static final long MALPAIS = 2124165849L;
     private static final long CALDARI_NAVY = 1000035L;
+    private static final long SYNDICATE = 1000147L;
     private static final long NOT_AN_ENTITY = 1051964920941L;
 
     @Test
@@ -41,5 +49,52 @@ class EntityNameCacheServiceTest {
 
         assertEquals(Map.of(MALPAIS, "Malpais Legate", CALDARI_NAVY, "Caldari Navy",
                 NOT_AN_ENTITY, "#" + NOT_AN_ENTITY), resolved);
+    }
+
+    @Test
+    void aCorporationEveRenamedGetsItsNewNameAfterAWeek() throws SQLException {
+        Database database = new Database(":memory:");
+        MigrationRunner.run(database);
+        EntityNameCacheDao dao = new EntityNameCacheDao(database);
+        dao.upsert(SYNDICATE, "Intaki Syndicate", "corporation");
+        UniverseApi universe = mock(UniverseApi.class);
+        when(universe.resolveNames(List.of(SYNDICATE)))
+                .thenReturn(List.of(new UniverseNameDto(SYNDICATE, "State Syndicate", "corporation")));
+        EntityNameCacheService names = new EntityNameCacheService(universe, dao);
+
+        assertEquals(Map.of(SYNDICATE, "Intaki Syndicate"), names.resolveEntityNames(List.of(SYNDICATE)));
+        verify(universe, never()).resolveNames(anyList());
+
+        checkedDaysAgo(database, 8);
+        assertEquals(Map.of(SYNDICATE, "State Syndicate"), names.resolveEntityNames(List.of(SYNDICATE)));
+        names.resolveEntityNames(List.of(SYNDICATE));
+        verify(universe, times(1)).resolveNames(anyList());
+    }
+
+    @Test
+    void aSavedNameStaysWhenEveCantNameItAnymoreOrIsDown() throws SQLException {
+        Database database = new Database(":memory:");
+        MigrationRunner.run(database);
+        EntityNameCacheDao dao = new EntityNameCacheDao(database);
+        dao.upsert(MALPAIS, "Malpais Legate", "character");
+        checkedDaysAgo(database, 8);
+        UniverseApi universe = mock(UniverseApi.class);
+        when(universe.resolveNames(List.of(MALPAIS))).thenThrow(new EsiException(503, "down"))
+                .thenThrow(new EsiException(404, "not found"));
+        EntityNameCacheService names = new EntityNameCacheService(universe, dao);
+
+        assertEquals(Map.of(MALPAIS, "Malpais Legate"), names.resolveEntityNames(List.of(MALPAIS)));
+        assertEquals(Map.of(MALPAIS, "Malpais Legate"), names.resolveEntityNames(List.of(MALPAIS)));
+        names.resolveEntityNames(List.of(MALPAIS));
+
+        verify(universe, times(2)).resolveNames(anyList());
+    }
+
+    private static void checkedDaysAgo(Database database, int days) throws SQLException {
+        try (PreparedStatement ps = database.connection().prepareStatement(
+                "UPDATE entity_name_cache SET cached_at = ?")) {
+            ps.setString(1, Instant.now().minus(Duration.ofDays(days)).toString());
+            ps.executeUpdate();
+        }
     }
 }

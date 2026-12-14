@@ -42,6 +42,10 @@ public final class EntityNameCacheDao {
     }
 
     public Set<Long> findExistingIds(Collection<Long> entityIds) {
+        return findIdsCheckedSince(entityIds, Instant.EPOCH);
+    }
+
+    public Set<Long> findIdsCheckedSince(Collection<Long> entityIds, Instant since) {
         List<Long> distinct = entityIds.stream().distinct().toList();
         Set<Long> result = new HashSet<>();
         int chunkSize = 500;
@@ -49,12 +53,14 @@ public final class EntityNameCacheDao {
             Connection connection = database.connection();
             for (List<Long> chunk : Chunks.of(distinct, chunkSize)) {
                 String placeholders = JdbcUtil.placeholders(chunk.size());
-                String sql = "SELECT entity_id FROM entity_name_cache WHERE entity_id IN (" + placeholders + ")";
+                String sql = "SELECT entity_id FROM entity_name_cache WHERE entity_id IN (" + placeholders
+                        + ") AND cached_at >= ?";
                 try (PreparedStatement ps = connection.prepareStatement(sql)) {
                     int index = 1;
                     for (Long id : chunk) {
                         ps.setLong(index++, id);
                     }
+                    ps.setString(index, since.toString());
                     try (ResultSet rs = ps.executeQuery()) {
                         while (rs.next()) {
                             result.add(rs.getLong("entity_id"));
@@ -66,6 +72,20 @@ public final class EntityNameCacheDao {
             }
         }
         return result;
+    }
+
+    public void markChecked(long entityId) {
+        String sql = "UPDATE entity_name_cache SET cached_at = ? WHERE entity_id = ?";
+        synchronized (database) {
+            Connection connection = database.connection();
+            try (PreparedStatement ps = connection.prepareStatement(sql)) {
+                ps.setString(1, Instant.now().toString());
+                ps.setLong(2, entityId);
+                ps.executeUpdate();
+            } catch (SQLException e) {
+                throw new IllegalStateException("Failed to update entity_name_cache for " + entityId, e);
+            }
+        }
     }
 
     public void upsert(long entityId, String name, String category) {
