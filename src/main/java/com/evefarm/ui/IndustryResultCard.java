@@ -48,7 +48,8 @@ final class IndustryResultCard {
     private boolean twoColumns;
 
     IndustryResultCard() {
-        card.add(UiColors.mutedLabel("Choose a blueprint to see what it costs and what it earns."));
+        card.add(UiColors.mutedLabel("<html><center>Choose a blueprint to see<br>what it costs and what it earns."
+                + "</center></html>"));
         card.addComponentListener(new ComponentAdapter() {
             @Override
             public void componentResized(ComponentEvent e) {

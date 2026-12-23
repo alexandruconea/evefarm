@@ -81,6 +81,17 @@ class SmallWindowTest {
     }
 
     @Test
+    void theHintOfTheCalculatorIsReadToTheEnd() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            JComponent card = new IndustryResultCard().component();
+            card.setSize(270, 200);
+            layOut(card);
+            Component hint = card.getComponent(0);
+            assertTrue(hint.getWidth() >= hint.getPreferredSize().width, hint::toString);
+        });
+    }
+
+    @Test
     void lpStoreOffers() throws Exception {
         everythingIsInSight(LpStorePanel::new, "Show Offers", "LP History...", "Record Purchase...", "Load...");
     }
