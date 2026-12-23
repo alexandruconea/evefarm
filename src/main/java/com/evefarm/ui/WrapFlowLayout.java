@@ -1,6 +1,7 @@
 package com.evefarm.ui;
 
 import javax.swing.JComponent;
+import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Container;
@@ -8,11 +9,11 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Insets;
 
-final class WrapFlowLayout extends FlowLayout {
+public final class WrapFlowLayout extends FlowLayout {
 
     private int requested = -1;
 
-    WrapFlowLayout(int hgap, int vgap) {
+    public WrapFlowLayout(int hgap, int vgap) {
         super(LEFT, hgap, vgap);
     }
 
@@ -47,6 +48,29 @@ final class WrapFlowLayout extends FlowLayout {
             height += rowHeight;
             return new Dimension(widest + insets.left + insets.right + getHgap() * 2,
                     height + insets.top + insets.bottom + getVgap() * 2);
+        }
+    }
+
+    static JPanel group(Component... components) {
+        JPanel group = new JPanel(new FlowLayout(LEFT, 6, 0));
+        for (Component component : components) {
+            group.add(component);
+        }
+        return group;
+    }
+
+    @Override
+    public Dimension minimumLayoutSize(Container target) {
+        synchronized (target.getTreeLock()) {
+            Insets insets = target.getInsets();
+            int widest = 0;
+            for (Component component : target.getComponents()) {
+                if (component.isVisible()) {
+                    widest = Math.max(widest, component.getPreferredSize().width);
+                }
+            }
+            return new Dimension(widest + insets.left + insets.right + getHgap() * 2,
+                    preferredLayoutSize(target).height);
         }
     }
 

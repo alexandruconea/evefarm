@@ -4,6 +4,7 @@ import com.evefarm.db.dao.SavedFilterDao;
 import com.evefarm.ui.ComboSizing;
 import com.evefarm.ui.Icons;
 import com.evefarm.ui.Inputs;
+import com.evefarm.ui.WrapFlowLayout;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -23,7 +24,6 @@ import javax.swing.SwingConstants;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
-import java.awt.FlowLayout;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -91,7 +91,7 @@ public final class FilterBarPanel extends JPanel {
         countLabel.putClientProperty("FlatLaf.styleClass", "small");
         countLabel.setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 0));
 
-        JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 2));
+        JPanel toolbar = new JPanel(new WrapFlowLayout(2, 2));
         if (!iconInSearchField) {
             JLabel searchLabel = new JLabel("Search:", Icons.SEARCH, SwingConstants.LEADING);
             searchLabel.setLabelFor(searchField);

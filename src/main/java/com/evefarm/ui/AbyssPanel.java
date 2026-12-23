@@ -615,27 +615,23 @@ public final class AbyssPanel extends TabPanel {
         panel.add(text, c);
     }
 
+    private static Component gap() {
+        return Box.createHorizontalStrut(2);
+    }
+
     private void initComponents() {
         setLayout(new BorderLayout());
 
         timerLabel.setFont(timerLabel.getFont().deriveFont(Font.BOLD, timerLabel.getFont().getSize2D() * 1.8f));
-        JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        controls.add(new JLabel("Character:"));
         ComboSizing.options(tierCombo);
         ComboSizing.options(weatherCombo);
         ComboSizing.options(fleetCombo);
-        controls.add(characterCombo);
-        controls.add(Box.createHorizontalStrut(8));
-        controls.add(new JLabel("Filament:"));
-        controls.add(tierCombo);
-        controls.add(weatherCombo);
-        controls.add(Box.createHorizontalStrut(8));
-        controls.add(new JLabel("Fleet:"));
-        controls.add(fleetCombo);
-        controls.add(Box.createHorizontalStrut(8));
-        controls.add(trackButton);
-        controls.add(Box.createHorizontalStrut(8));
-        controls.add(lootPromptCheck);
+        JPanel controls = new JPanel(new WrapFlowLayout(0, 6));
+        controls.add(WrapFlowLayout.group(new JLabel("Character:"), characterCombo, gap()));
+        controls.add(WrapFlowLayout.group(new JLabel("Filament:"), tierCombo, weatherCombo, gap()));
+        controls.add(WrapFlowLayout.group(new JLabel("Fleet:"), fleetCombo, gap()));
+        controls.add(WrapFlowLayout.group(trackButton, gap()));
+        controls.add(WrapFlowLayout.group(lootPromptCheck));
 
         JPanel statusRows = new JPanel(new GridBagLayout());
         GridBagConstraints c = new GridBagConstraints();
@@ -653,10 +649,10 @@ public final class AbyssPanel extends TabPanel {
         status.add(topAligned(statusRows), BorderLayout.CENTER);
         status.add(topAligned(voicePanel), BorderLayout.EAST);
 
-        JPanel tracker = new JPanel(new BorderLayout(0, 8));
+        JPanel tracker = new JPanel(new BorderLayout(0, 2));
         tracker.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, line),
-                BorderFactory.createEmptyBorder(8, 8, 10, 8)));
+                BorderFactory.createEmptyBorder(2, 8, 10, 8)));
         tracker.add(controls, BorderLayout.NORTH);
         tracker.add(status, BorderLayout.CENTER);
         add(tracker, BorderLayout.NORTH);

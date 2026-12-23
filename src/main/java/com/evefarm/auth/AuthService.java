@@ -106,7 +106,7 @@ public final class AuthService {
             if (cached != null && cached.usable()) {
                 return cached.token();
             }
-            TokenRecord record = tokenDao.find(characterId).orElseThrow(() -> noLogin(characterId));
+            TokenRecord record = tokenDao.find(characterId).orElseThrow(() -> new NoLoginException(characterId));
             if (record.loginRejected()) {
                 throw new LoginExpiredException(characterName(characterId));
             }
@@ -122,7 +122,7 @@ public final class AuthService {
             String refreshToken = refreshed.refreshToken() == null || refreshed.refreshToken().isBlank()
                     ? record.refreshToken() : refreshed.refreshToken();
             if (!tokenDao.saveRefreshedLogin(characterId, refreshToken)) {
-                throw noLogin(characterId);
+                throw new NoLoginException(characterId);
             }
             remember(characterId, refreshed);
             return refreshed.accessToken();
@@ -136,10 +136,6 @@ public final class AuthService {
     private void remember(long characterId, TokenResponse response) {
         accessTokens.put(characterId,
                 new AccessToken(response.accessToken(), Instant.now().plusSeconds(response.expiresIn())));
-    }
-
-    private static IllegalStateException noLogin(long characterId) {
-        return new IllegalStateException("No stored token for character " + characterId);
     }
 
     private String characterName(long characterId) {

@@ -1,11 +1,13 @@
 package com.evefarm.service;
 
+import com.evefarm.auth.AuthService;
 import com.evefarm.auth.LoginExpiredException;
 import com.evefarm.auth.OAuthConfig;
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.AbyssalRunDao;
 import com.evefarm.db.dao.CharacterDao;
+import com.evefarm.db.dao.TokenDao;
 import com.evefarm.esi.EsiException;
 import com.evefarm.model.AbyssFleet;
 import com.evefarm.model.AbyssTier;
@@ -168,6 +170,19 @@ class AbyssTrackerServiceTest {
         assertEquals(AbyssTrackerService.EventType.STOPPED, events.getLast().type());
         assertEquals(AbyssTrackerService.Phase.STOPPED, tracker.status().phase());
         assertTrue(tracker.status().message().startsWith("Add Abyss Runner again"), tracker.status().message());
+    }
+
+    @Test
+    void aCharacterRemovedFromTheAppIsNoLongerTracked() {
+        tracker.start(CHARACTER, AbyssTier.FIERCE, AbyssWeather.EXOTIC, AbyssFleet.CRUISER);
+        Database database = new Database(":memory:");
+        MigrationRunner.run(database);
+        AuthService auth = new AuthService(new CharacterDao(database), new TokenDao(database));
+        locations.add(assertThrows(RuntimeException.class, () -> auth.getValidAccessToken(987_654)));
+        tracker.poll();
+
+        assertEquals(AbyssTrackerService.Phase.STOPPED, tracker.status().phase());
+        assertEquals("Tracking stopped - Abyss Runner was removed from EVE Farm", tracker.status().message());
     }
 
     @Test

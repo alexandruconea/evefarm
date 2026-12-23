@@ -27,7 +27,6 @@ import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.Component;
-import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
@@ -186,27 +185,19 @@ public final class ForecastPage extends TabPanel {
             }
         });
 
-        JPanel views = row(titleLabel, Box.createHorizontalStrut(16), new JLabel("View:"), viewCombo,
-                newViewButton, renameViewButton, deleteViewButton);
+        JPanel views = WrapFlowLayout.group(titleLabel, Box.createHorizontalStrut(16),
+                new JLabel("View:"), viewCombo, newViewButton, renameViewButton, deleteViewButton);
         JPanel options = new JPanel(new WrapFlowLayout(0, 6));
-        options.add(row(new JLabel("Characters:"), characterCombo, groupsButton, gap()));
-        options.add(row(new JLabel("Adds up:"), combinationCombo, combinationsButton, gap()));
-        options.add(row(new JLabel("Until:"), horizonCombo, dateField, gap()));
-        options.add(row(new JLabel("Trend from:"), windowCombo, gap()));
-        options.add(row(new JLabel("Goal:"), goalField));
+        options.add(WrapFlowLayout.group(new JLabel("Characters:"), characterCombo, groupsButton, gap()));
+        options.add(WrapFlowLayout.group(new JLabel("Adds up:"), combinationCombo, combinationsButton, gap()));
+        options.add(WrapFlowLayout.group(new JLabel("Until:"), horizonCombo, dateField, gap()));
+        options.add(WrapFlowLayout.group(new JLabel("Trend from:"), windowCombo, gap()));
+        options.add(WrapFlowLayout.group(new JLabel("Goal:"), goalField));
         JPanel controls = new JPanel(new BorderLayout());
         controls.add(views, BorderLayout.NORTH);
         controls.add(options, BorderLayout.CENTER);
         add(controls, BorderLayout.NORTH);
         add(forecastPanel, BorderLayout.CENTER);
-    }
-
-    private static JPanel row(Component... components) {
-        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        for (Component component : components) {
-            row.add(component);
-        }
-        return row;
     }
 
     private static Component gap() {

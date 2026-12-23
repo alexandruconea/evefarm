@@ -514,10 +514,18 @@ public final class LpStorePanel extends TabPanel {
 
         offerCountLabel.setText("0 offers");
 
+        JPanel controls = new JPanel(new WrapFlowLayout(0, 6));
+        controls.add(WrapFlowLayout.group(characterLabel, characterCombo));
+        controls.add(WrapFlowLayout.group(corporationLabel, corporationCombo, favoriteCheckBox));
+        for (JButton button : List.of(refreshOffersButton, setTargetButton, historyButton, recordButton)) {
+            controls.add(WrapFlowLayout.group(button));
+        }
+
         GroupLayout layout = new GroupLayout(this);
         this.setLayout(layout);
         layout.setHorizontalGroup(
             layout.createParallelGroup(GroupLayout.Alignment.LEADING)
+            .addComponent(controls)
             .addGroup(layout.createSequentialGroup()
                 .addContainerGap()
                 .addGroup(layout.createParallelGroup(GroupLayout.Alignment.LEADING)
@@ -525,51 +533,20 @@ public final class LpStorePanel extends TabPanel {
                     .addComponent(jScrollPane2)
                     .addComponent(averagePriceLabel)
                     .addGroup(layout.createSequentialGroup()
-                        .addGroup(layout.createParallelGroup(GroupLayout.Alignment.LEADING)
-                            .addGroup(layout.createSequentialGroup()
-                                .addComponent(offerCountLabel)
-                                .addGap(18, 18, 18)
-                                .addComponent(yourLpLabel)
-                                .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
-                                .addComponent(wealthLabel)
-                                .addGap(18, 18, 18)
-                                .addComponent(feesLabel))
-                            .addGroup(layout.createSequentialGroup()
-                                .addComponent(characterLabel)
-                                .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
-                                .addComponent(characterCombo, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE, GroupLayout.PREFERRED_SIZE)
-                                .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
-                                .addComponent(corporationLabel)
-                                .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
-                                .addComponent(corporationCombo, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE, GroupLayout.PREFERRED_SIZE)
-                                .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
-                                .addComponent(favoriteCheckBox)
-                                .addPreferredGap(LayoutStyle.ComponentPlacement.UNRELATED)
-                                .addComponent(refreshOffersButton)
-                                .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
-                                .addComponent(setTargetButton)
-                                .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
-                                .addComponent(historyButton)
-                                .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
-                                .addComponent(recordButton)))
+                        .addComponent(offerCountLabel)
+                        .addGap(18, 18, 18)
+                        .addComponent(yourLpLabel)
+                        .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
+                        .addComponent(wealthLabel)
+                        .addGap(18, 18, 18)
+                        .addComponent(feesLabel)
                         .addGap(0, 167, Short.MAX_VALUE)))
                 .addContainerGap())
         );
         layout.setVerticalGroup(
             layout.createParallelGroup(GroupLayout.Alignment.LEADING)
             .addGroup(layout.createSequentialGroup()
-                .addContainerGap()
-                .addGroup(layout.createParallelGroup(GroupLayout.Alignment.BASELINE)
-                    .addComponent(characterLabel)
-                    .addComponent(characterCombo, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE, GroupLayout.PREFERRED_SIZE)
-                    .addComponent(corporationLabel)
-                    .addComponent(corporationCombo, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE, GroupLayout.PREFERRED_SIZE)
-                    .addComponent(favoriteCheckBox)
-                    .addComponent(refreshOffersButton)
-                    .addComponent(setTargetButton)
-                    .addComponent(historyButton)
-                    .addComponent(recordButton))
-                .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
+                .addComponent(controls, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE, GroupLayout.PREFERRED_SIZE)
                 .addComponent(filterBarContainer, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE, GroupLayout.PREFERRED_SIZE)
                 .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(jScrollPane2, GroupLayout.DEFAULT_SIZE, 365, Short.MAX_VALUE)

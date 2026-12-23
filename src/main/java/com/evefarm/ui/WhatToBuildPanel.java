@@ -82,25 +82,24 @@ final class WhatToBuildPanel extends TabPanel {
         this.calculatorSettings = calculatorSettings;
         loadChoices();
 
-        JPanel choices = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        choices.add(UiColors.mutedLabel("Blueprints"));
         scopeCombo.setToolTipText("Rank only the blueprints you and your corporations have, or every blueprint in "
                 + "EVE. Those you don't have count as researched originals, invented copies or copies whose own "
                 + "price isn't counted");
         ComboSizing.options(scopeCombo);
-        choices.add(scopeCombo);
-        choices.add(Box.createHorizontalStrut(12));
-        choices.add(UiColors.mutedLabel("Tech"));
+        JPanel tech = WrapFlowLayout.group(UiColors.mutedLabel("Tech"));
         techBoxes.forEach((level, box) -> {
             box.setToolTipText("Show " + level.label() + " items");
             box.addActionListener(e -> filterChanged());
-            choices.add(box);
+            tech.add(box);
         });
-        choices.add(Box.createHorizontalStrut(12));
-        choices.add(UiColors.mutedLabel("Category"));
+        tech.add(Box.createHorizontalStrut(6));
         categoryCombo.setToolTipText("Show only one category of products, such as Ship or Charge");
         ComboSizing.fix(categoryCombo, 170);
-        choices.add(categoryCombo);
+        JPanel choices = new JPanel(new WrapFlowLayout(0, 6));
+        choices.add(WrapFlowLayout.group(UiColors.mutedLabel("Blueprints"), scopeCombo,
+                Box.createHorizontalStrut(6)));
+        choices.add(tech);
+        choices.add(WrapFlowLayout.group(UiColors.mutedLabel("Category"), categoryCombo));
         scopeCombo.addActionListener(e -> scopeChanged());
         categoryCombo.addActionListener(e -> {
             if (!filling) {
@@ -113,7 +112,7 @@ final class WhatToBuildPanel extends TabPanel {
         progress.setStringPainted(true);
         rankButton.setToolTipText("Work out the blueprints again, with the Calculator's settings and today's prices");
         rankButton.addActionListener(e -> rank());
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 6));
         actions.add(progress);
         actions.add(rankButton);
         JPanel controls = new JPanel(new BorderLayout());
@@ -124,8 +123,8 @@ final class WhatToBuildPanel extends TabPanel {
         lines.add(status);
         lines.add(assumptions);
         assumptions.setVisible(everything);
-        JPanel header = new JPanel(new BorderLayout(0, 6));
-        header.setBorder(BorderFactory.createEmptyBorder(8, 6, 0, 12));
+        JPanel header = new JPanel(new BorderLayout());
+        header.setBorder(BorderFactory.createEmptyBorder(2, 6, 0, 12));
         header.add(controls, BorderLayout.NORTH);
         header.add(lines, BorderLayout.SOUTH);
 

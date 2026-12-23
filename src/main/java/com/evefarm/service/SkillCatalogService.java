@@ -24,12 +24,14 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public final class SkillCatalogService {
 
     private static final Logger LOG = Logger.getLogger(SkillCatalogService.class.getName());
     private static final Duration MAX_AGE = Duration.ofDays(30);
+    private static final Duration RETRY_AFTER = Duration.ofHours(1);
     private static final int SKILL_CATEGORY_ID = 16;
     private static final int BOOSTER_GROUP_ID = 303;
     private static final int BOOSTER_DURATION = 330;
@@ -54,6 +56,8 @@ public final class SkillCatalogService {
     private final AcceleratorDao acceleratorDao;
     private final SettingsDao settingsDao;
     private volatile Map<Integer, SkillInfo> cached;
+    private volatile Instant skillsFailedAt = Instant.MIN;
+    private volatile Instant acceleratorsFailedAt = Instant.MIN;
 
     public SkillCatalogService(SkillCatalogApi api, SkillCatalogDao skillCatalogDao, ImplantBonusDao implantBonusDao,
                                AcceleratorDao acceleratorDao, SettingsDao settingsDao) {
@@ -74,12 +78,22 @@ public final class SkillCatalogService {
     }
 
     public void refreshIfStale() {
-        boolean stale = catalog().isEmpty() || lastImportedAt()
-                .map(at -> at.plus(MAX_AGE).isBefore(Instant.now()))
-                .orElse(true);
-        if (!stale) {
+        boolean usable = !catalog().isEmpty();
+        if (usable && !isDue(SettingsDao.SKILL_CATALOG_IMPORTED_AT, skillsFailedAt)) {
             return;
         }
+        try {
+            importSkills();
+        } catch (RuntimeException e) {
+            if (!usable) {
+                throw e;
+            }
+            skillsFailedAt = Instant.now();
+            LOG.log(Level.WARNING, "Couldn't download the skill list - using the one downloaded before", e);
+        }
+    }
+
+    private void importSkills() {
         List<SkillInfo> skills = download();
         if (skills.isEmpty()) {
             throw new IllegalStateException("EVE returned no skills");
@@ -90,8 +104,10 @@ public final class SkillCatalogService {
         LOG.info("Imported " + skills.size() + " skills");
     }
 
-    private Optional<Instant> lastImportedAt() {
-        return importedAt(SettingsDao.SKILL_CATALOG_IMPORTED_AT);
+    private boolean isDue(String importedAtKey, Instant failedAt) {
+        Instant now = Instant.now();
+        return failedAt.isBefore(now.minus(RETRY_AFTER))
+                && importedAt(importedAtKey).map(at -> at.plus(MAX_AGE).isBefore(now)).orElse(true);
     }
 
     private Optional<Instant> importedAt(String key) {
@@ -103,17 +119,24 @@ public final class SkillCatalogService {
     }
 
     public List<Accelerator> accelerators() {
-        boolean stale = importedAt(SettingsDao.ACCELERATOR_CATALOG_IMPORTED_AT)
-                .map(at -> at.plus(MAX_AGE).isBefore(Instant.now()))
-                .orElse(true);
-        if (stale) {
+        List<Accelerator> known = acceleratorDao.catalog();
+        if (!isDue(SettingsDao.ACCELERATOR_CATALOG_IMPORTED_AT, acceleratorsFailedAt)) {
+            return known;
+        }
+        try {
             List<Accelerator> accelerators = downloadAccelerators();
             acceleratorDao.replaceCatalog(accelerators);
             settingsDao.set(SettingsDao.ACCELERATOR_CATALOG_IMPORTED_AT, Instant.now().toString());
             LOG.info("Imported " + accelerators.size() + " cerebral accelerators");
             return accelerators;
+        } catch (RuntimeException e) {
+            if (known.isEmpty()) {
+                throw e;
+            }
+            acceleratorsFailedAt = Instant.now();
+            LOG.log(Level.WARNING, "Couldn't download the cerebral accelerators - using the ones downloaded before", e);
+            return known;
         }
-        return acceleratorDao.catalog();
     }
 
     private List<Accelerator> downloadAccelerators() {
