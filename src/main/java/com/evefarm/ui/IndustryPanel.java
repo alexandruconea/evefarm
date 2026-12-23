@@ -89,9 +89,9 @@ public final class IndustryPanel extends TabPanel {
     private final JLabel blueprintLabel = new JLabel("No blueprint chosen");
     private final JButton chooseButton = new JButton("Choose...");
     private final CharacterCombo characterCombo;
-    private final JSpinner runsSpinner = new JSpinner(new SpinnerNumberModel(1, 1, 1_000_000, 1));
-    private final JSpinner meSpinner = new JSpinner(new SpinnerNumberModel(0, 0, IndustryCalculator.MAX_ME, 1));
-    private final JSpinner teSpinner = new JSpinner(new SpinnerNumberModel(0, 0, IndustryCalculator.MAX_TE, 2));
+    private final JSpinner runsSpinner = Inputs.whole(new SpinnerNumberModel(1, 1, 1_000_000, 1));
+    private final JSpinner meSpinner = Inputs.whole(new SpinnerNumberModel(0, 0, IndustryCalculator.MAX_ME, 1));
+    private final JSpinner teSpinner = Inputs.whole(new SpinnerNumberModel(0, 0, IndustryCalculator.MAX_TE, 2));
     private final JCheckBox inventionCheck = new JCheckBox("Include invention", true);
     private final JComboBox<BuildPlanner.Mode> buildCombo = new JComboBox<>(BuildPlanner.Mode.values());
     private final JComboBox<IndustryService.Stock> stockCombo = new JComboBox<>(IndustryService.Stock.values());
@@ -119,9 +119,9 @@ public final class IndustryPanel extends TabPanel {
     private final ChainTable chainTable = new ChainTable(chainModel);
     private final JComboBox<BuildPlanner.Surplus> surplusCombo = new JComboBox<>(BuildPlanner.Surplus.values());
     private final JSpinner componentMeSpinner =
-            new JSpinner(new SpinnerNumberModel(DEFAULT_COMPONENT_ME, 0, IndustryCalculator.MAX_ME, 1));
+            Inputs.whole(new SpinnerNumberModel(DEFAULT_COMPONENT_ME, 0, IndustryCalculator.MAX_ME, 1));
     private final JSpinner componentTeSpinner =
-            new JSpinner(new SpinnerNumberModel(DEFAULT_COMPONENT_TE, 0, IndustryCalculator.MAX_TE, 2));
+            Inputs.whole(new SpinnerNumberModel(DEFAULT_COMPONENT_TE, 0, IndustryCalculator.MAX_TE, 2));
     private final Map<Integer, Boolean> buildChoices = new HashMap<>();
     private final DecryptorOptionsTableModel decryptorModel = new DecryptorOptionsTableModel();
     private final JTable decryptorTable = new JTable(decryptorModel);
@@ -170,7 +170,7 @@ public final class IndustryPanel extends TabPanel {
     }
 
     private static JSpinner percentSpinner(double value) {
-        JSpinner spinner = new JSpinner(new SpinnerNumberModel(value, 0.0, 100.0, 0.1));
+        JSpinner spinner = Inputs.decimal(new SpinnerNumberModel(value, 0.0, 100.0, 0.1));
         ComboSizing.fix(spinner, 70);
         return spinner;
     }

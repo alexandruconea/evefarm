@@ -37,8 +37,6 @@ public final class IndustryCatalogService {
     private static final Logger LOG = Logger.getLogger(IndustryCatalogService.class.getName());
     private static final Duration MAX_AGE = Duration.ofDays(30);
     private static final String CATALOG_FORMAT = "3";
-    private static final String NO_META_TYPES = "typeID,parentTypeID,metaGroupID\n";
-    private static final String NO_META_GROUPS = "metaGroupID,metaGroupName\n";
     private static final int DECRYPTOR_GROUP_ID = 1304;
     private static final int PROBABILITY_MULTIPLIER = 1112;
     private static final int ME_MODIFIER = 1113;
@@ -198,13 +196,6 @@ public final class IndustryCatalogService {
                 (int) Math.round(attributes.getOrDefault(ME_MODIFIER, 0.0)),
                 (int) Math.round(attributes.getOrDefault(TE_MODIFIER, 0.0)),
                 (int) Math.round(attributes.getOrDefault(RUNS_MODIFIER, 0.0))));
-    }
-
-    static IndustryCatalog parse(String activityCsv, String materialsCsv, String productsCsv,
-                                 String probabilitiesCsv, String skillsCsv, String typesCsv, String groupsCsv,
-                                 String categoriesCsv) {
-        return parse(activityCsv, materialsCsv, productsCsv, probabilitiesCsv, skillsCsv, typesCsv, groupsCsv,
-                categoriesCsv, NO_META_TYPES, NO_META_GROUPS);
     }
 
     static IndustryCatalog parse(String activityCsv, String materialsCsv, String productsCsv,

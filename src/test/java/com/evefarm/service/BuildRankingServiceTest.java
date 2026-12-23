@@ -71,8 +71,8 @@ class BuildRankingServiceTest {
     @Test
     void theMarginIsTheProfitOverTheCost() {
         assertEquals(0.1, ranked(1, 1, true, "Ship", "Tech I").margin(), 1e-12);
-        assertNull(new Ranked(new BlueprintChoice(1, "Item", "Group"), null, Source.COPY, 0, 0, 1, "Item", 1, 0, 0,
-                0, Duration.ZERO, true, null).margin());
+        assertNull(new Ranked(new BlueprintChoice(1, "Item", "Group", null, null), null, Source.COPY, 0, 0, 1, "Item",
+                1, 0, 0, 0, Duration.ZERO, true, null).margin());
     }
 
     @Test

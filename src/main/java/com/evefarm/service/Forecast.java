@@ -34,7 +34,7 @@ public final class Forecast {
     public record Transfer(Instant at, double amount) {
     }
 
-    public record Pace(double perDay, double spanDays, double[] dailyRates) {
+    public record Pace(double perDay, double[] dailyRates) {
     }
 
     public record Band(Instant at, double expected, double low, double high) {
@@ -138,7 +138,7 @@ public final class Forecast {
             lengths[i - 1] = days[i] - days[i - 1];
             rates[i - 1] = (produced[i] - produced[i - 1]) / lengths[i - 1];
         }
-        return new Pace(typicalRate(rates, lengths), days[days.length - 1], rates);
+        return new Pace(typicalRate(rates, lengths), rates);
     }
 
     static double typicalRate(double[] rates, double[] lengths) {

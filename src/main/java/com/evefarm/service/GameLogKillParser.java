@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
 
 public final class GameLogKillParser {
 
-    public static final int PARSER_VERSION = 3;
+    public static final int PARSER_VERSION = 4;
 
     public static final Duration ENCOUNTER_GAP = Duration.ofSeconds(60);
 

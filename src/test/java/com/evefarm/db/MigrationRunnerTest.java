@@ -21,6 +21,7 @@ import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -84,7 +85,8 @@ class MigrationRunnerTest {
             Map.entry(54, "a7d0493ae3eb90d136f547e9caf57416931f49ea481b5981a94cd36bbdd5e8fa"),
             Map.entry(55, "923a1db951f4d707ff8aa42b8b8af4092c9096ed663d6b41688bc6204715e69a"),
             Map.entry(56, "db95f4b120d06a7db953d8ddd8d7a04afdbd9ea32683734e8c0af8ed477e4e7e"),
-            Map.entry(57, "083dc45df45cd3df126c075e1c74631139c3fe7978717f63360c6a88200530f8"));
+            Map.entry(57, "083dc45df45cd3df126c075e1c74631139c3fe7978717f63360c6a88200530f8"),
+            Map.entry(58, "f18fcd77c308ad4f178141bc94f1a6ea1e173782618daa2fa8ed87b7eef0a678"));
 
     @Test
     void semicolonInsideQuotedStringDoesNotSplit() {
@@ -207,6 +209,37 @@ class MigrationRunnerTest {
             assertEquals("[\"icon\",\"item\"]", rs.getString(2));
             assertTrue(rs.next());
             assertEquals("[\"item\"]", rs.getString(2));
+        }
+    }
+
+    @Test
+    void savedKillsAreKeptWhenSeveralASecondCanBeSaved() throws SQLException {
+        Database database = new Database(":memory:");
+        MigrationRunner.run(database);
+        try (Statement statement = database.connection().createStatement()) {
+            statement.executeUpdate("INSERT INTO characters(character_id, character_name, added_at, enabled) VALUES "
+                    + "(7, 'Malpais Legate', '2026-09-01T00:00:00Z', 1)");
+            statement.executeUpdate("DROP TABLE character_kills");
+            statement.executeUpdate("CREATE TABLE character_kills (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                    + "character_id INTEGER NOT NULL REFERENCES characters(character_id) ON DELETE CASCADE, "
+                    + "killed_at TEXT NOT NULL, npc_name TEXT NOT NULL, faction_label TEXT NOT NULL, "
+                    + "solar_system TEXT, bounty REAL, UNIQUE(character_id, killed_at, npc_name))");
+            statement.executeUpdate("INSERT INTO character_kills(id, character_id, killed_at, npc_name, "
+                    + "faction_label, solar_system, bounty) VALUES "
+                    + "(3, 7, '2026-10-02T21:00:05Z', 'Pithi Despoiler', 'Guristas Pirates', 'Sosh', 30000)");
+            statement.executeUpdate("DELETE FROM schema_version WHERE version = 58");
+        }
+
+        MigrationRunner.run(database);
+
+        try (Statement statement = database.connection().createStatement();
+             ResultSet rs = statement.executeQuery("SELECT id, character_id, killed_at, npc_name, occurrence, "
+                     + "faction_label, solar_system, bounty FROM character_kills")) {
+            assertTrue(rs.next());
+            assertEquals("3 7 2026-10-02T21:00:05Z Pithi Despoiler 1 Guristas Pirates Sosh 30000.0",
+                    String.join(" ", rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
+                            rs.getString(5), rs.getString(6), rs.getString(7), rs.getString(8)));
+            assertFalse(rs.next());
         }
     }
 

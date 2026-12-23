@@ -26,15 +26,21 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Frame;
 import java.awt.Insets;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 final class AppUpdateDialog extends JDialog {
 
     private static final Logger LOG = Logger.getLogger(AppUpdateDialog.class.getName());
+
+    private enum Phase { IDLE, UPDATING, CANCELLED, RESTARTING }
 
     private record Step(String text, long done, long total) {
     }
@@ -43,6 +49,7 @@ final class AppUpdateDialog extends JDialog {
     private final ReleaseInfo release;
     private final Runnable exitApp;
     private final Optional<Path> installDir = UpdateInstaller.installDirectory();
+    private final AtomicReference<Phase> phase = new AtomicReference<>(Phase.IDLE);
     private final JButton updateButton = new JButton();
     private final JButton pageButton = new JButton("Release Page", Icons.DOCUMENT);
     private final JButton skipButton = new JButton("Skip This Version", Icons.CLEAR);
@@ -126,7 +133,14 @@ final class AppUpdateDialog extends JDialog {
             appContext.updateService.skip(release);
             dispose();
         });
-        laterButton.addActionListener(e -> dispose());
+        laterButton.addActionListener(e -> closeOrCancel());
+        setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+                closeOrCancel();
+            }
+        });
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         buttons.add(updateButton);
         buttons.add(pageButton);
@@ -183,23 +197,34 @@ final class AppUpdateDialog extends JDialog {
             dispose();
             return;
         }
-        setButtonsEnabled(false);
-        progressBar.setVisible(true);
-        progressBar.setIndeterminate(true);
-        pack();
+        startProgress();
         new SwingWorker<Boolean, Step>() {
             @Override
             protected Boolean doInBackground() throws Exception {
-                UpdateInstaller.PreparedUpdate prepared = appContext.updateInstaller.prepare(release,
-                        installDir.get(), (text, done, total) -> publish(new Step(text, done, total)));
+                UpdateInstaller installer = appContext.updateInstaller;
+                UpdateInstaller.PreparedUpdate prepared = installer.prepare(release, installDir.get(),
+                        (text, done, total) -> {
+                            if (phase.get() == Phase.CANCELLED) {
+                                throw new CancellationException();
+                            }
+                            publish(new Step(text, done, total));
+                        });
+                if (!phase.compareAndSet(Phase.UPDATING, Phase.RESTARTING)) {
+                    installer.discard(prepared);
+                    throw new CancellationException();
+                }
                 publish(new Step(prepared.needsAdministrator()
                         ? "Waiting for you to allow the update in Windows"
                         : "Restarting into " + release.version(), 0, 0));
-                return appContext.updateInstaller.launchSwap(prepared);
+                return installer.launchSwap(prepared);
             }
 
             @Override
             protected void process(List<Step> steps) {
+                if (phase.get() == Phase.CANCELLED) {
+                    return;
+                }
+                laterButton.setEnabled(phase.get() == Phase.UPDATING);
                 Step step = steps.get(steps.size() - 1);
                 if (step.total() > 0) {
                     progressBar.setIndeterminate(false);
@@ -228,6 +253,11 @@ final class AppUpdateDialog extends JDialog {
                                     + "asks, or download the new version from the release page.",
                             "Update " + AppInfo.NAME, JOptionPane.INFORMATION_MESSAGE);
                 } catch (Exception e) {
+                    if (phase.get() == Phase.CANCELLED) {
+                        stopProgress();
+                        statusLabel.setText("Cancelled - nothing was changed.");
+                        return;
+                    }
                     Throwable cause = e.getCause() == null ? e : e.getCause();
                     LOG.log(Level.WARNING, "Update to " + release.version() + " failed", cause);
                     stopProgress();
@@ -240,17 +270,36 @@ final class AppUpdateDialog extends JDialog {
         }.execute();
     }
 
-    private void stopProgress() {
-        progressBar.setVisible(false);
-        statusLabel.setText(" ");
-        setButtonsEnabled(true);
+    private void closeOrCancel() {
+        if (phase.get() == Phase.IDLE) {
+            dispose();
+        } else if (phase.compareAndSet(Phase.UPDATING, Phase.CANCELLED)) {
+            laterButton.setEnabled(false);
+            progressBar.setIndeterminate(true);
+            statusLabel.setText("Cancelling...");
+        }
     }
 
-    private void setButtonsEnabled(boolean enabled) {
-        updateButton.setEnabled(enabled);
-        pageButton.setEnabled(enabled);
-        skipButton.setEnabled(enabled);
-        laterButton.setEnabled(enabled);
-        setDefaultCloseOperation(enabled ? DISPOSE_ON_CLOSE : DO_NOTHING_ON_CLOSE);
+    private void startProgress() {
+        phase.set(Phase.UPDATING);
+        setUpdating(true);
+        progressBar.setIndeterminate(true);
+        statusLabel.setText(" ");
+        pack();
+    }
+
+    private void stopProgress() {
+        phase.set(Phase.IDLE);
+        setUpdating(false);
+        statusLabel.setText(" ");
+    }
+
+    private void setUpdating(boolean updating) {
+        progressBar.setVisible(updating);
+        updateButton.setEnabled(!updating);
+        pageButton.setEnabled(!updating);
+        skipButton.setEnabled(!updating);
+        laterButton.setText(updating ? "Cancel" : "Later");
+        laterButton.setEnabled(true);
     }
 }

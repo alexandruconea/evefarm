@@ -63,10 +63,6 @@ public final class IndustryService {
             refineryRigs = List.copyOf(refineryRigs);
         }
 
-        public Settings forBlueprint(int blueprint, int blueprintMe, int blueprintTe) {
-            return forBlueprint(blueprint, blueprintMe, blueprintTe, includeInvention);
-        }
-
         public Settings forBlueprint(int blueprint, int blueprintMe, int blueprintTe, boolean invention) {
             return new Settings(blueprint, characterId, runs, blueprintMe, blueprintTe, invention, systemName,
                     structure, rigs, refinery, refineryRigs, facilityTax, brokerFee, buildMode, componentMe,

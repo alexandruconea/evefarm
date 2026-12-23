@@ -37,10 +37,6 @@ final class FilteredComboModel<E> extends DefaultComboBoxModel<E> implements Lis
         return filter;
     }
 
-    boolean filtering() {
-        return shown != null;
-    }
-
     void setFilter(String value) {
         filter = value;
         shown = value.isBlank() ? null : matches(value.strip().toLowerCase(Locale.ROOT));

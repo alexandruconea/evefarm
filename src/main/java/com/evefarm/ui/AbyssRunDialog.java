@@ -16,6 +16,7 @@ import com.evefarm.ui.column.ColumnWidthMemory;
 import com.evefarm.ui.column.Isk;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
+import com.evefarm.util.TypedNumber;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -61,7 +62,6 @@ import java.time.format.DateTimeParseException;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Level;
@@ -624,17 +624,8 @@ final class AbyssRunDialog extends JDialog {
     }
 
     static Double parseIsk(String text) {
-        String value = text.strip().toUpperCase(Locale.ROOT).replace("ISK", "").replace(",", "")
-                .replace(" ", "").replace("\u00A0", "");
-        if (value.isEmpty()) {
-            return null;
-        }
-        try {
-            double number = Double.parseDouble(value);
-            return Double.isFinite(number) && number >= 0 ? number : null;
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        Double amount = TypedNumber.amount(text);
+        return amount != null && amount >= 0 ? amount : null;
     }
 
     private void error(String message) {

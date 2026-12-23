@@ -3,13 +3,13 @@ package com.evefarm.update;
 import com.evefarm.service.BackupRestoreService;
 import com.evefarm.util.AppInfo;
 import com.evefarm.util.AppPaths;
+import com.evefarm.util.Http;
 
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -17,6 +17,7 @@ import java.nio.file.AccessDeniedException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.Comparator;
@@ -34,6 +35,8 @@ public final class UpdateInstaller {
     public static final String TRUSTED_DOWNLOAD_PREFIX =
             "https://github.com/" + AppInfo.REPOSITORY + "/releases/download/";
     private static final long MAX_DOWNLOAD_BYTES = 1024L * 1024 * 1024;
+    private static final long MAX_SIGNATURE_BYTES = 4096;
+    private static final Duration SILENCE_LIMIT = Duration.ofSeconds(30);
     private static final String BEFORE_UPDATE_PREFIX = "evefarm-before-update-";
     private static final Pattern BEFORE_UPDATE_BACKUP = Pattern.compile(
             Pattern.quote(BEFORE_UPDATE_PREFIX) + "(\\d+(?:\\.\\d+)*)\\.db");
@@ -59,24 +62,23 @@ public final class UpdateInstaller {
     private final String trustedDownloadPrefix;
     private final Path workDir;
     private final Path backupDir;
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(15))
-            .followRedirects(HttpClient.Redirect.NORMAL)
-            .build();
+    private final Duration silenceLimit;
 
     public UpdateInstaller(BackupRestoreService backupRestoreService) {
         this(backupRestoreService, AppLayout.current().orElse(AppLayout.WINDOWS), ReleaseSignature.RELEASE_PUBLIC_KEY,
-                TRUSTED_DOWNLOAD_PREFIX, AppPaths.appDataDir().resolve("updates"), AppPaths.backupDir());
+                TRUSTED_DOWNLOAD_PREFIX, AppPaths.appDataDir().resolve("updates"), AppPaths.backupDir(),
+                SILENCE_LIMIT);
     }
 
     UpdateInstaller(BackupRestoreService backupRestoreService, AppLayout layout, String publicKey,
-                    String trustedDownloadPrefix, Path workDir, Path backupDir) {
+                    String trustedDownloadPrefix, Path workDir, Path backupDir, Duration silenceLimit) {
         this.backupRestoreService = backupRestoreService;
         this.layout = layout;
         this.publicKey = publicKey;
         this.trustedDownloadPrefix = trustedDownloadPrefix;
         this.workDir = workDir;
         this.backupDir = backupDir;
+        this.silenceLimit = silenceLimit;
     }
 
     public static Optional<Path> installDirectory() {
@@ -112,44 +114,51 @@ public final class UpdateInstaller {
         Path downloadDir = workDir.resolve(release.version());
         Files.createDirectories(downloadDir);
         Path archive = downloadDir.resolve(release.assetName());
+        Path staged = installDir.resolveSibling(installDir.getFileName() + ".update");
+        try {
+            download(release.assetUrl(), archive, release.assetSize(), progress);
+            String sha256 = checkSignature(release, archive, progress);
+            if (!asAdministrator) {
+                unpack(archive, staged, progress);
+            }
+            progress.report("Backing up your data", 0, 0);
+            backupRestoreService.backupTo(backupDir.resolve(BEFORE_UPDATE_PREFIX + release.version() + ".db"));
+            pruneBeforeUpdateBackups(backupDir, KEEP_BEFORE_UPDATE_BACKUPS);
+            if (asAdministrator) {
+                return new PreparedUpdate(installDir, staged, archive, sha256);
+            }
+            Files.deleteIfExists(archive);
+            return new PreparedUpdate(installDir, staged);
+        } catch (IOException | RuntimeException e) {
+            deleteQuietly(archive);
+            if (!asAdministrator) {
+                deleteQuietly(staged);
+            }
+            throw e;
+        }
+    }
 
-        progress.report("Downloading " + release.assetName(), 0, release.assetSize());
-        download(release.assetUrl(), archive, release.assetSize(), progress);
-        String signature = downloadText(release.signatureUrl());
+    public void discard(PreparedUpdate update) {
+        deleteQuietly(update.needsAdministrator() ? update.archive() : update.stagedDir());
+    }
 
-        progress.report("Checking the signature", 0, 0);
+    private String checkSignature(ReleaseInfo release, Path archive, Progress progress) throws IOException {
+        String signature = downloadSignature(release.signatureUrl(), progress);
         String sha256 = ReleaseSignature.sha256Hex(archive);
         if (!ReleaseSignature.verify(publicKey, release.version(), release.assetName(), sha256, signature)) {
-            Files.deleteIfExists(archive);
             throw new SecurityException("The downloaded update isn't signed by the EVE Farm release key - "
                     + "it was not installed.");
         }
+        return sha256;
+    }
 
-        Path staged = installDir.resolveSibling(installDir.getFileName() + ".update");
-        if (!asAdministrator) {
-            progress.report("Unpacking", 0, 0);
-            deleteRecursively(staged);
-            try {
-                AppArchive.extract(archive, staged);
-            } catch (IOException | RuntimeException e) {
-                deleteRecursively(staged);
-                throw e;
-            }
-            if (!layout.isAppFolder(staged)) {
-                deleteRecursively(staged);
-                throw new IOException("The update doesn't contain " + layout.launcher() + " - it was not installed.");
-            }
+    private void unpack(Path archive, Path staged, Progress progress) throws IOException {
+        progress.report("Unpacking", 0, 0);
+        deleteRecursively(staged);
+        AppArchive.extract(archive, staged);
+        if (!layout.isAppFolder(staged)) {
+            throw new IOException("The update doesn't contain " + layout.launcher() + " - it was not installed.");
         }
-
-        progress.report("Backing up your data", 0, 0);
-        backupRestoreService.backupTo(backupDir.resolve(BEFORE_UPDATE_PREFIX + release.version() + ".db"));
-        pruneBeforeUpdateBackups(backupDir, KEEP_BEFORE_UPDATE_BACKUPS);
-
-        if (asAdministrator) {
-            return new PreparedUpdate(installDir, staged, archive, sha256);
-        }
-        Files.deleteIfExists(archive);
-        return new PreparedUpdate(installDir, staged);
     }
 
     public boolean launchSwap(PreparedUpdate update) throws IOException {
@@ -338,41 +347,33 @@ public final class UpdateInstaller {
     }
 
     private void download(String url, Path target, long expectedSize, Progress progress) throws IOException {
-        try (InputStream in = open(url); OutputStream out = Files.newOutputStream(target)) {
-            byte[] buffer = new byte[64 * 1024];
-            long total = 0;
-            int read;
-            while ((read = in.read(buffer)) != -1) {
-                total += read;
-                if (total > MAX_DOWNLOAD_BYTES || (expectedSize > 0 && total > expectedSize)) {
-                    throw new IOException("The download is larger than the release says - stopped.");
-                }
-                out.write(buffer, 0, read);
-                progress.report("Downloading", total, expectedSize);
+        get(url, HttpResponse.BodyHandlers.ofFile(target, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
+                StandardOpenOption.TRUNCATE_EXISTING), soFar -> {
+            if (soFar > MAX_DOWNLOAD_BYTES || (expectedSize > 0 && soFar > expectedSize)) {
+                throw new IOException("The download is larger than the release says - stopped.");
             }
-        }
+            progress.report("Downloading", soFar, expectedSize);
+        });
     }
 
-    private String downloadText(String url) throws IOException {
-        try (InputStream in = open(url)) {
-            byte[] bytes = in.readNBytes(4096);
-            return new String(bytes, StandardCharsets.US_ASCII).trim();
-        }
+    private String downloadSignature(String url, Progress progress) throws IOException {
+        return get(url, HttpResponse.BodyHandlers.limiting(
+                HttpResponse.BodyHandlers.ofString(StandardCharsets.US_ASCII), MAX_SIGNATURE_BYTES),
+                soFar -> progress.report("Checking the signature", 0, 0)).trim();
     }
 
-    private InputStream open(String url) throws IOException {
+    private <T> T get(String url, HttpResponse.BodyHandler<T> body, Http.Received received) throws IOException {
         if (!url.startsWith(trustedDownloadPrefix)) {
             throw new IOException("Refusing to download an update from " + url);
         }
         HttpRequest request = HttpRequest.newBuilder(URI.create(url))
-                .timeout(Duration.ofMinutes(10))
                 .header("User-Agent", AppInfo.userAgent())
                 .GET()
                 .build();
         try {
-            HttpResponse<InputStream> response = httpClient.send(request, HttpResponse.BodyHandlers.ofInputStream());
+            HttpResponse<T> response = Http.FOLLOWING_REDIRECTS.send(request, answer -> answer.statusCode() / 100 == 2
+                    ? body.apply(answer) : HttpResponse.BodySubscribers.replacing(null), silenceLimit, received);
             if (response.statusCode() / 100 != 2) {
-                response.body().close();
                 throw new IOException("Download failed: HTTP " + response.statusCode());
             }
             return response.body();
@@ -421,7 +422,7 @@ public final class UpdateInstaller {
     private static void deleteQuietly(Path dir) {
         try {
             deleteRecursively(dir);
-        } catch (IOException ignored) {
+        } catch (IOException | UncheckedIOException ignored) {
         }
     }
 }

@@ -1,12 +1,12 @@
 package com.evefarm.auth;
 
+import com.evefarm.util.Http;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -19,11 +19,8 @@ public final class EveSsoClient {
     private static final String TOKEN_URL = "https://login.eveonline.com/v2/oauth/token";
     private static final int HTTP_BAD_REQUEST = 400;
     private static final String INVALID_GRANT = "invalid_grant";
+    private static final Duration SILENCE_LIMIT = Duration.ofSeconds(15);
     private static final ObjectMapper JSON = new ObjectMapper();
-
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(10))
-            .build();
 
     public URI buildAuthorizeUrl(OAuthConfig config, String state, String codeChallenge, List<String> scopes) {
         String scope = String.join(" ", scopes);
@@ -56,11 +53,11 @@ public final class EveSsoClient {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(TOKEN_URL))
                 .header("Content-Type", "application/x-www-form-urlencoded")
-                .timeout(Duration.ofSeconds(15))
                 .POST(HttpRequest.BodyPublishers.ofString(formBody))
                 .build();
         try {
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response =
+                    Http.DIRECT.send(request, HttpResponse.BodyHandlers.ofString(), SILENCE_LIMIT);
             if (response.statusCode() / 100 != 2) {
                 throw failure(response.statusCode(), response.body());
             }

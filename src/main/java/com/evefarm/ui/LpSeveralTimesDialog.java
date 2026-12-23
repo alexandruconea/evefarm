@@ -103,7 +103,7 @@ final class LpSeveralTimesDialog extends JDialog {
     private final ColumnTableModel<SaleRow> saleModel = new ColumnTableModel<>(SALE_COLUMNS);
     private final JTable purchaseTable = new JTable(purchaseModel);
     private final JTable saleTable = new JTable(saleModel);
-    private final JSpinner timesSpinner = new JSpinner(new SpinnerNumberModel(1, 1, MAX_TIMES, 1));
+    private final JSpinner timesSpinner = Inputs.whole(new SpinnerNumberModel(1, 1, MAX_TIMES, 1));
     private final JButton refreshButton = new JButton("Refresh", Icons.REFRESH);
     private final JLabel perOfferLabel;
     private final JLabel statusLabel = UiColors.mutedLabel("Reading the orders in Jita 4-4...");

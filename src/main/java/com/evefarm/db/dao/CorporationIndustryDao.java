@@ -73,7 +73,7 @@ public final class CorporationIndustryDao {
 
     public List<IndustryJobDao.FinishedJob> listOpenJobs(long corporationId) {
         return Queries.list(database, """
-                SELECT corporation_id, end_date, activity_id, blueprint_type_id, product_type_id, runs
+                SELECT end_date, activity_id, blueprint_type_id, product_type_id, runs
                 FROM corporation_industry_job
                 WHERE corporation_id = ? AND status IN ('active', 'paused', 'ready')
                 """, "the open industry jobs of corporation " + corporationId,
@@ -85,7 +85,7 @@ public final class CorporationIndustryDao {
             return List.of();
         }
         List<Long> ids = new ArrayList<>(corporationIds);
-        return Queries.list(database, "SELECT corporation_id, end_date, activity_id, blueprint_type_id, "
+        return Queries.list(database, "SELECT end_date, activity_id, blueprint_type_id, "
                         + "product_type_id, runs FROM corporation_industry_job WHERE corporation_id IN ("
                         + JdbcUtil.placeholders(ids.size()) + ") AND end_date >= ? AND end_date <= ? "
                         + "AND (status IS NULL OR status NOT IN ('cancelled', 'reverted'))",
@@ -102,9 +102,9 @@ public final class CorporationIndustryDao {
     private static IndustryJobDao.FinishedJob job(ResultSet rs) throws SQLException {
         Integer runs = JdbcUtil.getNullableInt(rs, "runs");
         String end = rs.getString("end_date");
-        return new IndustryJobDao.FinishedJob(rs.getLong("corporation_id"), end == null ? null : Instant.parse(end),
-                rs.getInt("activity_id"), rs.getInt("blueprint_type_id"),
-                JdbcUtil.getNullableInt(rs, "product_type_id"), runs == null ? 1 : runs);
+        return new IndustryJobDao.FinishedJob(end == null ? null : Instant.parse(end), rs.getInt("activity_id"),
+                rs.getInt("blueprint_type_id"), JdbcUtil.getNullableInt(rs, "product_type_id"),
+                runs == null ? 1 : runs);
     }
 
     public List<IndustryJobRow> listJobRows() {

@@ -60,8 +60,13 @@ class IndustryCatalogServiceTest {
             + "\"10000060\",\"Delve\"\n\"11000001\",\"G-R00031\"\n\"12000001\",\"ADR01\"\n";
 
     private static IndustryCatalog catalog() {
-        return IndustryCatalogService.parse(ACTIVITIES, MATERIALS, PRODUCTS, PROBABILITIES, SKILLS, TYPES, GROUPS,
-                CATEGORIES);
+        return parse(ACTIVITIES, MATERIALS, PRODUCTS, PROBABILITIES, SKILLS, TYPES, GROUPS, CATEGORIES);
+    }
+
+    private static IndustryCatalog parse(String activities, String materials, String products, String probabilities,
+                                         String skills, String types, String groups, String categories) {
+        return IndustryCatalogService.parse(activities, materials, products, probabilities, skills, types, groups,
+                categories, "typeID,parentTypeID,metaGroupID\n", "metaGroupID,metaGroupName\n");
     }
 
     private static SolarSystem system(String name) {
@@ -95,7 +100,7 @@ class IndustryCatalogServiceTest {
 
     @Test
     void tech3IsInventedFromEveryRelicWithTheBestChanceFirst() {
-        IndustryCatalog relics = IndustryCatalogService.parse(
+        IndustryCatalog relics = parse(
                 csv("typeID,activityID,time", "30187,8,3600", "30562,8,3600", "45705,1,10000"),
                 csv("typeID,activityID,materialTypeID,quantity", "30187,8,20114,3", "30562,8,20114,3",
                         "45705,1,34,100"),
@@ -160,7 +165,7 @@ class IndustryCatalogServiceTest {
 
     @Test
     void blueprintsThatOnlyTurnAnItemIntoItselfAreNotOffered() {
-        IndustryCatalog catalog = IndustryCatalogService.parse(ACTIVITIES + "\"2748\",\"1\",\"300\"\n",
+        IndustryCatalog catalog = parse(ACTIVITIES + "\"2748\",\"1\",\"300\"\n",
                 MATERIALS + "\"2748\",\"1\",\"14343\",\"1\"\n", PRODUCTS + "\"2748\",\"1\",\"14343\",\"1\"\n",
                 PROBABILITIES, SKILLS,
                 TYPES + "\"2748\",\"105\",\"Silo Blueprint\",\"1\"\n\"14343\",\"25\",\"Silo\",\"1\"\n", GROUPS,

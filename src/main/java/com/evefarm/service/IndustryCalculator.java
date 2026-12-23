@@ -104,10 +104,6 @@ public final class IndustryCalculator {
             rigs = fitted(structure, rigs == null ? List.of() : rigs, security);
         }
 
-        public Facility(Structure structure, Security security, double taxRate) {
-            this(structure, List.of(), security, taxRate);
-        }
-
         public double materialMultiplier(ItemKind kind) {
             double multiplier = structure.materialMultiplier;
             for (StructureRig rig : rigsFor(kind)) {
@@ -186,8 +182,7 @@ public final class IndustryCalculator {
         }
     }
 
-    public record Manufacturing(List<MaterialLine> materials, double estimatedItemValue, double jobFee, long units,
-                                int jobs, Duration time) {
+    public record Manufacturing(List<MaterialLine> materials, double jobFee, long units, int jobs, Duration time) {
     }
 
     public record Invention(double chance, int runsPerCopy, int me, int te, double costPerRun) {
@@ -284,8 +279,8 @@ public final class IndustryCalculator {
         long units = product == null ? 0 : product.quantity() * jobs.runs();
         double secondsPerRun = activity.timeSeconds() * (1 - te / 100.0) * facility.timeMultiplier(kind)
                 * timeMultiplier;
-        return new Manufacturing(List.copyOf(lines), estimatedItemValue, facility.jobFee(estimatedItemValue, costIndex),
-                units, jobs.count(), Duration.ofSeconds(Math.round(elapsedSeconds(jobs, secondsPerRun))));
+        return new Manufacturing(List.copyOf(lines), facility.jobFee(estimatedItemValue, costIndex), units,
+                jobs.count(), Duration.ofSeconds(Math.round(elapsedSeconds(jobs, secondsPerRun))));
     }
 
     private static double elapsedSeconds(Jobs jobs, double secondsPerRun) {

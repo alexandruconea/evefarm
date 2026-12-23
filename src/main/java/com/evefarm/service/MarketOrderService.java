@@ -72,10 +72,6 @@ public final class MarketOrderService {
                 order.duration(), state, order.range(), order.minVolume());
     }
 
-    public List<MarketOrderRow> getOrderRows(boolean includeClosed) {
-        return getOrderRows(includeClosed, List.of());
-    }
-
     public List<MarketOrderRow> getOrderRows(boolean includeClosed, List<MarketOrderRow> corporationRows) {
         Map<Integer, Double> marketPrices = priceService.getUnitPrices();
         Map<Integer, Double> sellMins = priceService.getUnitPrices(PriceMode.SELL_MIN);

@@ -1,5 +1,6 @@
 package com.evefarm.esi;
 
+import com.evefarm.util.Http;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -7,7 +8,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -34,23 +34,23 @@ public final class EsiHttpClient {
     private static final int DEFAULT_RETRY_AFTER_SECONDS = 5;
     private static final int MAX_RETRY_AFTER_SECONDS = 60;
     private static final int PAGED_READ_ATTEMPTS = 3;
+    private static final Duration SILENCE_LIMIT = Duration.ofSeconds(20);
 
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(10))
-            .build();
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final AtomicInteger errorLimitRemain = new AtomicInteger(100);
     private final AtomicInteger errorLimitResetSeconds = new AtomicInteger(0);
     private final String baseUrl;
     private final IntConsumer sleeper;
+    private final Duration silenceLimit;
 
     public EsiHttpClient() {
-        this(EsiConfig.BASE_URL, EsiHttpClient::sleepSeconds);
+        this(EsiConfig.BASE_URL, EsiHttpClient::sleepSeconds, SILENCE_LIMIT);
     }
 
-    EsiHttpClient(String baseUrl, IntConsumer sleeper) {
+    EsiHttpClient(String baseUrl, IntConsumer sleeper, Duration silenceLimit) {
         this.baseUrl = baseUrl;
         this.sleeper = sleeper;
+        this.silenceLimit = silenceLimit;
     }
 
     public <T> T read(String json, Class<T> type, String what) {
@@ -160,7 +160,6 @@ public final class EsiHttpClient {
 
         HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(URI.create(url))
-                .timeout(Duration.ofSeconds(20))
                 .header("User-Agent", EsiConfig.USER_AGENT)
                 .header("Accept", "application/json")
                 .header("X-Compatibility-Date", EsiConfig.COMPATIBILITY_DATE);
@@ -204,8 +203,8 @@ public final class EsiHttpClient {
 
     private HttpResponse<String> sendOnce(HttpRequest request) {
         try {
-            HttpResponse<String> response =
-                    httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            HttpResponse<String> response = Http.DIRECT.send(request,
+                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8), silenceLimit);
             trackErrorBudget(response);
             return response;
         } catch (IOException | InterruptedException e) {

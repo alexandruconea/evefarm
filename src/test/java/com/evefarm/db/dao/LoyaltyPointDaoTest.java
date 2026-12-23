@@ -56,9 +56,10 @@ class LoyaltyPointDaoTest {
         assertEquals(3, history.size());
         assertTrue(history.stream().allMatch(row -> row.characterId() == PILOT), "each row knows its character");
         assertEquals(List.of(4_500L, 10_000L), history.stream()
-                .filter(row -> row.corporationId() == GURISTAS)
+                .filter(row -> row.corporationName().equals("Corporation #" + GURISTAS))
                 .map(row -> row.change() == null ? row.loyaltyPoints() : row.change()).toList());
-        assertNull(history.stream().filter(row -> row.corporationId() == SANSHA).findFirst().orElseThrow().change());
+        assertNull(history.stream().filter(row -> row.corporationName().equals("Corporation #" + SANSHA))
+                .findFirst().orElseThrow().change());
     }
 
     @Test

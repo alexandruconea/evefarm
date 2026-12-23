@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CorporationDaoTest {
@@ -49,16 +50,18 @@ class CorporationDaoTest {
 
     @Test
     void walletsAreNamedAndAddedUp() {
-        dao.saveDivisions(CORPORATION, CorporationDao.WALLET, Map.of(3, "Industry"));
         Map<Integer, Double> balances = new LinkedHashMap<>();
         balances.put(1, 1_000.0);
         balances.put(2, 250.0);
         balances.put(3, 50.0);
         dao.saveWallets(CORPORATION, balances);
 
-        assertEquals(List.of(new CorporationDao.Wallet(1, "Master Wallet", 1_000), new CorporationDao.Wallet(2,
-                "Wallet 2", 250), new CorporationDao.Wallet(3, "Industry", 50)), dao.wallets(CORPORATION));
         assertEquals(1_300, dao.walletsValue(CORPORATION), 1e-9);
+        assertTrue(dao.hasWallets(CORPORATION));
+        assertFalse(dao.hasWallets(CORPORATION + 1));
+        assertEquals("Master Wallet", CorporationDao.walletName(1, null));
+        assertEquals("Wallet 2", CorporationDao.walletName(2, ""));
+        assertEquals("Industry", CorporationDao.walletName(3, "Industry"));
     }
 
     @Test

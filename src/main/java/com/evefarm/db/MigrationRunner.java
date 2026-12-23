@@ -79,7 +79,8 @@ public final class MigrationRunner {
             "db/migrations/V54__character_blueprints.sql",
             "db/migrations/V55__corporation_snapshots.sql",
             "db/migrations/V56__industry_meta_group.sql",
-            "db/migrations/V57__industry_type_ids.sql"
+            "db/migrations/V57__industry_type_ids.sql",
+            "db/migrations/V58__kills_in_the_same_second.sql"
     );
 
     public static void run(Database database) {

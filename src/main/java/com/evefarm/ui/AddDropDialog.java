@@ -3,6 +3,7 @@ package com.evefarm.ui;
 import com.evefarm.AppContext;
 import com.evefarm.model.ItemType;
 import com.evefarm.util.IskFormatter;
+import com.evefarm.util.TypedNumber;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
@@ -36,7 +37,7 @@ final class AddDropDialog extends JDialog {
     private final DefaultListModel<ItemType> itemModel = new DefaultListModel<>();
     private final JList<ItemType> itemList = new JList<>(itemModel);
     private final JLabel listLabel = new JLabel(" ");
-    private final JSpinner quantitySpinner = new JSpinner(new SpinnerNumberModel(1, 1, 1_000_000, 1));
+    private final JSpinner quantitySpinner = Inputs.whole(new SpinnerNumberModel(1, 1, 1_000_000, 1));
     private final JTextField priceField = new JTextField(16);
     private final JLabel priceHint = new JLabel(" ");
     private final JButton addButton = new JButton("Add", Icons.ADD);
@@ -182,15 +183,7 @@ final class AddDropDialog extends JDialog {
     }
 
     static Double parsePrice(String text) {
-        String cleaned = text == null ? "" : text.replaceAll("[,\\s\\u00a0]|ISK", "");
-        if (cleaned.isEmpty()) {
-            return null;
-        }
-        try {
-            double value = Double.parseDouble(cleaned);
-            return value < 0 ? null : value;
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        Double price = TypedNumber.amount(text);
+        return price != null && price >= 0 ? price : null;
     }
 }

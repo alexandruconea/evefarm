@@ -70,13 +70,13 @@ class ForecastSettingsTest {
     void groupsAndCharactersAreFoundAndMissingOnesFallBackToTheFavorite() {
         List<Group> groups = List.of(new Group("Alts", List.of(2L, 3L, 99L), List.of()));
 
-        assertEquals(Set.of(1L, 2L, 3L), ForecastSettings.resolve("all", CHARACTERS, groups).characterIds());
-        assertEquals(Set.of(2L, 3L), ForecastSettings.resolve("group:Alts", CHARACTERS, groups).characterIds(),
-                "a removed character is left out");
-        assertEquals("Alt Two", ForecastSettings.resolve("character:3", CHARACTERS, groups).label());
-        assertEquals(Set.of(1L), ForecastSettings.resolve("group:Gone", CHARACTERS, groups).characterIds());
-        assertEquals(Set.of(1L), ForecastSettings.resolve("main", CHARACTERS, groups).characterIds());
-        assertEquals(Set.of(), ForecastSettings.resolve("main", List.of(), groups).characterIds());
+        assertEquals(Set.of(1L, 2L, 3L), ForecastSettings.resolve("all", CHARACTERS, List.of(), groups).characterIds());
+        assertEquals(Set.of(2L, 3L), ForecastSettings.resolve("group:Alts", CHARACTERS, List.of(), groups)
+                .characterIds(), "a removed character is left out");
+        assertEquals("Alt Two", ForecastSettings.resolve("character:3", CHARACTERS, List.of(), groups).label());
+        assertEquals(Set.of(1L), ForecastSettings.resolve("group:Gone", CHARACTERS, List.of(), groups).characterIds());
+        assertEquals(Set.of(1L), ForecastSettings.resolve("main", CHARACTERS, List.of(), groups).characterIds());
+        assertEquals(Set.of(), ForecastSettings.resolve("main", List.of(), List.of(), groups).characterIds());
     }
 
     @Test

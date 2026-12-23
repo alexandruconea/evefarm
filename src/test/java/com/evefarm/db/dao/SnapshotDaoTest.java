@@ -57,19 +57,27 @@ class SnapshotDaoTest {
     }
 
     @Test
+    void withNoCharactersChosenThereIsNothingToList() {
+        snapshots.insert(snapshot(PILOT, DAY_1, 100));
+
+        assertEquals(List.of(), snapshots.listBetween(Set.of(), DAY_1, DAY_3));
+    }
+
+    @Test
     void aRangeListsTheChosenCharactersInTimeOrderWithoutRemovedOnes() {
         snapshots.insert(snapshot(PILOT, DAY_3, 300));
         snapshots.insert(snapshot(PILOT, DAY_1, 100));
         snapshots.insert(snapshot(ALT, DAY_2, 200));
 
         assertEquals(List.of(snapshot(PILOT, DAY_1, 100), snapshot(ALT, DAY_2, 200)),
-                snapshots.listBetween(null, DAY_1, DAY_2));
+                snapshots.listBetween(Set.of(PILOT, ALT), DAY_1, DAY_2));
         assertEquals(List.of(snapshot(PILOT, DAY_1, 100), snapshot(PILOT, DAY_3, 300)),
                 snapshots.listBetween(Set.of(PILOT), DAY_1, DAY_3));
 
         characters.remove(ALT);
         snapshots.delete(PILOT, DAY_1);
 
-        assertEquals(List.of(snapshot(PILOT, DAY_3, 300)), snapshots.listBetween(null, DAY_1, DAY_3));
+        assertEquals(List.of(snapshot(PILOT, DAY_3, 300)),
+                snapshots.listBetween(Set.of(PILOT, ALT), DAY_1, DAY_3));
     }
 }

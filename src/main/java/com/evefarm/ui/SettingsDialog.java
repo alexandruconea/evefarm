@@ -45,6 +45,7 @@ public final class SettingsDialog extends JDialog {
             "CCP (ESI, global average)", "Fuzzwork (Jita 4-4 sell price)", "Janice (Jita 4-4, requires API key)"});
     private final JPasswordField janiceApiKeyField = new JPasswordField();
     private String unreadableJaniceKey;
+    private String unreadableBackupPassword;
     private final JButton janiceGetApiKeyButton = new JButton("How do I get one?");
     private final JComboBox<PriceMode> defaultPriceCombo = new JComboBox<>(PriceMode.values());
     private final JTextField gameLogDirectoryField = new JTextField();
@@ -177,7 +178,7 @@ public final class SettingsDialog extends JDialog {
         JPanel soundsPanel = new JPanel(new GridLayout(0, 1, 0, 2));
         soundsPanel.add(soundsBox);
         soundsPanel.add(volumeRow);
-        addRow(panel, c, row++, "Sounds:", soundsPanel);
+        addRow(panel, c, row, "Sounds:", soundsPanel);
         c.anchor = GridBagConstraints.WEST;
 
         priceProviderCombo.addActionListener(e -> updateJaniceFieldEnabled());
@@ -286,6 +287,7 @@ public final class SettingsDialog extends JDialog {
             backupPasswordRepeatField.setText(backupPassword);
         } catch (IllegalStateException e) {
             LOG.log(Level.WARNING, "The saved backup password couldn't be read", e);
+            unreadableBackupPassword = storedBackupPassword;
         }
         updateCheckBox.setSelected(!"false".equals(settingsDao.getOrDefault(SettingsDao.UPDATE_AUTO_CHECK, "true")));
         notifyJobsBox.setSelected(isOn(SettingsDao.NOTIFY_INDUSTRY_JOBS));
@@ -312,12 +314,18 @@ public final class SettingsDialog extends JDialog {
         return 0;
     }
 
+    static String toStore(String typed, String unreadable) {
+        if (typed.isEmpty()) {
+            return unreadable == null ? "" : unreadable;
+        }
+        return TokenCipher.encrypt(typed);
+    }
+
     private void save() {
         String janiceKey = new String(janiceApiKeyField.getPassword()).trim();
         String storedJaniceKey;
         try {
-            storedJaniceKey = janiceKey.isEmpty() && unreadableJaniceKey != null ? unreadableJaniceKey
-                    : janiceKey.isEmpty() ? "" : TokenCipher.encrypt(janiceKey);
+            storedJaniceKey = toStore(janiceKey, unreadableJaniceKey);
         } catch (IllegalStateException e) {
             JOptionPane.showMessageDialog(this, "The Janice API key couldn't be saved:\n" + e.getMessage(),
                     "Settings", JOptionPane.WARNING_MESSAGE);
@@ -336,7 +344,7 @@ public final class SettingsDialog extends JDialog {
         }
         String storedBackupPassword;
         try {
-            storedBackupPassword = backupPassword.isEmpty() ? "" : TokenCipher.encrypt(backupPassword);
+            storedBackupPassword = toStore(backupPassword, unreadableBackupPassword);
         } catch (IllegalStateException e) {
             JOptionPane.showMessageDialog(this, "The backup password couldn't be saved:\n" + e.getMessage(),
                     "Settings", JOptionPane.WARNING_MESSAGE);

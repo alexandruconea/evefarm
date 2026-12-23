@@ -44,7 +44,7 @@ class BuildPlannerTest {
                     List.of(new TypeQuantity(ALLOY, 100)), Map.of(), List.of()));
     private static final Map<Integer, Double> PRICES = Map.of(COMPONENT, 1000.0, ALLOY, 5.0, MOON_GOO, 1.0,
             FUEL, 10.0);
-    private static final Facility FREE = new Facility(Structure.ATHANOR, Security.NULL, 0);
+    private static final Facility FREE = new Facility(Structure.ATHANOR, List.of(), Security.NULL, 0);
     private static final List<MaterialLine> THREE_COMPONENTS = List.of(new MaterialLine(COMPONENT, 3, 1000));
 
     private static Setup setup(Map<Integer, IndustryActivity> producers, Map<Integer, Double> prices, Mode mode) {
@@ -128,6 +128,25 @@ class BuildPlannerTest {
         assertEquals(150, plan.materialsCost(), 1e-9);
         assertEquals(List.of(new Purchase(ALLOY, 30, 0, 5.0)), plan.shopping());
         assertEquals(Duration.ofSeconds(180), plan.extraTime());
+    }
+
+    @Test
+    void anItemIsBuiltFromBoughtPartsWhenThatIsTheCheapestWay() {
+        Map<Integer, Double> prices = Map.of(COMPONENT, 800.0, ALLOY, 50.0, MOON_GOO, 198.0, FUEL, 20.0);
+        Setup cheaper = setup(PRODUCERS, prices, Mode.CHEAPER);
+
+        Plan plan = BuildPlanner.plan(THREE_COMPONENTS, cheaper, 1, 1);
+
+        assertEquals(3 * 10 * 50.0, plan.materialsCost(), 1e-9, "buying the components would cost 3 x 800");
+        assertTrue(plan.component(COMPONENT).orElseThrow().built());
+        assertEquals(500, plan.component(COMPONENT).orElseThrow().buildPrice(), 1e-9);
+        assertFalse(plan.component(ALLOY).orElseThrow().built(), "making one costs 100, buying it 50");
+        assertEquals(100, plan.component(ALLOY).orElseThrow().buildPrice(), 1e-9);
+        assertEquals(List.of(new Purchase(ALLOY, 30, 0, 50.0)), plan.shopping());
+        assertEquals(1500, BuildPlanner.plan(THREE_COMPONENTS, cheaper.withChoices(Map.of(ALLOY, false)), 1, 1)
+                .materialsCost(), 1e-9, "the alloy is bought by choice");
+        assertEquals(2400, BuildPlanner.plan(THREE_COMPONENTS, cheaper.withChoices(Map.of(ALLOY, true)), 1, 1)
+                .materialsCost(), 1e-9, "with the alloy built by choice the components are cheaper to buy");
     }
 
     @Test

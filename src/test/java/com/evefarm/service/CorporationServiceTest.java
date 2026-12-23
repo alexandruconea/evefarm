@@ -75,8 +75,8 @@ class CorporationServiceTest {
                 mock(EntityNameCacheService.class), mock(TypeNameCacheService.class),
                 mock(LocationNameCacheService.class), Clock.fixed(NOW, ZoneOffset.UTC));
         when(auth.getValidAccessToken(anyLong())).thenReturn("token");
-        when(api.affiliations(any())).thenReturn(List.of(new AffiliationDto(1, CORPORATION, null),
-                new AffiliationDto(2, CORPORATION, null)));
+        when(api.affiliations(any())).thenReturn(List.of(new AffiliationDto(1, CORPORATION),
+                new AffiliationDto(2, CORPORATION)));
         when(api.corporation(CORPORATION)).thenReturn(new CorporationInfoDto("Deep Core Mining", "DCM", 2L));
         when(api.roles(1, "token")).thenReturn(List.of("Accountant"));
         when(api.roles(2, "token")).thenReturn(List.of());

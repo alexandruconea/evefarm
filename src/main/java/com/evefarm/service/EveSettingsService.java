@@ -58,10 +58,6 @@ public final class EveSettingsService {
         this(settingsDao, EveSettingsService::detectRunningClient, EveSettingsService::defaultLauncherLogsDirectories);
     }
 
-    EveSettingsService(SettingsDao settingsDao, BooleanSupplier eveRunning) {
-        this(settingsDao, eveRunning, EveSettingsService::defaultLauncherLogsDirectories);
-    }
-
     EveSettingsService(SettingsDao settingsDao, BooleanSupplier eveRunning, Path... launcherLogsDirectories) {
         this(settingsDao, eveRunning, () -> List.of(launcherLogsDirectories));
     }

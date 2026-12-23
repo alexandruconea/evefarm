@@ -117,20 +117,20 @@ class IndustryCalculatorTest {
                 .materialMultiplier(compositeMaterial), 1e-12);
         assertEquals(1.0, new Facility(Structure.ATHANOR, List.of(composite), Security.HIGH, 0)
                 .materialMultiplier(compositeMaterial), 1e-12);
-        assertEquals(0.75, new Facility(Structure.TATARA, Security.NULL, 0).timeMultiplier(compositeMaterial),
-                1e-12);
+        assertEquals(0.75, new Facility(Structure.TATARA, List.of(), Security.NULL, 0)
+                .timeMultiplier(compositeMaterial), 1e-12);
     }
 
     @Test
     void theJobFeeIsTheIndexTaxAndSurchargeOnTheItemValue() {
-        Facility azbel = new Facility(Structure.AZBEL, Security.HIGH, 0.01);
+        Facility azbel = new Facility(Structure.AZBEL, List.of(), Security.HIGH, 0.01);
 
         assertEquals(1_000_000 * (0.05 * 0.96 + 0.01 + 0.04), azbel.jobFee(1_000_000, 0.05), 1e-6);
     }
 
     @Test
     void scienceJobsPayOnTwoPercentOfTheProductValue() {
-        Facility azbel = new Facility(Structure.AZBEL, Security.HIGH, 0.01);
+        Facility azbel = new Facility(Structure.AZBEL, List.of(), Security.HIGH, 0.01);
 
         assertEquals(0.02 * 32_000 * 3.5 * (0.05 * 0.96 + 0.01 + 0.04), IndustryCalculator.scienceJobFee(azbel,
                 List.of(new TypeQuantity(TRITANIUM, 32_000)), 0.05, Map.of(TRITANIUM, 3.5)), 1e-6);
@@ -201,8 +201,7 @@ class IndustryCalculatorTest {
         assertEquals(10, built.materials().get(1).quantity());
         assertEquals(4.0, built.materials().get(0).unitPrice());
         assertEquals(10.0, built.materials().get(1).unitPrice());
-        assertEquals(320_000 * 3.5 + 10 * 8.0, built.estimatedItemValue(), 1e-6);
-        assertEquals(built.estimatedItemValue() * (0.02 + 0.0025 + 0.04), built.jobFee(), 1e-6);
+        assertEquals((320_000 * 3.5 + 10 * 8.0) * (0.02 + 0.0025 + 0.04), built.jobFee(), 1e-6);
         assertEquals(10, built.units());
         assertEquals(1, built.jobs());
         assertEquals(Duration.ofSeconds(Math.round(6000 * 10 * 0.8 * 0.68)), built.time());

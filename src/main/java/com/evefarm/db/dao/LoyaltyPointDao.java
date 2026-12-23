@@ -148,7 +148,7 @@ public final class LoyaltyPointDao {
 
     public List<LoyaltyPointHistoryRow> listHistory() {
         String sql = """
-                SELECT h.character_id, c.character_name, h.corporation_id,
+                SELECT h.character_id, c.character_name,
                        COALESCE(e.name, 'Corporation #' || h.corporation_id) AS corporation_name,
                        h.loyalty_points,
                        h.loyalty_points - LAG(h.loyalty_points) OVER (
@@ -168,7 +168,6 @@ public final class LoyaltyPointDao {
                     result.add(new LoyaltyPointHistoryRow(
                             rs.getLong("character_id"),
                             rs.getString("character_name"),
-                            rs.getLong("corporation_id"),
                             rs.getString("corporation_name"),
                             rs.getLong("loyalty_points"),
                             JdbcUtil.getNullableLong(rs, "change"),

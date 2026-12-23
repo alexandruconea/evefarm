@@ -19,7 +19,6 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.awt.Window;
-import java.awt.event.ActionEvent;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -65,7 +64,7 @@ public final class SkillPointFilterDialog extends JDialog {
             JCheckBox enabledBox = new JCheckBox("", filter.enabled());
             row.add(enabledBox);
 
-            JSpinner minimumSpinner = new JSpinner(
+            JSpinner minimumSpinner = Inputs.whole(
                     new SpinnerNumberModel(filter.minimumSp(), 0L, 2_000_000_000L, 500_000L));
             row.add(minimumSpinner);
 
@@ -78,7 +77,7 @@ public final class SkillPointFilterDialog extends JDialog {
         scrollPane.setPreferredSize(new Dimension(480, 220));
 
         JButton saveButton = new JButton("Save", Icons.SAVE);
-        saveButton.addActionListener(this::onSave);
+        saveButton.addActionListener(e -> onSave());
         JButton cancelButton = new JButton("Cancel", Icons.CANCEL);
         cancelButton.addActionListener(e -> dispose());
 
@@ -90,7 +89,7 @@ public final class SkillPointFilterDialog extends JDialog {
         add(buttonPanel, BorderLayout.SOUTH);
     }
 
-    private void onSave(ActionEvent e) {
+    private void onSave() {
         for (Map.Entry<Long, JCheckBox> entry : enabledBoxes.entrySet()) {
             long characterId = entry.getKey();
             boolean enabled = entry.getValue().isSelected();

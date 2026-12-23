@@ -3,8 +3,11 @@ package com.evefarm.service;
 import com.evefarm.model.ItemKind;
 import com.evefarm.model.StructureRig;
 import com.evefarm.service.IndustryCalculator.Structure;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -18,8 +21,10 @@ class StructureRigsTest {
     }
 
     @Test
-    void everyManufacturingAndReactorRigFitsItsStructure() {
-        assertEquals(99, StructureRigs.all().size());
+    void everyManufacturingAndReactorRigFitsItsStructure() throws IOException {
+        try (InputStream rigs = StructureRigs.class.getResourceAsStream("/industry/structure-rigs.json")) {
+            assertEquals(50 + 28 + 7 + 12 + 2, new ObjectMapper().readTree(rigs).size());
+        }
         assertEquals(50, StructureRigs.fitting(Structure.RAITARU).size());
         assertEquals(28, StructureRigs.fitting(Structure.AZBEL).size());
         assertEquals(7, StructureRigs.fitting(Structure.SOTIYO).size());

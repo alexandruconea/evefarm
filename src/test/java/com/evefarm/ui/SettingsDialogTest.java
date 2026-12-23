@@ -20,6 +20,12 @@ class SettingsDialogTest {
     }
 
     @Test
+    void aSavedSecretThatCantBeReadNowIsKeptWhenNothingNewIsTyped() {
+        assertEquals("keyring:abc", SettingsDialog.toStore("", "keyring:abc"));
+        assertEquals("", SettingsDialog.toStore("", null), "an emptied field clears the secret");
+    }
+
+    @Test
     void linuxHasNoWindowsClassic() {
         assertEquals(SettingsDialog.themeNames(false).length, SettingsDialog.themeKeys(false).size());
         assertFalse(SettingsDialog.themeKeys(false).contains(SettingsDao.WINDOWS_CLASSIC_THEME));

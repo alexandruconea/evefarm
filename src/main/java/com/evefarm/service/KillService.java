@@ -6,7 +6,6 @@ import com.evefarm.db.dao.KillDao;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.model.KillDayTypeRow;
-import com.evefarm.model.ParsedKill;
 import com.evefarm.util.AppPaths;
 
 import java.io.IOException;
@@ -107,10 +106,10 @@ public final class KillService {
 
             List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
             GameLogKillParser.ParseResult parsed = GameLogKillParser.parse(lines);
-            for (ParsedKill kill : parsed.kills()) {
-                String label = catalog.factionLabelFor(kill.npcName()).orElse(kill.factionLabel());
-                killDao.insertIfNew(characterId.get(), kill.withFactionLabel(label));
-            }
+            killDao.saveFromLog(characterId.get(), parsed.kills().stream()
+                    .map(kill -> kill.withFactionLabel(
+                            catalog.factionLabelFor(kill.npcName()).orElse(kill.factionLabel())))
+                    .toList());
             encounterDao.replaceForLogFile(characterId.get(), fileName, parsed.encounters());
             killDao.saveProgress(fileName, currentSize, GameLogKillParser.PARSER_VERSION);
             return true;

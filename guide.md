@@ -108,7 +108,7 @@ To keep the screens tidy, the explanations sit behind the mouse: hover a tab, a 
 
 Long lists, such as characters, corporations, factions, systems and columns, can be filtered: open the list or just start typing, and it keeps only the lines with every word you typed, in any order. Use the arrow keys and Enter, or click, to pick a line. Backspace removes the last letter, and Esc closes the list without changing anything.
 
-Fields that expect a set format, such as a date or an ISK amount, show an example in gray while they are empty. A value EVE Farm can't read gets a red border as you type, and if you save it anyway, a short note under the field says what to write.
+Fields that expect a set format, such as a date or an ISK amount, show an example in gray while they are empty. A value EVE Farm can't read gets a red border as you type, and if you save it anyway, a short note under the field says what to write. The decimals of a number can follow a point or a comma: `1.5` and `1,5` are the same.
 
 ### Values
 
@@ -517,7 +517,7 @@ Most pages show a table, and all of them work the same way.
 **Search and filters**
 
 - Type in the **Search** field to show only the rows that contain the text in any column. The **x** at its end clears it.
-- Click **Filters** to filter by column. Each line has a tick box to turn it on or off, **And**/**Or** to combine it with the line above, the column to look in (**All** looks in every column), the condition (Contains, Equals, Not Equals, Starts With, Ends With, Greater Than, Less Than) and the value; **+** adds a line and **-** removes it. Click **Filters** again to hide the lines: the filters keep working, and the button shows how many there are, such as **Filters (2)**.
+- Click **Filters** to filter by column. Each line has a tick box to turn it on or off, **And**/**Or** to combine it with the line above, the column to look in (**All** looks in every column), the condition (Contains, Equals, Not Equals, Starts With, Ends With, Greater Than, Less Than) and the value, such as `1.5b` for an amount or `2h 30m` for a time; **+** adds a line and **-** removes it. Click **Filters** again to hide the lines: the filters keep working, and the button shows how many there are, such as **Filters (2)**.
 - **Clear** removes the search and all filters. **Showing X of Y** says how many rows match.
 - **Save...** saves the search and the filters under a name; **Load...** brings them back. Saved filters belong to their page.
 
@@ -584,7 +584,7 @@ A backup restored on another computer, user account or system keeps all the hist
 
 - EVE Farm checks for a new version when it starts and once a day. When there is one, an **Update available** button appears at the top right.
 - **Help > Check for Updates...** checks right away.
-- The update window shows the release notes. **Update Now** downloads and installs the update and restarts EVE Farm. **Later** asks again next time. **Skip This Version** stops asking until a newer version comes out.
+- The update window shows the release notes. **Update Now** downloads and installs the update and restarts EVE Farm; until it restarts, **Cancel** stops the update and nothing changes. **Later** asks again next time. **Skip This Version** stops asking until a newer version comes out.
 - An update is only downloaded from EVE Farm's GitHub releases and only installed when its signature matches the release key built into the app. Your data is backed up first.
 - When EVE Farm is in a folder only an administrator can change, such as `C:\Program Files`, the update window says so and **Update Now** asks Windows to allow the update. Choose **Yes**, and EVE Farm closes, puts the new version in place and starts again, as you, not as administrator. Choose **No**, and nothing changes: EVE Farm stays open and tells you why it couldn't update. The part that runs as administrator checks the signed download and its own script again before using them, so another program can't swap them in the meantime.
 - On Linux, when EVE Farm can't change its folder, the update window says so and **Download** opens the release page instead.

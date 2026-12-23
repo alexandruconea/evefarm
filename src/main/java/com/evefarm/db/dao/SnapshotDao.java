@@ -103,26 +103,22 @@ public final class SnapshotDao {
     }
 
     public List<TrackerSnapshot> listBetween(Set<Long> characterIds, Instant from, Instant to) {
-        StringBuilder sql = new StringBuilder(
-                "SELECT * FROM tracker_snapshot WHERE captured_at BETWEEN ? AND ? "
-                        + "AND character_id IN (SELECT character_id FROM characters WHERE removed_at IS NULL)");
-        if (characterIds != null && !characterIds.isEmpty()) {
-            String placeholders = JdbcUtil.placeholders(characterIds.size());
-            sql.append(" AND character_id IN (").append(placeholders).append(")");
+        if (characterIds.isEmpty()) {
+            return List.of();
         }
-        sql.append(" ORDER BY captured_at");
+        String sql = "SELECT * FROM tracker_snapshot WHERE captured_at BETWEEN ? AND ? "
+                + "AND character_id IN (SELECT character_id FROM characters WHERE removed_at IS NULL) "
+                + "AND character_id IN (" + JdbcUtil.placeholders(characterIds.size()) + ") ORDER BY captured_at";
 
         List<TrackerSnapshot> result = new ArrayList<>();
         synchronized (database) {
             Connection connection = database.connection();
-            try (PreparedStatement ps = connection.prepareStatement(sql.toString())) {
+            try (PreparedStatement ps = connection.prepareStatement(sql)) {
                 ps.setString(1, from.toString());
                 ps.setString(2, to.toString());
-                if (characterIds != null && !characterIds.isEmpty()) {
-                    int index = 3;
-                    for (Long id : characterIds) {
-                        ps.setLong(index++, id);
-                    }
+                int index = 3;
+                for (Long id : characterIds) {
+                    ps.setLong(index++, id);
                 }
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {

@@ -6,10 +6,12 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
@@ -22,8 +24,10 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -41,6 +45,7 @@ class EsiHttpClientTest {
     private final List<Integer> waits = new ArrayList<>();
     private HttpServer server;
     private EsiHttpClient client;
+    private final CountDownLatch testOver = new CountDownLatch(1);
 
     @BeforeEach
     void startServer() throws IOException {
@@ -58,12 +63,37 @@ class EsiHttpClientTest {
             }
         });
         server.start();
-        client = new EsiHttpClient("http://127.0.0.1:" + server.getAddress().getPort(), waits::add);
+        client = client(Duration.ofSeconds(20));
+    }
+
+    private EsiHttpClient client(Duration silenceLimit) {
+        return new EsiHttpClient("http://127.0.0.1:" + server.getAddress().getPort(), waits::add, silenceLimit);
     }
 
     @AfterEach
     void stopServer() {
+        testOver.countDown();
         server.stop(0);
+    }
+
+    @Test
+    @Timeout(20)
+    void anAnswerThatStopsHalfwayFailsInsteadOfWaitingForever() {
+        server.createContext("/markets/prices/", exchange -> {
+            exchange.sendResponseHeaders(200, 1_000);
+            exchange.getResponseBody().write("[{\"type_id\":34,".getBytes(StandardCharsets.UTF_8));
+            exchange.getResponseBody().flush();
+            try {
+                testOver.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+                () -> client(Duration.ofMillis(800)).get("/markets/prices/", null, Map.of()));
+
+        assertInstanceOf(HttpTimeoutException.class, error.getCause());
     }
 
     @Test

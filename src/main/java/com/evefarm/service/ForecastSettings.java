@@ -170,10 +170,6 @@ public final class ForecastSettings {
         write(SettingsDao.CHARACTER_GROUPS, groups);
     }
 
-    public static Selection resolve(String selector, List<EveCharacter> charactersMainFirst, List<Group> groups) {
-        return resolve(selector, charactersMainFirst, List.of(), groups);
-    }
-
     public static Selection resolve(String selector, List<EveCharacter> charactersMainFirst,
                                     List<Corporation> corporations, List<Group> groups) {
         Set<Long> known = new LinkedHashSet<>();

@@ -37,7 +37,7 @@ class MarketOrderServiceTest {
                 mock(TypeNameCacheService.class), mock(LocationNameCacheService.class), orders,
                 mock(PriceService.class), watch, mock(WalletJournalDao.class));
 
-        List<MarketOrderRow> rows = service.getOrderRows(false);
+        List<MarketOrderRow> rows = service.getOrderRows(false, List.of());
 
         assertEquals(Boolean.TRUE, rows.get(0).outbid());
         assertEquals(4.5, rows.get(0).competitorPrice());

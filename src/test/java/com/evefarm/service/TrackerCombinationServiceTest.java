@@ -114,13 +114,11 @@ class TrackerCombinationServiceTest {
         TrackerCombination liquid = new TrackerCombination("Liquid",
                 List.of("Sell Orders", TrackerCombination.WALLET, "Not a part"));
         service.saveCombinations(List.of(liquid, WALLET_AND_LP));
-        service.select("Liquid");
+        settingsDao.set(SettingsDao.TRACKER_COMBINATION, "Liquid");
 
         assertEquals(List.of(TrackerCombination.WALLET, "Sell Orders"), service.combinations().getFirst().parts());
         assertEquals(List.of(liquid, WALLET_AND_LP), service.combinations());
         assertEquals("Liquid", service.selected().orElseThrow().name());
-        service.select(null);
-        assertTrue(service.selected().isEmpty());
     }
 
     @Test
@@ -131,13 +129,14 @@ class TrackerCombinationServiceTest {
             snapshotDao.insert(snapshot(2, at.minusSeconds(20), 0, 0, 500_000_000L * (20 - day)));
         }
 
-        Forecast.Projection projection = service.project(WALLET_AND_LP, Set.of(1L, 2L), END, WINDOW);
+        Forecast.Projection projection = service.project(WALLET_AND_LP, Set.of(1L, 2L), Set.of(), END, WINDOW);
 
         assertEquals(30_000_000_000.0, projection.latest().total(), 1);
         assertNotNull(projection.pace());
         assertEquals(1_500_000_000.0, projection.pace().perDay(), 1_000);
         TrackerCombination walletOnly = new TrackerCombination("Wallet", List.of(TrackerCombination.WALLET));
-        assertEquals(1_000_000_000.0, service.project(walletOnly, Set.of(1L), END, WINDOW).pace().perDay(), 1_000);
+        assertEquals(1_000_000_000.0, service.project(walletOnly, Set.of(1L), Set.of(), END, WINDOW)
+                .pace().perDay(), 1_000);
     }
 
     @Test
@@ -161,8 +160,10 @@ class TrackerCombinationServiceTest {
                 "the character's wallet and the corporation's");
         assertEquals(2_000_000_000.0, projection.pace().perDay(), 1_000,
                 "the ISK taken out of the corporation wallet is not counted as lost");
-        assertEquals(0, service.project(walletOnly, Set.of(1L), END, WINDOW).pace().perDay(), 1_000,
+        assertEquals(0, service.project(walletOnly, Set.of(1L), Set.of(), END, WINDOW).pace().perDay(), 1_000,
                 "without the corporation only the character counts");
+        assertEquals(30_000_000_000.0, service.project(walletOnly, Set.of(), Set.of(corporation), END, WINDOW)
+                .latest().total(), 1, "without characters only the corporation counts");
     }
 
     @Test
@@ -175,7 +176,7 @@ class TrackerCombinationServiceTest {
         service.saveCombinations(List.of(liquid, farm));
         assertEquals(liquid, service.forecastCombination(), "without Wallet + LP the first one is used");
 
-        service.select("Farm");
+        settingsDao.set(SettingsDao.TRACKER_COMBINATION, "Farm");
         assertEquals(farm, service.forecastCombination());
 
         service.saveCombinations(List.of());
@@ -202,12 +203,12 @@ class TrackerCombinationServiceTest {
         }
         TrackerCombination market = new TrackerCombination("Trading", List.of("Market"));
 
-        Forecast.Projection projection = service.project(market, Set.of(1L), END, WINDOW);
+        Forecast.Projection projection = service.project(market, Set.of(1L), Set.of(), END, WINDOW);
 
         assertNotNull(projection.pace());
         assertEquals(2_000_000_000.0, projection.pace().perDay(), 20_000_000, "today has nothing yet");
         assertEquals(60_000_000_000.0, projection.latest().total(), 1, "earned since the chart starts");
-        assertEquals(0, service.project(market, Set.of(2L), END, WINDOW).latest().total(), 0.5);
+        assertEquals(0, service.project(market, Set.of(2L), Set.of(), END, WINDOW).latest().total(), 0.5);
     }
 
     @Test
@@ -215,8 +216,8 @@ class TrackerCombinationServiceTest {
         trade(1, 1, NOW.minus(Duration.ofDays(3)), 6_000_000_000L);
         trade(1, 2, NOW.minus(Duration.ofDays(40)), 9_000_000_000L);
 
-        assertEquals(200_000_000.0, service.earnedPerDay(Set.of(IncomeSources.Source.MARKET), Set.of(1L), WINDOW)
-                .get(IncomeSources.Source.MARKET), 1);
+        assertEquals(200_000_000.0, service.earnedPerDay(Set.of(IncomeSources.Source.MARKET), Set.of(1L), Set.of(),
+                WINDOW).get(IncomeSources.Source.MARKET), 1);
     }
 
     @Test
@@ -242,13 +243,13 @@ class TrackerCombinationServiceTest {
         }
         Set<IncomeSources.Source> both = Set.of(IncomeSources.Source.MARKET, IncomeSources.Source.LP_SALES);
 
-        var perDay = service.earnedPerDay(both, Set.of(1L, 2L), WINDOW);
+        var perDay = service.earnedPerDay(both, Set.of(1L, 2L), Set.of(), WINDOW);
 
         assertEquals(0, perDay.get(IncomeSources.Source.MARKET), 0.01, "the sale is not trading");
         double beyondTarget = 10 * 15_000_000.0 - 20_000_000 - 100_000 * 1000.0;
         assertEquals(beyondTarget / 30, perDay.get(IncomeSources.Source.LP_SALES), 0.01,
                 "only what the items made beyond the LP at the target");
-        assertEquals(0, service.earnedPerDay(both, Set.of(1L), WINDOW).get(IncomeSources.Source.LP_SALES), 0.01,
-                "the LP was Bravo's");
+        assertEquals(0, service.earnedPerDay(both, Set.of(1L), Set.of(), WINDOW).get(IncomeSources.Source.LP_SALES),
+                0.01, "the LP was Bravo's");
     }
 }

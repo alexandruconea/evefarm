@@ -2,6 +2,7 @@ package com.evefarm.service;
 
 import com.evefarm.esi.EsiConfig;
 import com.evefarm.util.AppPaths;
+import com.evefarm.util.Http;
 
 import javax.swing.Icon;
 import javax.swing.ImageIcon;
@@ -16,7 +17,6 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.net.ConnectException;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
@@ -41,6 +41,7 @@ public final class ItemIconService {
     private static final String LARGE_ICON_URL = "https://images.evetech.net/types/%d/icon?size=64";
     public static final int BLUEPRINT_SIZE = 40;
     private static final int CONCURRENCY = 6;
+    private static final Duration SILENCE_LIMIT = Duration.ofSeconds(15);
     private static final Duration OFFLINE_PAUSE = Duration.ofSeconds(30);
     private static final Duration FAILED_IMAGE_PAUSE = Duration.ofMinutes(10);
     public static final int RENDER_SIZE = 20;
@@ -71,9 +72,6 @@ public final class ItemIconService {
         }
     }
 
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(10))
-            .build();
     private final ExecutorService executor = Executors.newFixedThreadPool(CONCURRENCY, r -> {
         Thread t = new Thread(r, "item-icon-fetch");
         t.setDaemon(true);
@@ -268,12 +266,12 @@ public final class ItemIconService {
         }
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(url))
-                .timeout(Duration.ofSeconds(15))
                 .header("User-Agent", EsiConfig.USER_AGENT)
                 .GET()
                 .build();
         try {
-            HttpResponse<byte[]> response = httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
+            HttpResponse<byte[]> response =
+                    Http.DIRECT.send(request, HttpResponse.BodyHandlers.ofByteArray(), SILENCE_LIMIT);
             return response.statusCode() / 100 == 2 ? response.body() : null;
         } catch (ConnectException e) {
             offlineUntil = Instant.now().plus(OFFLINE_PAUSE);

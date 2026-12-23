@@ -112,14 +112,14 @@ public final class WalletTransactionDao {
     public record Sale(long transactionId, Instant date, int typeId, long quantity, double price, long characterId) {
     }
 
-    public record Trade(long characterId, Instant date, double amount) {
+    public record Trade(Instant date, double amount) {
     }
 
     public List<Trade> findTrades(Collection<Long> characterIds, Instant since) {
         if (characterIds.isEmpty()) {
             return List.of();
         }
-        String sql = "SELECT character_id, date, quantity, price, is_buy FROM wallet_transaction "
+        String sql = "SELECT date, quantity, price, is_buy FROM wallet_transaction "
                 + "WHERE character_id IN (" + JdbcUtil.placeholders(characterIds.size()) + ") AND date >= ? "
                 + "ORDER BY date";
         synchronized (database) {
@@ -133,7 +133,7 @@ public final class WalletTransactionDao {
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         double value = rs.getLong("quantity") * rs.getDouble("price");
-                        result.add(new Trade(rs.getLong("character_id"), Instant.parse(rs.getString("date")),
+                        result.add(new Trade(Instant.parse(rs.getString("date")),
                                 rs.getInt("is_buy") != 0 ? -value : value));
                     }
                 }

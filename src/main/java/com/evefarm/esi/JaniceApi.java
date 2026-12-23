@@ -2,11 +2,11 @@ package com.evefarm.esi;
 
 import com.evefarm.esi.dto.JaniceItemDto;
 import com.evefarm.util.Chunks;
+import com.evefarm.util.Http;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -21,10 +21,8 @@ public final class JaniceApi {
     private static final String BASE_URL = "https://janice.e-351.com/api/rest/v2/pricer";
     private static final int JITA_MARKET_ID = 2;
     private static final int BATCH_SIZE = 100;
+    private static final Duration SILENCE_LIMIT = Duration.ofSeconds(20);
 
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(10))
-            .build();
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public Map<Integer, JaniceItemDto> fetchPrices(List<Integer> typeIds, String apiKey) {
@@ -41,14 +39,14 @@ public final class JaniceApi {
 
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(url))
-                .timeout(Duration.ofSeconds(20))
                 .header("User-Agent", EsiConfig.USER_AGENT)
                 .header("X-ApiKey", apiKey)
                 .header("Content-Type", "text/plain")
                 .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
                 .build();
         try {
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            HttpResponse<String> response = Http.DIRECT.send(request,
+                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8), SILENCE_LIMIT);
             if (response.statusCode() / 100 != 2) {
                 throw new IllegalStateException(
                         "Janice request failed: HTTP " + response.statusCode() + " - " + snippet(response.body()));

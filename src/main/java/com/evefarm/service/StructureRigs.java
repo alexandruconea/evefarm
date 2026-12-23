@@ -23,10 +23,6 @@ public final class StructureRigs {
     private static final Map<Integer, StructureRig> BY_ID = ALL.stream()
             .collect(Collectors.toUnmodifiableMap(StructureRig::typeId, Function.identity()));
 
-    public static List<StructureRig> all() {
-        return ALL;
-    }
-
     public static Optional<StructureRig> byId(int typeId) {
         return Optional.ofNullable(BY_ID.get(typeId));
     }

@@ -88,10 +88,6 @@ public final class TrackerCombinationService {
         return combinations().stream().filter(combination -> combination.name().equals(name)).findFirst();
     }
 
-    public void select(String name) {
-        settingsDao.set(SettingsDao.TRACKER_COMBINATION, name == null ? "" : name);
-    }
-
     public TrackerCombination forecastCombination() {
         List<TrackerCombination> combinations = combinations();
         TrackerCombination walletAndLp = new TrackerCombination("Wallet + LP",
@@ -145,11 +141,6 @@ public final class TrackerCombinationService {
         return now.minus(shown.compareTo(SHORTEST_HISTORY) > 0 ? shown : SHORTEST_HISTORY);
     }
 
-    public Projection project(TrackerCombination combination, Set<Long> characterIds, Instant end,
-                              Duration window) {
-        return project(combination, characterIds, Set.of(), end, window);
-    }
-
     public Projection project(TrackerCombination combination, Set<Long> characterIds, Set<Long> corporationIds,
                               Instant end, Duration window) {
         Instant now = clock.instant();
@@ -183,10 +174,6 @@ public final class TrackerCombinationService {
         }
         return Forecast.project(points.stream().map(point -> new Forecast.Point(point.at(), point.value()))
                 .toList(), transfers, historyStart, end, window, zone);
-    }
-
-    public Map<Source, Double> earnedPerDay(Set<Source> sources, Set<Long> characterIds, Duration window) {
-        return earnedPerDay(sources, characterIds, Set.of(), window);
     }
 
     public Map<Source, Double> earnedPerDay(Set<Source> sources, Set<Long> characterIds, Set<Long> corporationIds,

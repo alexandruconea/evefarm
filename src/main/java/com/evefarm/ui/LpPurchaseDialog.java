@@ -52,7 +52,7 @@ final class LpPurchaseDialog extends JDialog {
         unitsPerOffer = (double) base.units() / offers;
         lpPerOffer = (double) base.lpSpent() / offers;
         iskPerOffer = base.iskSpent() / offers;
-        offersSpinner = new JSpinner(new SpinnerNumberModel(offers, 1, Math.max(offers, 1_000_000), 1));
+        offersSpinner = Inputs.whole(new SpinnerNumberModel(offers, 1, Math.max(offers, 1_000_000), 1));
         otherCostSpinner = new JSpinner(new SpinnerNumberModel(Math.clamp(base.otherCost() / offers, 0.0, 1e15),
                 0.0, 1e15, 1_000.0));
         targetSpinner = new JSpinner(new SpinnerNumberModel(
@@ -60,7 +60,7 @@ final class LpPurchaseDialog extends JDialog {
         usedSpinner = new JSpinner(new SpinnerNumberModel(base.usedUnits(), 0, Long.MAX_VALUE, 1));
         Inputs.amount(otherCostSpinner, "ISK");
         Inputs.amount(targetSpinner, "ISK/LP");
-        Inputs.amount(usedSpinner, null);
+        Inputs.count(usedSpinner);
         dateField.setText(DATE_TIME.format(base.purchasedAt().atZone(ZoneId.systemDefault())));
         Inputs.hint(dateField, "2026-10-09 14:30");
         Inputs.check(dateField, text -> parseDate(text) != null);

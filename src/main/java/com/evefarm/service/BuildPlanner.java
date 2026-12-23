@@ -141,6 +141,11 @@ public final class BuildPlanner {
     private record Job(int runs, long produced, List<TypeQuantity> inputs, double fee, double seconds) {
     }
 
+    @FunctionalInterface
+    private interface InputPrice {
+        double of(int typeId, double unitPrice);
+    }
+
     public static Set<Integer> typesInvolved(List<Integer> roots,
                                              Function<Integer, Optional<IndustryActivity>> producer) {
         Set<Integer> seen = new LinkedHashSet<>(roots);
@@ -189,11 +194,11 @@ public final class BuildPlanner {
         }
 
         private Plan plan(int lines, int reactionLines) {
-            Round round = solve(type -> true);
+            Round round = solve(type -> true, this::cheapest);
             Map<Integer, Boolean> decisions = decide(round, Map.of());
             for (int i = 0; i < MAX_ROUNDS; i++) {
                 Map<Integer, Boolean> current = decisions;
-                round = solve(type -> current.getOrDefault(type, false));
+                round = solve(type -> current.getOrDefault(type, false), (type, price) -> price);
                 Map<Integer, Boolean> next = decide(round, current);
                 if (next.equals(current)) {
                     break;
@@ -231,7 +236,19 @@ public final class BuildPlanner {
             return price != null && (market <= 0 || price < market);
         }
 
-        private Round solve(Predicate<Integer> builds) {
+        private double cheapest(int type, double buildPrice) {
+            double market = market(type);
+            if (market <= 0) {
+                return buildPrice;
+            }
+            Boolean choice = setup.choices().get(type);
+            if (choice != null) {
+                return choice ? buildPrice : market;
+            }
+            return setup.mode() == Mode.ALL ? buildPrice : Math.min(buildPrice, market);
+        }
+
+        private Round solve(Predicate<Integer> builds, InputPrice inputPrice) {
             Round round = new Round();
             for (MaterialLine root : roots) {
                 round.level(root.typeId(), builds, new HashSet<>());
@@ -269,7 +286,7 @@ public final class BuildPlanner {
                 }
                 double cost = job.fee();
                 for (TypeQuantity input : job.inputs()) {
-                    cost += input.quantity() * round.unitPrice(input.typeId());
+                    cost += input.quantity() * inputPrice.of(input.typeId(), round.unitPrice(input.typeId()));
                 }
                 double price = cost / job.produced();
                 round.unitPrices.put(type, price);
@@ -336,7 +353,7 @@ public final class BuildPlanner {
                 path.add(type);
                 int level = 0;
                 for (TypeQuantity material : recipe.get().activity().materials()) {
-                    level =Math.max(level, level(material.typeId(), builds, path));
+                    level = Math.max(level, level(material.typeId(), builds, path));
                 }
                 path.remove(type);
                 levels.put(type, level + 1);

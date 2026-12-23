@@ -15,6 +15,14 @@ class AddDropDialogTest {
     }
 
     @Test
+    void aCommaMayStandForTheDecimalPoint() {
+        assertEquals(1_250.5d, AddDropDialog.parsePrice("1250,50"));
+        assertEquals(1_250_000.5d, AddDropDialog.parsePrice("1.250.000,50 ISK"));
+        assertEquals(1_500_000_000d, AddDropDialog.parsePrice("1,5b"));
+        assertEquals(0d, AddDropDialog.parsePrice("0"));
+    }
+
+    @Test
     void rejectsBlankNegativeAndNonNumericPrices() {
         assertNull(AddDropDialog.parsePrice(""));
         assertNull(AddDropDialog.parsePrice("-5"));

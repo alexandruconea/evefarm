@@ -55,7 +55,7 @@ public final class CorporationService {
     private static final String CATEGORY_SHIP = "Ship";
     private static final String CATEGORY_MODULE = "Module";
 
-    public record Card(Corporation corporation, ValueSummary summary, List<CorporationDao.Wallet> wallets) {
+    public record Card(Corporation corporation, ValueSummary summary) {
     }
 
     record Reader(EveCharacter character, CorporationAccess access, String accessToken) {
@@ -353,11 +353,10 @@ public final class CorporationService {
         List<Card> cards = new ArrayList<>();
         for (Corporation corporation : corporationDao.listCorporations()) {
             long id = corporation.corporationId();
-            List<CorporationDao.Wallet> wallets = corporationDao.wallets(id);
             double walletTotal = corporationDao.walletsValue(id);
             double assets = corporationDao.assetsValue(id);
             double sellOrders = marketDao.sellOrdersValue(id);
-            if (wallets.isEmpty() && assets == 0 && sellOrders == 0) {
+            if (assets == 0 && sellOrders == 0 && !corporationDao.hasWallets(id)) {
                 continue;
             }
             Optional<AssetRow> best = corporationDao.mostValuable(id, null);
@@ -367,8 +366,7 @@ public final class CorporationService {
                     sellOrders, null,
                     best.map(AssetRow::typeName).orElse(null), best.map(AssetRow::unitPrice).orElse(0.0),
                     ship.map(AssetRow::typeName).orElse(null), ship.map(AssetRow::unitPrice).orElse(0.0),
-                    module.map(AssetRow::typeName).orElse(null), module.map(AssetRow::unitPrice).orElse(0.0)),
-                    wallets));
+                    module.map(AssetRow::typeName).orElse(null), module.map(AssetRow::unitPrice).orElse(0.0))));
         }
         return cards;
     }

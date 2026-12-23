@@ -12,6 +12,7 @@ import com.evefarm.service.ForecastSettings.View;
 import com.evefarm.service.IncomeSources.Source;
 import com.evefarm.service.TrackerCombination;
 import com.evefarm.service.TrackerCombinationService;
+import com.evefarm.util.TypedNumber;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -417,27 +418,8 @@ public final class ForecastPage extends TabPanel {
         }
 
         static Double parse(String text) {
-            String value = text.strip().toLowerCase(Locale.ROOT).replace("isk", "").replace(",", "")
-                    .replace(" ", "").replace(" ", "");
-            if (value.isEmpty()) {
-                return null;
-            }
-            double scale = switch (value.charAt(value.length() - 1)) {
-                case 'k' -> 1e3;
-                case 'm' -> 1e6;
-                case 'b' -> 1e9;
-                case 't' -> 1e12;
-                default -> 1;
-            };
-            if (scale != 1) {
-                value = value.substring(0, value.length() - 1);
-            }
-            try {
-                double amount = Double.parseDouble(value) * scale;
-                return Double.isFinite(amount) && amount > 0 ? amount : null;
-            } catch (NumberFormatException e) {
-                return null;
-            }
+            Double amount = TypedNumber.amount(text);
+            return amount != null && amount > 0 ? amount : null;
         }
 
         static String format(double amount) {

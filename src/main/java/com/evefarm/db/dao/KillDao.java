@@ -28,29 +28,37 @@ public final class KillDao {
         this.database = database;
     }
 
-    public void insertIfNew(long characterId, ParsedKill kill) {
+    private record KillKey(Instant killedAt, String npcName) {
+    }
+
+    public void saveFromLog(long characterId, List<ParsedKill> kills) {
         String sql = """
-                INSERT INTO character_kills(character_id, killed_at, npc_name, faction_label, solar_system, bounty)
-                VALUES (?, ?, ?, ?, ?, ?)
-                ON CONFLICT(character_id, killed_at, npc_name) DO UPDATE SET
+                INSERT INTO character_kills(
+                  character_id, killed_at, npc_name, occurrence, faction_label, solar_system, bounty)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(character_id, killed_at, npc_name, occurrence) DO UPDATE SET
                   faction_label = excluded.faction_label,
                   solar_system = excluded.solar_system,
                   bounty = excluded.bounty
                 """;
-        synchronized (database) {
-            Connection connection = database.connection();
+        Map<KillKey, Integer> occurrences = new HashMap<>();
+        database.transaction("Failed to save the kills of character " + characterId, connection -> {
             try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setLong(1, characterId);
-                ps.setString(2, kill.killedAt().toString());
-                ps.setString(3, kill.npcName());
-                ps.setString(4, kill.factionLabel());
-                ps.setString(5, kill.solarSystem());
-                JdbcUtil.setNullable(ps, 6, kill.bounty());
-                ps.executeUpdate();
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to insert kill for character " + characterId, e);
+                for (ParsedKill kill : kills) {
+                    int occurrence = occurrences.merge(new KillKey(kill.killedAt(), kill.npcName()), 1,
+                            Integer::sum);
+                    ps.setLong(1, characterId);
+                    ps.setString(2, kill.killedAt().toString());
+                    ps.setString(3, kill.npcName());
+                    ps.setInt(4, occurrence);
+                    ps.setString(5, kill.factionLabel());
+                    ps.setString(6, kill.solarSystem());
+                    JdbcUtil.setNullable(ps, 7, kill.bounty());
+                    ps.addBatch();
+                }
+                ps.executeBatch();
             }
-        }
+        });
     }
 
     public record LogFileProgress(long size, int parserVersion) {
@@ -211,7 +219,7 @@ public final class KillDao {
                 for (String label : factionLabels) {
                     ps.setString(index++, label);
                 }
-                index = bindSystemFilter(ps, index, systemFilter);
+                bindSystemFilter(ps, index, systemFilter);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         result.add(rs.getString("npc_name"));
@@ -234,11 +242,10 @@ public final class KillDao {
         return "AND solar_system = ? ";
     }
 
-    private static int bindSystemFilter(PreparedStatement ps, int index, String systemFilter) throws SQLException {
+    private static void bindSystemFilter(PreparedStatement ps, int index, String systemFilter) throws SQLException {
         if (systemFilter != null && !KillDayTypeRow.UNKNOWN_SYSTEM.equals(systemFilter)) {
-            ps.setString(index++, systemFilter);
+            ps.setString(index, systemFilter);
         }
-        return index;
     }
 
     public List<KillDayTypeRow> listDayTypeRows(Set<Long> characterIds, Set<String> factionLabels,
@@ -272,7 +279,7 @@ public final class KillDao {
                 for (String name : npcNames) {
                     ps.setString(index++, name);
                 }
-                index = bindSystemFilter(ps, index, systemFilter);
+                bindSystemFilter(ps, index, systemFilter);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         LocalDate day = Instant.parse(rs.getString("killed_at"))

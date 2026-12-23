@@ -35,7 +35,7 @@ class CorporationViewsTest {
     void theGrandTotalCanAddTheCorporations() {
         ValueSummary personal = new ValueSummary(100, 40, 50, 10, null, "Rifter", 1, null, 0, null, 0);
         CorporationService.Card card = new CorporationService.Card(DCM,
-                new ValueSummary(30, 20, 10, 0, null, null, 0, null, 0, null, 0), List.of());
+                new ValueSummary(30, 20, 10, 0, null, null, 0, null, 0, null, 0));
 
         ValueSummary total = ValuesPanel.withCorporations(personal, List.of(card));
 

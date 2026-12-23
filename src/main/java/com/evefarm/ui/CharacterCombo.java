@@ -30,10 +30,6 @@ final class CharacterCombo extends JComboBox<String> {
         MainCharacterMarks.fill(this, characters, keepSelected);
     }
 
-    List<EveCharacter> characters() {
-        return characters;
-    }
-
     String selectedName() {
         return (String) getSelectedItem();
     }

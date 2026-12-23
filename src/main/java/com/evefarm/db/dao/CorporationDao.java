@@ -31,9 +31,6 @@ public final class CorporationDao {
     public static final String WALLET = "wallet";
     private static final String MASTER_WALLET = "Master Wallet";
 
-    public record Wallet(int division, String name, double balance) {
-    }
-
     private final Database database;
 
     public CorporationDao(Database database) {
@@ -110,25 +107,6 @@ public final class CorporationDao {
         });
     }
 
-    public Map<Integer, String> divisionNames(long corporationId, String kind) {
-        Map<Integer, String> names = new HashMap<>();
-        String sql = "SELECT division, name FROM corporation_division WHERE corporation_id = ? AND kind = ?";
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement(sql)) {
-                ps.setLong(1, corporationId);
-                ps.setString(2, kind);
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        names.put(rs.getInt("division"), rs.getString("name"));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read the divisions of corporation " + corporationId, e);
-            }
-        }
-        return names;
-    }
-
     public static String walletName(int division, String name) {
         if (name != null && !name.isBlank()) {
             return name;
@@ -156,27 +134,6 @@ public final class CorporationDao {
                 ps.executeBatch();
             }
         });
-    }
-
-    public List<Wallet> wallets(long corporationId) {
-        Map<Integer, String> names = divisionNames(corporationId, WALLET);
-        String sql = "SELECT division, balance FROM corporation_wallet WHERE corporation_id = ? ORDER BY division";
-        List<Wallet> wallets = new ArrayList<>();
-        synchronized (database) {
-            try (PreparedStatement ps = database.connection().prepareStatement(sql)) {
-                ps.setLong(1, corporationId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        int division = rs.getInt("division");
-                        wallets.add(new Wallet(division, walletName(division, names.get(division)),
-                                rs.getDouble("balance")));
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Failed to read the wallets of corporation " + corporationId, e);
-            }
-        }
-        return wallets;
     }
 
     public void saveJournal(long corporationId, int division, List<JournalEntry> entries) {
@@ -296,6 +253,10 @@ public final class CorporationDao {
                 corporationId);
     }
 
+    public boolean hasWallets(long corporationId) {
+        return sum("SELECT COUNT(*) FROM corporation_wallet WHERE corporation_id = ?", corporationId) > 0;
+    }
+
     public double walletsValue(long corporationId) {
         return sum("SELECT COALESCE(SUM(balance), 0) FROM corporation_wallet WHERE corporation_id = ?", corporationId);
     }
@@ -364,7 +325,7 @@ public final class CorporationDao {
         }
     }
 
-    public record Amount(long corporationId, Instant date, double amount) {
+    public record Amount(Instant date, double amount) {
     }
 
     public Optional<Instant> lastRead(long corporationId) {
@@ -384,7 +345,7 @@ public final class CorporationDao {
         }
         List<Long> ids = new ArrayList<>(corporationIds);
         List<String> types = new ArrayList<>(refTypes);
-        return Queries.list(database, "SELECT corporation_id, date, amount FROM corporation_journal "
+        return Queries.list(database, "SELECT date, amount FROM corporation_journal "
                         + "WHERE corporation_id IN (" + JdbcUtil.placeholders(ids.size()) + ") AND ref_type IN ("
                         + JdbcUtil.placeholders(types.size()) + ") AND date >= ? ORDER BY date",
                 "the corporation journal", ps -> {
@@ -396,8 +357,7 @@ public final class CorporationDao {
                         ps.setString(index++, type);
                     }
                     ps.setString(index, since.toString());
-                }, rs -> new Amount(rs.getLong("corporation_id"), Instant.parse(rs.getString("date")),
-                        rs.getDouble("amount")));
+                }, rs -> new Amount(Instant.parse(rs.getString("date")), rs.getDouble("amount")));
     }
 
     public List<Amount> findTrades(Set<Long> corporationIds, Instant since) {
@@ -405,7 +365,7 @@ public final class CorporationDao {
             return List.of();
         }
         List<Long> ids = new ArrayList<>(corporationIds);
-        return Queries.list(database, "SELECT corporation_id, date, quantity, price, is_buy FROM "
+        return Queries.list(database, "SELECT date, quantity, price, is_buy FROM "
                         + "corporation_transaction WHERE corporation_id IN (" + JdbcUtil.placeholders(ids.size())
                         + ") AND date >= ? ORDER BY date",
                 "the corporation transactions", ps -> {
@@ -416,8 +376,7 @@ public final class CorporationDao {
                     ps.setString(index, since.toString());
                 }, rs -> {
                     double value = rs.getLong("quantity") * rs.getDouble("price");
-                    return new Amount(rs.getLong("corporation_id"), Instant.parse(rs.getString("date")),
-                            rs.getInt("is_buy") != 0 ? -value : value);
+                    return new Amount(Instant.parse(rs.getString("date")), rs.getInt("is_buy") != 0 ? -value : value);
                 });
     }
 

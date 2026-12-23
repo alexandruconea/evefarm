@@ -1,5 +1,6 @@
 package com.evefarm.ui;
 
+import com.evefarm.util.TypedNumber;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.FlatLaf;
 
@@ -12,6 +13,7 @@ import javax.swing.JTextField;
 import javax.swing.JToolTip;
 import javax.swing.Popup;
 import javax.swing.PopupFactory;
+import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingConstants;
 import javax.swing.Timer;
 import javax.swing.UIManager;
@@ -20,17 +22,22 @@ import javax.swing.event.AncestorListener;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.text.JTextComponent;
+import javax.swing.text.NumberFormatter;
 import java.awt.Component;
 import java.awt.Point;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
+import java.text.ParsePosition;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 public final class Inputs {
 
-    public static final String AMOUNT_PATTERN = "#,##0.##";
+    private static final String AMOUNT_PATTERN = "#,##0.##";
+    private static final String DECIMAL_PATTERN = "#,##0.###";
+    private static final String WHOLE_PATTERN = "#,##0";
     private static final Set<String> ARROW_BUTTONS = Set.of("Spinner.nextButton", "Spinner.previousButton");
     private static final String CHECK = "evefarm.inputCheck";
     private static final String WATCHED = "evefarm.inputWatched";
@@ -67,21 +74,62 @@ public final class Inputs {
     }
 
     public static void amount(JSpinner spinner, String unit) {
+        removeArrows(spinner);
+        unit(typed(spinner, AMOUNT_PATTERN, TypedNumber::amount), unit);
+    }
+
+    public static void count(JSpinner spinner) {
+        removeArrows(spinner);
+        typed(spinner, WHOLE_PATTERN, TypedNumber::whole).setHorizontalAlignment(SwingConstants.RIGHT);
+    }
+
+    private static void removeArrows(JSpinner spinner) {
         for (Component child : spinner.getComponents()) {
             if (child.getName() != null && ARROW_BUTTONS.contains(child.getName())) {
                 spinner.remove(child);
             }
         }
-        JSpinner.NumberEditor editor = new JSpinner.NumberEditor(spinner, AMOUNT_PATTERN);
-        DecimalFormat format = editor.getFormat();
-        format.setDecimalFormatSymbols(DecimalFormatSymbols.getInstance(Locale.US));
-        spinner.setEditor(editor);
+    }
+
+    public static JSpinner whole(SpinnerNumberModel model) {
+        JSpinner spinner = new JSpinner(model);
+        typed(spinner, WHOLE_PATTERN, TypedNumber::whole);
+        return spinner;
+    }
+
+    public static JSpinner decimal(SpinnerNumberModel model) {
+        JSpinner spinner = new JSpinner(model);
+        typed(spinner, DECIMAL_PATTERN, TypedNumber::decimal);
+        return spinner;
+    }
+
+    private static JFormattedTextField typed(JSpinner spinner, String pattern, Function<String, Double> reader) {
+        JSpinner.NumberEditor editor = new JSpinner.NumberEditor(spinner, pattern);
         JFormattedTextField text = editor.getTextField();
+        ((NumberFormatter) text.getFormatter()).setFormat(new TypedFormat(pattern, reader));
+        spinner.setEditor(editor);
         text.setValue(spinner.getValue());
-        if (unit == null) {
-            text.setHorizontalAlignment(SwingConstants.RIGHT);
-        } else {
-            unit(text, unit);
+        return text;
+    }
+
+    private static final class TypedFormat extends DecimalFormat {
+
+        private final transient Function<String, Double> reader;
+
+        private TypedFormat(String pattern, Function<String, Double> reader) {
+            super(pattern, DecimalFormatSymbols.getInstance(Locale.US));
+            this.reader = reader;
+        }
+
+        @Override
+        public Number parse(String text, ParsePosition position) {
+            Double number = reader.apply(text);
+            if (number == null) {
+                position.setErrorIndex(position.getIndex());
+            } else {
+                position.setIndex(text.length());
+            }
+            return number;
         }
     }
 
@@ -96,10 +144,6 @@ public final class Inputs {
         outline(field, true);
         field.requestFocusInWindow();
         showBalloon(field, message);
-    }
-
-    static boolean isMarked(JComponent field) {
-        return FlatClientProperties.OUTLINE_ERROR.equals(field.getClientProperty(FlatClientProperties.OUTLINE));
     }
 
     private static void outline(JComponent field, boolean invalid) {

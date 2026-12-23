@@ -9,22 +9,28 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CountDownLatch;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -42,6 +48,7 @@ class UpdateInstallerTest {
     Path temp;
 
     private HttpServer server;
+    private final CountDownLatch testOver = new CountDownLatch(1);
     private final Map<String, byte[]> served = new HashMap<>();
     private String privateKey;
     private String publicKey;
@@ -73,6 +80,7 @@ class UpdateInstallerTest {
 
     @AfterEach
     void tearDown() {
+        testOver.countDown();
         server.stop(0);
     }
 
@@ -85,7 +93,18 @@ class UpdateInstallerTest {
     }
 
     private UpdateInstaller installer(AppLayout layout) {
-        return new UpdateInstaller(backups, layout, publicKey, base(), temp.resolve("work"), temp.resolve("backups"));
+        return installer(layout, Duration.ofSeconds(20));
+    }
+
+    private UpdateInstaller installer(AppLayout layout, Duration silenceLimit) {
+        return new UpdateInstaller(backups, layout, publicKey, base(), temp.resolve("work"), temp.resolve("backups"),
+                silenceLimit);
+    }
+
+    private void assertNothingWasLeftBehind(Path install) throws IOException {
+        assertFalse(Files.exists(temp.resolve("work").resolve(VERSION).resolve(ZIP_NAME)), "the downloaded archive");
+        assertFalse(Files.exists(install.resolveSibling("EVEFarm.update")), "the unpacked update");
+        assertEquals("old launcher", Files.readString(install.resolve("EVEFarm.exe")));
     }
 
     private Path appZip(Map<String, String> entries) throws IOException {
@@ -136,6 +155,97 @@ class UpdateInstallerTest {
         assertEquals("new jar", Files.readString(update.stagedDir().resolve("app").resolve("evefarm.jar")));
         assertEquals("old launcher", Files.readString(install.resolve("EVEFarm.exe")), "the running copy is untouched");
         assertTrue(Files.exists(temp.resolve("backups").resolve("evefarm-before-update-1.4.0.db")));
+    }
+
+    @Test
+    @Timeout(20)
+    void aDownloadThatStopsHalfwayFailsInsteadOfWaitingForever() throws Exception {
+        ReleaseInfo release = publish(appZip(NEW_APP), "signature");
+        server.createContext("/repo/releases/download/v1.4.0/" + ZIP_NAME, exchange -> {
+            exchange.sendResponseHeaders(200, release.assetSize());
+            exchange.getResponseBody().write(new byte[100]);
+            exchange.getResponseBody().flush();
+            try {
+                testOver.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        Path install = installedOldVersion();
+
+        assertThrows(HttpTimeoutException.class, () -> installer(AppLayout.WINDOWS, Duration.ofMillis(800))
+                .prepare(release, install, (step, done, total) -> {
+                }));
+
+        assertNothingWasLeftBehind(install);
+    }
+
+    @Test
+    void anUpdateCancelledAtAnyStepLeavesNothingBehind() throws Exception {
+        Path zip = appZip(NEW_APP);
+        ReleaseInfo release = publish(zip, ReleaseSignature.sign(privateKey, VERSION, zip));
+        Path install = installedOldVersion();
+
+        for (String cancelledAt : List.of("Downloading", "Checking the signature", "Unpacking",
+                "Backing up your data")) {
+            List<String> steps = new ArrayList<>();
+            assertThrows(CancellationException.class, () -> installer().prepare(release, install,
+                    (step, done, total) -> {
+                        steps.add(step);
+                        if (step.equals(cancelledAt)) {
+                            throw new CancellationException();
+                        }
+                    }), cancelledAt);
+
+            assertEquals(cancelledAt, steps.getLast());
+            assertNothingWasLeftBehind(install);
+        }
+        assertFalse(Files.exists(temp.resolve("backups").resolve("evefarm-before-update-1.4.0.db")));
+    }
+
+    @Test
+    void anUpdateCancelledAfterItWasPreparedIsRemoved() throws Exception {
+        Path zip = appZip(NEW_APP);
+        ReleaseInfo release = publish(zip, ReleaseSignature.sign(privateKey, VERSION, zip));
+        Path install = installedOldVersion();
+        UpdateInstaller installer = installer();
+
+        for (boolean asAdministrator : new boolean[]{false, true}) {
+            installer.discard(installer.prepare(release, install, asAdministrator, (step, done, total) -> {
+            }));
+
+            assertNothingWasLeftBehind(install);
+        }
+    }
+
+    @Test
+    void aDownloadLargerThanTheReleaseSaysIsRefused() throws Exception {
+        Path zip = appZip(NEW_APP);
+        ReleaseInfo signed = publish(zip, ReleaseSignature.sign(privateKey, VERSION, zip));
+        ReleaseInfo smaller = new ReleaseInfo(VERSION, "", "", ZIP_NAME, signed.assetUrl(), signed.assetSize() - 1,
+                signed.signatureUrl());
+        Path install = installedOldVersion();
+
+        IOException error = assertThrows(IOException.class,
+                () -> installer().prepare(smaller, install, (step, done, total) -> {
+                }));
+
+        assertTrue(error.getMessage().contains("larger than the release says"), error.getMessage());
+        assertNothingWasLeftBehind(install);
+    }
+
+    @Test
+    void aMissingDownloadIsReportedWithItsStatus() throws Exception {
+        ReleaseInfo release = publish(appZip(NEW_APP), "signature");
+        served.clear();
+        Path install = installedOldVersion();
+
+        IOException error = assertThrows(IOException.class,
+                () -> installer().prepare(release, install, (step, done, total) -> {
+                }));
+
+        assertEquals("Download failed: HTTP 404", error.getMessage());
+        assertNothingWasLeftBehind(install);
     }
 
     @Test
@@ -314,7 +424,7 @@ class UpdateInstallerTest {
 
         assertThrows(SecurityException.class, () -> installer().prepare(release, install, (s, d, t) -> {
         }));
-        assertFalse(Files.exists(install.resolveSibling("EVEFarm.update")));
+        assertNothingWasLeftBehind(install);
     }
 
     @Test
@@ -476,6 +586,6 @@ class UpdateInstallerTest {
                 }));
 
         assertTrue(error.getMessage().contains("bin/EVEFarm"));
-        assertFalse(Files.exists(install.resolveSibling("EVEFarm.update")));
+        assertNothingWasLeftBehind(install);
     }
 }

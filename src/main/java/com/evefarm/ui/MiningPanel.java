@@ -50,7 +50,8 @@ public final class MiningPanel extends TabPanel {
     private final JComboBox<MiningService.Period> periodCombo = new JComboBox<>(MiningService.Period.values());
     private final JComboBox<MiningService.Valuation> valuationCombo =
             new JComboBox<>(MiningService.Valuation.values());
-    private final JSpinner rateSpinner = new JSpinner(new SpinnerNumberModel(MiningService.DEFAULT_REFINE_RATE, 0.0, 100.0, 0.1));
+    private final JSpinner rateSpinner =
+            Inputs.decimal(new SpinnerNumberModel(MiningService.DEFAULT_REFINE_RATE, 0.0, 100.0, 0.1));
     private final JLabel rateLabel = new JLabel("Refining yield (%):");
     private final JLabel overallLabel = new JLabel(" ");
     private final JComboBox<MiningStats.GroupBy> groupByCombo = new JComboBox<>(MiningStats.GroupBy.values());

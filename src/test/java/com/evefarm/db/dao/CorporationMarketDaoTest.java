@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -68,6 +69,29 @@ class CorporationMarketDaoTest {
         assertEquals(List.of(), dao.listOrderRows(false));
         assertEquals(MarketOrderRow.CLOSED, dao.listOrderRows(true).getFirst().state());
         assertEquals(0, dao.sellOrdersValue(CORPORATION), 1e-9);
+    }
+
+    private static ContractEntry contract(long contractId, String type, String status, Double collateral, Double price,
+                                          Double reward, String expires) {
+        return new ContractEntry(contractId, type, status, "", collateral, price, reward, 10.0,
+                "2026-10-27T10:00:00Z", expires, null, true, 90, null, null, 60003760L, 60003760L);
+    }
+
+    @Test
+    void contractsThatEveNoLongerListsAreClosedAndDontCount() {
+        ContractEntry open = contract(9, "item_exchange", "outstanding", null, 40.0, null, "2026-12-11T10:00:00Z");
+        dao.saveContracts(CORPORATION, List.of(open,
+                contract(7, "item_exchange", "outstanding", null, 1_000.0, null, "2026-11-24T10:00:00Z"),
+                contract(8, "courier", "in_progress", 700.0, null, 5.0, "2026-11-10T10:00:00Z")));
+        assertEquals(1_045, dao.contractsValue(CORPORATION), 1e-9);
+        assertEquals(700, dao.contractCollateralValue(CORPORATION), 1e-9);
+
+        dao.saveContracts(CORPORATION, List.of(open));
+
+        assertEquals(40, dao.contractsValue(CORPORATION), 1e-9);
+        assertEquals(0, dao.contractCollateralValue(CORPORATION), 1e-9);
+        assertEquals(Map.of(7L, "expired", 8L, "closed", 9L, "outstanding"), dao.listContractRows().stream()
+                .collect(Collectors.toMap(ContractRow::contractId, ContractRow::status)));
     }
 
     @Test

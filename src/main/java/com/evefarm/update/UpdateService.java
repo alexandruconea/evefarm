@@ -2,12 +2,12 @@ package com.evefarm.update;
 
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.util.AppInfo;
+import com.evefarm.util.Http;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -20,14 +20,11 @@ public final class UpdateService {
     public static final String LATEST_RELEASE_API =
             "https://api.github.com/repos/" + AppInfo.REPOSITORY + "/releases/latest";
     private static final Pattern VERSION_FORMAT = Pattern.compile("\\d{1,5}(\\.\\d{1,5}){0,3}");
+    private static final Duration SILENCE_LIMIT = Duration.ofSeconds(20);
 
     private final SettingsDao settingsDao;
     private final String latestReleaseApi;
     private final AppLayout layout;
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(10))
-            .followRedirects(HttpClient.Redirect.NORMAL)
-            .build();
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public UpdateService(SettingsDao settingsDao) {
@@ -42,7 +39,6 @@ public final class UpdateService {
 
     public Optional<ReleaseInfo> findNewerRelease(String currentVersion) throws IOException {
         HttpRequest request = HttpRequest.newBuilder(URI.create(latestReleaseApi))
-                .timeout(Duration.ofSeconds(20))
                 .header("Accept", "application/vnd.github+json")
                 .header("X-GitHub-Api-Version", "2022-11-28")
                 .header("User-Agent", AppInfo.userAgent())
@@ -50,7 +46,8 @@ public final class UpdateService {
                 .build();
         HttpResponse<String> response;
         try {
-            response = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            response = Http.FOLLOWING_REDIRECTS.send(request,
+                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8), SILENCE_LIMIT);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IOException("Interrupted while checking for updates", e);

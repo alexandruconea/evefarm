@@ -3,12 +3,12 @@ package com.evefarm.esi;
 import com.evefarm.esi.dto.FuzzworkAggregateDto;
 import com.evefarm.esi.dto.FuzzworkBlueprintDto;
 import com.evefarm.util.Chunks;
+import com.evefarm.util.Http;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -30,9 +30,6 @@ public final class FuzzworkApi {
     private static final int JITA_4_4_STATION_ID = 60003760;
     private static final int BATCH_SIZE = 200;
 
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(10))
-            .build();
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public Map<Integer, FuzzworkAggregateDto> fetchAggregates(List<Integer> typeIds) {
@@ -106,13 +103,13 @@ public final class FuzzworkApi {
         }
     }
 
-    private HttpResponse<String> get(String url, Duration timeout) throws IOException, InterruptedException {
+    private static HttpResponse<String> get(String url, Duration silenceLimit)
+            throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(url))
-                .timeout(timeout)
                 .header("User-Agent", EsiConfig.USER_AGENT)
                 .GET()
                 .build();
-        return httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        return Http.DIRECT.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8), silenceLimit);
     }
 }

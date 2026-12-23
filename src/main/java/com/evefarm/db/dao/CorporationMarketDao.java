@@ -155,6 +155,11 @@ public final class CorporationMarketDao {
     }
 
     public void saveContracts(long corporationId, List<ContractEntry> entries) {
+        String closeSql = """
+                UPDATE corporation_contract
+                SET status = CASE WHEN status = 'outstanding' AND date_expired < ? THEN 'expired' ELSE 'closed' END
+                WHERE corporation_id = ? AND status IN ('outstanding', 'in_progress')
+                """;
         String sql = """
                 INSERT INTO corporation_contract(
                   corporation_id, contract_id, type, status, title, collateral, price, reward, volume,
@@ -170,7 +175,13 @@ public final class CorporationMarketDao {
                   acceptor_id = excluded.acceptor_id, start_location_id = excluded.start_location_id,
                   end_location_id = excluded.end_location_id, for_corporation = excluded.for_corporation
                 """;
+        String now = clock.instant().toString();
         database.transaction("Failed to save the contracts of corporation " + corporationId, connection -> {
+            try (PreparedStatement close = connection.prepareStatement(closeSql)) {
+                close.setString(1, now);
+                close.setLong(2, corporationId);
+                close.executeUpdate();
+            }
             try (PreparedStatement ps = connection.prepareStatement(sql)) {
                 for (ContractEntry entry : entries) {
                     ps.setLong(1, corporationId);

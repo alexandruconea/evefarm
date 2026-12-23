@@ -4,13 +4,11 @@ import com.evefarm.db.dao.SavedFilterDao;
 import com.evefarm.ui.ComboSizing;
 import com.evefarm.ui.Icons;
 import com.evefarm.ui.Inputs;
-import com.evefarm.ui.column.Isk;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
-import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -26,7 +24,6 @@ import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 public final class FilterBarPanel extends JPanel {
 
@@ -195,23 +192,25 @@ public final class FilterBarPanel extends JPanel {
 
     public RowFilter<Object, Object> buildRowFilter() {
         List<FilterCondition> active = activeConditions();
-        FilterCondition search = searchField.getText().isBlank() ? null : search(searchField.getText());
+        ConditionMatcher search = searchField.getText().isBlank() ? null
+                : new ConditionMatcher(search(searchField.getText()), columnNames);
         if (active.isEmpty() && search == null) {
             return null;
         }
+        List<ConditionMatcher> matchers = active.stream()
+                .map(condition -> new ConditionMatcher(condition, columnNames)).toList();
         return new RowFilter<>() {
             @Override
             public boolean include(Entry<?, ?> entry) {
-                if (search != null && !matches(entry, search, columnNames)) {
+                if (search != null && !search.matches(entry)) {
                     return false;
                 }
                 boolean result = true;
-                for (int i = 0; i < active.size(); i++) {
-                    FilterCondition condition = active.get(i);
-                    boolean matches = matches(entry, condition, columnNames);
+                for (int i = 0; i < matchers.size(); i++) {
+                    boolean matches = matchers.get(i).matches(entry);
                     if (i == 0) {
                         result = matches;
-                    } else if (condition.getLogicOp() == FilterCondition.LogicOp.OR) {
+                    } else if (active.get(i).getLogicOp() == FilterCondition.LogicOp.OR) {
                         result = result || matches;
                     } else {
                         result = result && matches;
@@ -220,68 +219,6 @@ public final class FilterBarPanel extends JPanel {
                 return result;
             }
         };
-    }
-
-    static boolean matches(RowFilter.Entry<?, ?> entry, FilterCondition condition, List<String> columnNames) {
-        if (FilterCondition.ALL_COLUMNS.equals(condition.getColumn())) {
-            boolean negated = condition.getOperator() == FilterCondition.Operator.NOT_EQUALS;
-            for (int col = 0; col < entry.getValueCount(); col++) {
-                if (matchesCell(entry.getValue(col), condition) != negated) {
-                    return !negated;
-                }
-            }
-            return negated;
-        }
-        int col = columnNames.indexOf(condition.getColumn());
-        if (col < 0) {
-            return true;
-        }
-        return matchesCell(entry.getValue(col), condition);
-    }
-
-    static String cellText(Object cellValue) {
-        return cellValue == null || cellValue instanceof Icon ? "" : cellValue.toString();
-    }
-
-    private static boolean matchesCell(Object cellValue, FilterCondition condition) {
-        String text = cellText(cellValue);
-        String needle = condition.getValue();
-        return switch (condition.getOperator()) {
-            case CONTAINS -> text.toLowerCase(Locale.ROOT).contains(needle.toLowerCase(Locale.ROOT));
-            case NOT_EQUALS -> !(text.equalsIgnoreCase(needle) || compareNumeric(cellValue, needle) == 0);
-            case STARTS_WITH -> text.toLowerCase(Locale.ROOT).startsWith(needle.toLowerCase(Locale.ROOT));
-            case ENDS_WITH -> text.toLowerCase(Locale.ROOT).endsWith(needle.toLowerCase(Locale.ROOT));
-            case EQUALS -> text.equalsIgnoreCase(needle) || compareNumeric(cellValue, needle) == 0;
-            case GREATER_THAN -> compareNumeric(cellValue, needle) > 0;
-            case LESS_THAN -> compareNumeric(cellValue, needle) < 0;
-        };
-    }
-
-    private static int compareNumeric(Object cellValue, String needle) {
-        Double cellNumber = toNumber(cellValue);
-        Double needleNumber = toNumber(needle);
-        if (cellNumber != null && needleNumber != null) {
-            return Double.compare(cellNumber, needleNumber);
-        }
-        return cellText(cellValue).compareToIgnoreCase(needle);
-    }
-
-    private static Double toNumber(Object value) {
-        if (value instanceof Isk isk && isk.isEmpty()) {
-            return null;
-        }
-        if (value instanceof Number number) {
-            return number.doubleValue();
-        }
-        String text = cellText(value).replaceAll("[^0-9.\\-]", "");
-        if (text.isBlank() || "-".equals(text) || ".".equals(text)) {
-            return null;
-        }
-        try {
-            return Double.parseDouble(text);
-        } catch (NumberFormatException e) {
-            return null;
-        }
     }
 
     private void saveCurrentFilter() {

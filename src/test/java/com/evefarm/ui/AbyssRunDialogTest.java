@@ -27,6 +27,14 @@ class AbyssRunDialogTest {
     }
 
     @Test
+    void aCommaMayStandForTheDecimalPoint() {
+        assertEquals(12_500_000.0, AbyssRunDialog.parseIsk("12,5m"));
+        assertEquals(9_500.5, AbyssRunDialog.parseIsk("9.500,50"));
+        assertEquals(9_500.5, AbyssRunDialog.parseIsk("9500,5 ISK"));
+        assertEquals(0.0, AbyssRunDialog.parseIsk("0,00"));
+    }
+
+    @Test
     void runTimesAreShownAsMinutesAndSeconds() {
         assertEquals("14:32", AbyssRunsTableModel.formatDuration(872));
         assertEquals("05:07", AbyssRunsTableModel.formatDuration(307));

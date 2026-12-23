@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -69,7 +68,7 @@ class ComboFilterTest {
 
         assertEquals(List.of("3:Caldari Navy"), seen);
         assertEquals(CORPORATIONS.size(), combo.getItemCount());
-        assertFalse(model(combo).filtering());
+        assertEquals("", model(combo).filter());
     }
 
     @Test
