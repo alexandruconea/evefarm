@@ -41,8 +41,8 @@ public final class LocationNameCacheService {
         this.locationCacheDao = locationCacheDao;
     }
 
-    public String resolveLocation(long locationId, String ownerAccessToken) {
-        Optional<String> cached = locationCacheDao.findName(locationId);
+    String resolveLocation(long locationId, long characterId, String accessToken) {
+        Optional<String> cached = locationCacheDao.findName(locationId, characterId);
         if (cached.isPresent()) {
             return cached.get();
         }
@@ -52,16 +52,16 @@ public final class LocationNameCacheService {
             return "Asset Safety";
         }
         if (locationId >= STRUCTURE_ID_THRESHOLD) {
-            return resolveStructure(locationId, ownerAccessToken);
+            return resolveStructure(locationId, characterId, accessToken);
         }
         if (locationId >= FIRST_SOLAR_SYSTEM_ID && locationId < END_SOLAR_SYSTEM_IDS) {
             return resolveSolarSystem(locationId);
         }
-        return resolveStation(locationId, ownerAccessToken);
+        return resolveStation(locationId, characterId, accessToken);
     }
 
-    public void resolveLocations(Collection<Long> locationIds, String ownerAccessToken) {
-        Set<Long> cached = locationCacheDao.findExistingIds(locationIds);
+    public void resolveLocations(Collection<Long> locationIds, long characterId, String accessToken) {
+        Set<Long> cached = locationCacheDao.findExistingIds(locationIds, characterId);
         List<Long> missing = locationIds.stream()
                 .distinct()
                 .filter(id -> !cached.contains(id))
@@ -70,19 +70,19 @@ public final class LocationNameCacheService {
             return;
         }
         List<CompletableFuture<Void>> futures = missing.stream()
-                .map(id -> CompletableFuture.runAsync(() -> resolveLocation(id, ownerAccessToken), executor))
+                .map(id -> CompletableFuture.runAsync(() -> resolveLocation(id, characterId, accessToken), executor))
                 .toList();
         CompletableFuture.allOf(futures.toArray(new CompletableFuture<?>[0])).join();
     }
 
-    private String resolveStation(long locationId, String ownerAccessToken) {
+    private String resolveStation(long locationId, long characterId, String accessToken) {
         try {
             StationDto station = universeApi.getStation(locationId);
             locationCacheDao.upsert(locationId, station.name(), "station", station.systemId());
             return station.name();
         } catch (EsiException e) {
             if (e.statusCode() == 404 && locationId >= MIN_POTENTIAL_STRUCTURE_ID) {
-                return resolveStructure(locationId, ownerAccessToken);
+                return resolveStructure(locationId, characterId, accessToken);
             }
             if (e.statusCode() == 400 || e.statusCode() == 404) {
                 return cacheUnknown(locationId, "Unknown Location #" + locationId);
@@ -93,14 +93,19 @@ public final class LocationNameCacheService {
         }
     }
 
-    private String resolveStructure(long locationId, String ownerAccessToken) {
+    private String resolveStructure(long locationId, long characterId, String accessToken) {
         try {
-            StructureDto structure = universeApi.getStructure(locationId, ownerAccessToken);
+            StructureDto structure = universeApi.getStructure(locationId, accessToken);
             locationCacheDao.upsert(locationId, structure.name(), "structure", structure.solarSystemId());
             return structure.name();
         } catch (EsiException e) {
-            if (e.statusCode() == 400 || e.statusCode() == 403 || e.statusCode() == 404) {
-                return cacheUnknown(locationId, "Unknown Structure #" + locationId);
+            String unknown = "Unknown Structure #" + locationId;
+            if (e.statusCode() == 403) {
+                locationCacheDao.saveRefused(locationId, characterId, unknown);
+                return unknown;
+            }
+            if (e.statusCode() == 400 || e.statusCode() == 404) {
+                return cacheUnknown(locationId, unknown);
             }
             return transientFailure("structure", locationId, e);
         } catch (Exception e) {

@@ -77,6 +77,11 @@ public final class LpProductionPanel extends TabPanel {
         }));
     }
 
+    @Override
+    void onOpenedAtStart() {
+        onShown();
+    }
+
     public void onShown() {
         BackgroundLoader.load(generation, () -> new Loaded(appContext.loyaltyPointService.gains(),
                         appContext.loyaltyPointService.firstRecorded(), appContext.loyaltyPointService.checks(),

@@ -80,7 +80,8 @@ public final class MigrationRunner {
             "db/migrations/V55__corporation_snapshots.sql",
             "db/migrations/V56__industry_meta_group.sql",
             "db/migrations/V57__industry_type_ids.sql",
-            "db/migrations/V58__kills_in_the_same_second.sql"
+            "db/migrations/V58__kills_in_the_same_second.sql",
+            "db/migrations/V59__location_refusals.sql"
     );
 
     public static void run(Database database) {

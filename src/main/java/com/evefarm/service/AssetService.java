@@ -8,7 +8,6 @@ import com.evefarm.esi.dto.AssetDto;
 import com.evefarm.esi.dto.AssetNameDto;
 import com.evefarm.model.AssetEntry;
 import com.evefarm.model.AssetRow;
-import com.evefarm.util.Chunks;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -51,7 +50,7 @@ public final class AssetService {
         List<AssetDto> assets = distinct(assetsApi.listAssets(characterId, accessToken));
         Map<Long, String> customNames = fetchCustomNames("character " + characterId, assets,
                 ids -> assetsApi.resolveNames(characterId, accessToken, ids), () -> assetDao.findNames(characterId));
-        List<AssetEntry> entries = entries(assets, customNames, accessToken);
+        List<AssetEntry> entries = entries(assets, customNames, characterId, accessToken);
         assetDao.replaceForCharacter(characterId, entries);
         return entries.stream().mapToDouble(AssetEntry::totalValue).sum();
     }
@@ -63,7 +62,8 @@ public final class AssetService {
                 .values());
     }
 
-    List<AssetEntry> entries(List<AssetDto> assets, Map<Long, String> customNames, String accessToken) {
+    List<AssetEntry> entries(List<AssetDto> assets, Map<Long, String> customNames, long characterId,
+                             String accessToken) {
         Set<Integer> distinctTypeIds = assets.stream().map(AssetDto::typeId).collect(Collectors.toSet());
         typeNameCacheService.resolveTypes(distinctTypeIds);
 
@@ -79,7 +79,7 @@ public final class AssetService {
         }
 
         Set<Long> topLevelLocationIds = new HashSet<>(topLevelLocationByItemId.values());
-        locationNameCacheService.resolveLocations(topLevelLocationIds, accessToken);
+        locationNameCacheService.resolveLocations(topLevelLocationIds, characterId, accessToken);
 
         Map<Integer, Double> unitPrices = priceService.getUnitPrices();
 
@@ -153,12 +153,13 @@ public final class AssetService {
             return Map.of();
         }
         try {
+            IdLookup.Answer<AssetNameDto> answer = IdLookup.skippingInvalidIds(singletonIds, lookup);
             Map<Long, String> names = new HashMap<>();
-            for (List<Long> batch : Chunks.of(singletonIds, 1000)) {
-                for (AssetNameDto dto : IdLookup.skippingInvalidIds(batch, lookup)) {
-                    names.put(dto.itemId(), dto.name());
-                }
+            if (!answer.notAsked().isEmpty()) {
+                names.putAll(namesReadLastTime.get());
+                names.keySet().retainAll(answer.notAsked());
             }
+            answer.found().forEach(dto -> names.put(dto.itemId(), dto.name()));
             return names;
         } catch (Exception e) {
             LOG.log(Level.WARNING, "Failed to resolve custom asset names for " + owner

@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntToDoubleFunction;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -67,6 +68,40 @@ class ForecastTest {
 
         assertEquals(BILLION, projection.pace().perDay(), 0.1 * BILLION,
                 "the middle of the slopes ignores the one day the wallet dropped");
+    }
+
+    private static List<Point> earning(int days, IntToDoubleFunction perDay) {
+        List<Point> points = new ArrayList<>();
+        double total = 10 * BILLION;
+        points.add(new Point(NOW.minus(Duration.ofDays(days)), total));
+        for (int day = 0; day < days; day++) {
+            total += perDay.applyAsDouble(day);
+            points.add(new Point(NOW.minus(Duration.ofDays(days - 1 - day)), total));
+        }
+        return points;
+    }
+
+    private static double usual(int day) {
+        return (day % 3 == 0 ? 0.8 : day % 3 == 1 ? 1.0 : 1.2) * BILLION;
+    }
+
+    @Test
+    void oneBigSaleOrPurchaseCountsOnlyAsMuchAsABusyDay() {
+        for (double big : new double[]{200 * BILLION, -200 * BILLION}) {
+            Projection projection = project(earning(15, day -> usual(day) + (day == 6 ? big : 0)), List.of());
+
+            assertEquals(BILLION, projection.pace().perDay(), 0.2 * BILLION);
+            assertEquals(projection.expected(), projection.high(), 25 * BILLION, "nor does it widen the band");
+            assertEquals(projection.expected(), projection.low(), 25 * BILLION);
+        }
+    }
+
+    @Test
+    void bigSalesThatKeepComingBackAreIncome() {
+        Projection projection = project(earning(28, day -> usual(day)
+                + (day % 7 == 3 || day % 7 == 6 ? 6 * BILLION : 0)), List.of());
+
+        assertEquals(BILLION + 12 * BILLION / 7, projection.pace().perDay(), 0.02 * BILLION);
     }
 
     @Test

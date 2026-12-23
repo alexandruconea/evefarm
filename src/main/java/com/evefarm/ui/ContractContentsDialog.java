@@ -18,13 +18,13 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import java.awt.BorderLayout;
-import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
@@ -47,7 +47,7 @@ final class ContractContentsDialog extends JDialog {
     private final JLabel includedTotal = new JLabel(" ");
     private final JLabel askedTotal = new JLabel(" ");
     private final JLabel status = new JLabel("Loading the contract's items from EVE...");
-    private final JPanel askedSection = new JPanel(new BorderLayout(0, 4));
+    private final JPanel askedSection;
 
     ContractContentsDialog(Window owner, AppContext appContext, ContractRow contract) {
         super(owner, "Contract - " + describe(contract), ModalityType.MODELESS);
@@ -57,6 +57,7 @@ final class ContractContentsDialog extends JDialog {
         this.askedModel = itemsModel(appContext.itemIconService);
         this.includedTable = new JTable(includedModel);
         this.askedTable = new JTable(askedModel);
+        this.askedSection = section("Items asked for in return", askedTable, "contractItemsAsked", askedTotal);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         buildUi();
         pack();
@@ -72,20 +73,13 @@ final class ContractContentsDialog extends JDialog {
     }
 
     private void buildUi() {
-        JPanel content = new JPanel();
-        content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
-        content.setBorder(BorderFactory.createEmptyBorder(12, 12, 6, 12));
-        content.add(details());
-        content.add(section("Items in this contract", includedTable, "contractItemsIncluded", includedTotal));
-        askedSection.add(sectionTitle("Items asked for in return"), BorderLayout.NORTH);
-        askedSection.add(scroll(askedTable, "contractItemsAsked"), BorderLayout.CENTER);
-        askedSection.add(askedTotal, BorderLayout.SOUTH);
         askedSection.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
         askedSection.setVisible(false);
-        content.add(askedSection);
         status.setBorder(BorderFactory.createEmptyBorder(8, 0, 0, 0));
-        status.setAlignmentX(Component.LEFT_ALIGNMENT);
-        content.add(status);
+        JPanel content = column(details(),
+                section("Items in this contract", includedTable, "contractItemsIncluded", includedTotal),
+                askedSection, status);
+        content.setBorder(BorderFactory.createEmptyBorder(12, 12, 6, 12));
 
         JButton close = new JButton("Close", Icons.CANCEL);
         close.addActionListener(e -> dispose());
@@ -95,6 +89,16 @@ final class ContractContentsDialog extends JDialog {
         setLayout(new BorderLayout());
         add(content, BorderLayout.CENTER);
         add(buttons, BorderLayout.SOUTH);
+    }
+
+    static JPanel column(JComponent... parts) {
+        JPanel column = new JPanel();
+        column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
+        for (JComponent part : parts) {
+            part.setAlignmentX(LEFT_ALIGNMENT);
+            column.add(part);
+        }
+        return column;
     }
 
     private JPanel details() {
@@ -124,7 +128,6 @@ final class ContractContentsDialog extends JDialog {
                 return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
             }
         };
-        panel.setAlignmentX(Component.LEFT_ALIGNMENT);
         panel.setBorder(BorderFactory.createEmptyBorder(0, 0, 10, 0));
         GridBagConstraints c = new GridBagConstraints();
         c.anchor = GridBagConstraints.WEST;
@@ -162,7 +165,6 @@ final class ContractContentsDialog extends JDialog {
 
     private JPanel section(String title, JTable table, String widthKey, JLabel total) {
         JPanel panel = new JPanel(new BorderLayout(0, 4));
-        panel.setAlignmentX(Component.LEFT_ALIGNMENT);
         panel.add(sectionTitle(title), BorderLayout.NORTH);
         panel.add(scroll(table, widthKey), BorderLayout.CENTER);
         panel.add(total, BorderLayout.SOUTH);

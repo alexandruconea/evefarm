@@ -45,8 +45,11 @@ public final class ColumnVisibilitySupport<T> {
     }
 
     private void applyPersistedOrDefaultState() {
-        List<String> keys = dao.find(panelKey).orElseGet(this::defaultKeys);
-        applyState(keys);
+        applyState(dao.find(panelKey).filter(this::showsAnyColumn).orElseGet(this::defaultKeys));
+    }
+
+    private boolean showsAnyColumn(List<String> keys) {
+        return model.columns().stream().anyMatch(column -> keys.contains(column.key()));
     }
 
     private List<String> defaultKeys() {

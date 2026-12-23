@@ -59,6 +59,10 @@ public final class CorporationService {
     }
 
     record Reader(EveCharacter character, CorporationAccess access, String accessToken) {
+
+        long characterId() {
+            return character.characterId();
+        }
     }
 
     @FunctionalInterface
@@ -157,36 +161,37 @@ public final class CorporationService {
             corporationDao.saveCorporation(corporation);
             readerFor(readers, CorporationAccess::readsWallets, OAuthConfig.CORPORATION_WALLETS_SCOPE).ifPresent(
                     reader -> attempt(failures, corporation, "wallets",
-                            () -> refreshWallets(corporationId, reader.accessToken())));
+                            () -> refreshWallets(corporationId, reader)));
             readerFor(readers, CorporationAccess::readsAssets, OAuthConfig.CORPORATION_ASSETS_SCOPE).ifPresent(
                     reader -> attempt(failures, corporation, "assets", () -> {
                         if (has(reader, OAuthConfig.CORPORATION_DIVISIONS_SCOPE)) {
-                            refreshDivisions(corporationId, reader.accessToken());
+                            refreshDivisions(corporationId, reader);
                         }
-                        refreshAssets(corporationId, reader.accessToken());
+                        refreshAssets(corporationId, reader);
                     }));
             readerFor(readers, CorporationAccess::readsOrders, OAuthConfig.CORPORATION_ORDERS_SCOPE).ifPresent(
                     reader -> attempt(failures, corporation, "market orders",
-                            () -> refreshOrders(corporationId, reader.accessToken())));
+                            () -> refreshOrders(corporationId, reader)));
             readerFor(readers, access -> true, OAuthConfig.CORPORATION_CONTRACTS_SCOPE).ifPresent(
                     reader -> attempt(failures, corporation, "contracts",
-                            () -> refreshContracts(corporationId, reader.accessToken())));
+                            () -> refreshContracts(corporationId, reader)));
             readerFor(readers, CorporationAccess::readsJobs, OAuthConfig.CORPORATION_JOBS_SCOPE).ifPresent(
                     reader -> attempt(failures, corporation, "industry jobs",
-                            () -> refreshJobs(corporationId, reader.accessToken())));
+                            () -> refreshJobs(corporationId, reader)));
             readerFor(readers, CorporationAccess::readsAssets, OAuthConfig.CORPORATION_BLUEPRINTS_SCOPE).ifPresent(
                     reader -> attempt(failures, corporation, "blueprints",
-                            () -> refreshBlueprints(corporationId, reader.accessToken())));
+                            () -> refreshBlueprints(corporationId, reader)));
         });
     }
 
-    private void refreshOrders(long corporationId, String token) {
-        List<MarketOrderDto> active = corporationApi.orders(corporationId, token);
-        List<MarketOrderDto> history = corporationApi.orderHistory(corporationId, token);
+    private void refreshOrders(long corporationId, Reader reader) {
+        List<MarketOrderDto> active = corporationApi.orders(corporationId, reader.accessToken());
+        List<MarketOrderDto> history = corporationApi.orderHistory(corporationId, reader.accessToken());
         List<MarketOrderDto> all = Stream.concat(active.stream(), history.stream()).toList();
         typeNameCacheService.resolveTypes(all.stream().map(MarketOrderDto::typeId).collect(Collectors.toSet()));
         locationNameCacheService.resolveLocations(
-                all.stream().map(MarketOrderDto::locationId).collect(Collectors.toSet()), token);
+                all.stream().map(MarketOrderDto::locationId).collect(Collectors.toSet()), reader.characterId(),
+                reader.accessToken());
         List<CorporationMarketDao.Order> orders = new ArrayList<>(all.size());
         active.forEach(order -> orders.add(new CorporationMarketDao.Order(
                 MarketOrderService.entry(order, MarketOrderRow.ACTIVE), order.walletDivision())));
@@ -196,17 +201,19 @@ public final class CorporationService {
         marketDao.saveOrders(corporationId, orders);
     }
 
-    private void refreshContracts(long corporationId, String token) {
-        List<ContractDto> contracts = corporationApi.contracts(corporationId, token);
+    private void refreshContracts(long corporationId, Reader reader) {
+        List<ContractDto> contracts = corporationApi.contracts(corporationId, reader.accessToken());
         entityNameCacheService.resolveEntities(ContractService.parties(contracts));
-        locationNameCacheService.resolveLocations(ContractService.locations(contracts), token);
+        locationNameCacheService.resolveLocations(ContractService.locations(contracts), reader.characterId(),
+                reader.accessToken());
         marketDao.saveContracts(corporationId, contracts.stream().map(ContractService::entry).toList());
     }
 
-    private void refreshJobs(long corporationId, String token) {
-        List<IndustryJobDto> jobs = corporationApi.industryJobs(corporationId, token);
+    private void refreshJobs(long corporationId, Reader reader) {
+        List<IndustryJobDto> jobs = corporationApi.industryJobs(corporationId, reader.accessToken());
         typeNameCacheService.resolveTypes(IndustryJobService.typeIds(jobs));
-        locationNameCacheService.resolveLocations(IndustryJobService.facilityIds(jobs), token);
+        locationNameCacheService.resolveLocations(IndustryJobService.facilityIds(jobs), reader.characterId(),
+                reader.accessToken());
         entityNameCacheService.resolveEntities(jobs.stream().map(IndustryJobDto::installerId)
                 .filter(Objects::nonNull).collect(Collectors.toSet()));
         industryDao.saveJobs(corporationId, jobs.stream()
@@ -214,8 +221,8 @@ public final class CorporationService {
                 .toList());
     }
 
-    private void refreshBlueprints(long corporationId, String token) {
-        List<BlueprintDto> blueprints = corporationApi.blueprints(corporationId, token);
+    private void refreshBlueprints(long corporationId, Reader reader) {
+        List<BlueprintDto> blueprints = corporationApi.blueprints(corporationId, reader.accessToken());
         typeNameCacheService.resolveTypes(blueprints.stream().map(BlueprintDto::typeId).collect(Collectors.toSet()));
         industryDao.replaceBlueprints(corporationId, blueprints.stream().map(BlueprintService::entry).toList());
     }
@@ -236,7 +243,8 @@ public final class CorporationService {
         }
     }
 
-    private void refreshWallets(long corporationId, String token) {
+    private void refreshWallets(long corporationId, Reader reader) {
+        String token = reader.accessToken();
         List<CorporationWalletDto> wallets = corporationApi.wallets(corporationId, token);
         Map<Integer, Double> balances = new LinkedHashMap<>();
         wallets.forEach(wallet -> balances.put(wallet.division(), wallet.balance()));
@@ -246,12 +254,13 @@ public final class CorporationService {
             entityNameCacheService.resolveEntities(JournalService.parties(journal));
             corporationDao.saveJournal(corporationId, wallet.division(), JournalService.entries(journal));
             corporationDao.saveTransactions(corporationId, wallet.division(), transactionService.prepare(
-                    corporationApi.transactions(corporationId, wallet.division(), token), token));
+                    corporationApi.transactions(corporationId, wallet.division(), token), reader.characterId(),
+                    token));
         }
     }
 
-    private void refreshDivisions(long corporationId, String token) {
-        CorporationDivisionsDto divisions = corporationApi.divisions(corporationId, token);
+    private void refreshDivisions(long corporationId, Reader reader) {
+        CorporationDivisionsDto divisions = corporationApi.divisions(corporationId, reader.accessToken());
         corporationDao.saveDivisions(corporationId, CorporationDao.HANGAR, names(divisions.hangar()));
         corporationDao.saveDivisions(corporationId, CorporationDao.WALLET, names(divisions.wallet()));
     }
@@ -264,12 +273,13 @@ public final class CorporationService {
         return names;
     }
 
-    private void refreshAssets(long corporationId, String token) {
+    private void refreshAssets(long corporationId, Reader reader) {
+        String token = reader.accessToken();
         List<AssetDto> assets = AssetService.distinct(corporationApi.assets(corporationId, token));
         Map<Long, String> customNames = AssetService.fetchCustomNames("corporation " + corporationId, assets,
                 ids -> corporationApi.assetNames(corporationId, token, ids),
                 () -> corporationDao.assetNames(corporationId));
-        List<AssetEntry> entries = assetService.entries(assets, customNames, token);
+        List<AssetEntry> entries = assetService.entries(assets, customNames, reader.characterId(), token);
         corporationDao.replaceAssets(corporationId, entries);
     }
 

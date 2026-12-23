@@ -6,6 +6,7 @@ import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.CharacterDao;
 import com.evefarm.db.dao.MarketOrderDao;
 import com.evefarm.db.dao.OrderCompetitionDao;
+import com.evefarm.esi.EsiException;
 import com.evefarm.esi.MarketsApi;
 import com.evefarm.esi.dto.MarketOrderDto;
 import com.evefarm.model.EveCharacter;
@@ -24,10 +25,15 @@ import java.util.Map;
 import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.atMost;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -41,6 +47,7 @@ class MarketWatchServiceTest {
     private static final long AMARR = 60008494L;
     private static final long FORGE = 10000002L;
     private static final int TRITANIUM = 34;
+    private static final int PYERITE = 35;
     private static final Instant NOW = Instant.parse("2026-10-09T12:00:00Z");
 
     private final AuthService auth = mock(AuthService.class);
@@ -68,7 +75,11 @@ class MarketWatchServiceTest {
     }
 
     private static MarketOrderDto order(long orderId, boolean buy, double price, long location) {
-        return new MarketOrderDto(orderId, TRITANIUM, 100, 100, price, buy, null, null, location, null, 90, "station",
+        return order(orderId, TRITANIUM, buy, price, location);
+    }
+
+    private static MarketOrderDto order(long orderId, int typeId, boolean buy, double price, long location) {
+        return new MarketOrderDto(orderId, typeId, 100, 100, price, buy, null, null, location, null, 90, "station",
                 1L, FORGE, null, false, null);
     }
 
@@ -152,6 +163,61 @@ class MarketWatchServiceTest {
 
         assertTrue(later.check(List.of(character(PILOT))).isEmpty());
         assertTrue(later.latestResults().get(100L).outbid());
+    }
+
+    @Test
+    void anItemEveCantListDoesntCostTheOtherOrdersTheirCheck() {
+        MarketOrderDto tritanium = order(100, false, 10.0, JITA);
+        MarketOrderDto pyerite = order(101, PYERITE, false, 20.0, JITA);
+        when(markets.listCharacterOrders(PILOT, "token")).thenReturn(List.of(pyerite, tritanium));
+        when(markets.listRegionOrders(FORGE, PYERITE)).thenThrow(new EsiException(500, "{\"error\":\"oops\"}"));
+        when(markets.listRegionOrders(FORGE, TRITANIUM)).thenReturn(List.of(order(300, false, 9.5, JITA)));
+
+        Map<EveCharacter, List<MarketWatchService.Outbid>> outbid = watch(NOW).check(List.of(character(PILOT)));
+
+        assertEquals(List.of(new MarketWatchService.Outbid(tritanium, 9.5)), outbid.get(character(PILOT)));
+        assertEquals(Set.of(100L), watch(NOW).latestResults().keySet());
+    }
+
+    @Test
+    void anOrderWhoseItemCantBeListedKeepsItsLastResult() {
+        MarketOrderDto tritanium = order(100, false, 10.0, JITA);
+        MarketOrderDto pyerite = order(101, PYERITE, false, 20.0, JITA);
+        when(markets.listCharacterOrders(PILOT, "token")).thenReturn(List.of(pyerite, tritanium));
+        when(markets.listRegionOrders(FORGE, TRITANIUM)).thenReturn(List.of());
+        when(markets.listRegionOrders(FORGE, PYERITE)).thenReturn(List.of(order(300, PYERITE, false, 19.0, JITA)))
+                .thenThrow(new EsiException(500, "{\"error\":\"oops\"}"));
+        watch(NOW).check(List.of(character(PILOT)));
+
+        MarketWatchService later = watch(NOW.plus(Duration.ofMinutes(15)));
+        Map<EveCharacter, List<MarketWatchService.Outbid>> outbid = later.check(List.of(character(PILOT)));
+
+        assertEquals(List.of(new MarketWatchService.Outbid(pyerite, 19.0)), outbid.get(character(PILOT)),
+                "it is still outbid, so it isn't announced again once the item can be listed");
+        assertEquals(new OrderCompetition(101, 19.0, true, NOW), later.latestResults().get(101L));
+        assertEquals(NOW.plus(Duration.ofMinutes(15)), later.latestResults().get(100L).checkedAt());
+
+        MarketOrderDto cheaper = order(101, PYERITE, false, 18.9, JITA);
+        when(markets.listCharacterOrders(PILOT, "token")).thenReturn(List.of(cheaper, tritanium));
+        assertEquals(List.of(), later.check(List.of(character(PILOT))).get(character(PILOT)),
+                "a new price is compared with the last known one");
+    }
+
+    @Test
+    void whenEveCantListAnythingEveryLastResultIsKept() {
+        List<MarketOrderDto> orders = IntStream.range(0, 40)
+                .mapToObj(i -> order(100 + i, 1_000 + i, false, 10.0, JITA)).toList();
+        when(markets.listCharacterOrders(PILOT, "token")).thenReturn(orders);
+        when(markets.listRegionOrders(anyLong(), anyInt())).thenReturn(List.of());
+        watch(NOW).check(List.of(character(PILOT)));
+        clearInvocations(markets);
+        when(markets.listRegionOrders(anyLong(), anyInt())).thenThrow(new EsiException(503, "down"));
+
+        MarketWatchService later = watch(NOW.plus(Duration.ofMinutes(15)));
+
+        assertTrue(later.check(List.of(character(PILOT))).isEmpty());
+        assertEquals(40, later.latestResults().size());
+        verify(markets, atMost(10)).listRegionOrders(anyLong(), anyInt());
     }
 
     @Test

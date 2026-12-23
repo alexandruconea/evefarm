@@ -14,6 +14,9 @@ abstract class TabPanel extends JPanel {
 
     abstract void onShown();
 
+    void onOpenedAtStart() {
+    }
+
     void refreshCharacterFilter() {
     }
 

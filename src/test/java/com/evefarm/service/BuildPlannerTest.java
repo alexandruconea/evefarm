@@ -49,17 +49,17 @@ class BuildPlannerTest {
 
     private static Setup setup(Map<Integer, IndustryActivity> producers, Map<Integer, Double> prices, Mode mode) {
         return new Setup(type -> Optional.ofNullable(producers.get(type)), type -> ItemKind.UNKNOWN, prices,
-                Map.of(), FREE, FREE, 0, 0, 0, 0, skill -> 0, true, mode, Map.of(), Surplus.KEEP, 0.1);
+                Map.of(), FREE, FREE, 0, 0, 0, 0, skill -> 0, 1, true, mode, Map.of(), Surplus.KEEP, 0.1);
     }
 
     private static Setup setup(boolean reactions, Mode mode, Map<Integer, Boolean> choices, Surplus surplus) {
         return new Setup(type -> Optional.ofNullable(PRODUCERS.get(type)), type -> ItemKind.UNKNOWN, PRICES,
-                Map.of(), FREE, FREE, 0, 0, 0, 0, skill -> 0, reactions, mode, choices, surplus, 0.1);
+                Map.of(), FREE, FREE, 0, 0, 0, 0, skill -> 0, 1, reactions, mode, choices, surplus, 0.1);
     }
 
     private static Setup builtIn(Facility facility, Function<Integer, ItemKind> kinds) {
         return new Setup(type -> Optional.ofNullable(PRODUCERS.get(type)), kinds, PRICES, Map.of(), facility, FREE,
-                0, 0, 0, 0, skill -> 0, true, Mode.ALL, Map.of(), Surplus.KEEP, 0.1);
+                0, 0, 0, 0, skill -> 0, 1, true, Mode.ALL, Map.of(), Surplus.KEEP, 0.1);
     }
 
     private static Setup setup(boolean reactions, Mode mode, Map<Integer, Boolean> choices) {

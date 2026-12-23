@@ -31,6 +31,11 @@ class SubTabsTest {
         void onShown() {
             shown.add(name);
         }
+
+        @Override
+        void onOpenedAtStart() {
+            shown.add(name + " at start");
+        }
     }
 
     @BeforeEach
@@ -63,6 +68,30 @@ class SubTabsTest {
         assertEquals(List.of("journal", "marketOrders", "marketOrders"), shown);
         assertTrue(wallet.pages().get(2).panel().isVisible());
         assertFalse(wallet.pages().get(0).panel().isVisible());
+    }
+
+    @Test
+    void thePageTheAppOpensOnIsToldSo() {
+        SubTabs wallet = wallet();
+        wallet.select(wallet.pages().get(1));
+        shown.clear();
+        SubTabs reopened = wallet();
+        Page skills = new Page("skills");
+        MainTabs tabs = new MainTabs(TabPanel::onShown, (panel, event) -> {
+        });
+        MainTabs.Tab first = new MainTabs.Tab("Wallet", Icons.NOTEBOOK, reopened);
+        MainTabs.Tab second = new MainTabs.Tab("Skills", Icons.CHART, skills);
+
+        tabs.setTabs(List.of(first, second));
+        assertEquals(List.of("transactions at start"), shown);
+
+        tabs.setTabs(List.of(second, first));
+        assertEquals(List.of("transactions at start"), shown, "it is still the one you see");
+
+        tabs.setTabs(List.of(second));
+        tabs.setTabs(List.of(second, first));
+        tabs.select(reopened);
+        assertEquals(List.of("transactions at start", "skills", "transactions"), shown);
     }
 
     @Test

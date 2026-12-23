@@ -1,6 +1,7 @@
 package com.evefarm.service;
 
 import com.evefarm.auth.AuthService;
+import com.evefarm.auth.LoginExpiredException;
 import com.evefarm.auth.OAuthConfig;
 import com.evefarm.db.dao.AbyssalRunDao;
 import com.evefarm.esi.EsiException;
@@ -245,6 +246,8 @@ public final class AbyssTrackerService {
             } else {
                 clearProblem(current);
             }
+        } catch (LoginExpiredException e) {
+            stop(e.getMessage());
         } catch (EsiException e) {
             if (e.statusCode() == 401 || e.statusCode() == 403) {
                 stop("EVE refused to share the location of " + current.characterName

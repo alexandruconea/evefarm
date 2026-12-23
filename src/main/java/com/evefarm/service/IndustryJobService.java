@@ -35,7 +35,7 @@ public final class IndustryJobService {
         String accessToken = authService.getValidAccessToken(characterId);
         List<IndustryJobDto> jobs = industryApi.listJobsWithHistory(characterId, accessToken);
         typeNameCacheService.resolveTypes(typeIds(jobs));
-        locationNameCacheService.resolveLocations(facilityIds(jobs), accessToken);
+        locationNameCacheService.resolveLocations(facilityIds(jobs), characterId, accessToken);
         industryJobDao.saveForCharacter(characterId, jobs.stream().map(IndustryJobService::entry).toList());
     }
 

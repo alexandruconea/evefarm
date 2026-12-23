@@ -4,6 +4,8 @@ import com.evefarm.db.dao.SavedFilterDao;
 import com.evefarm.ui.ComboSizing;
 import com.evefarm.ui.Icons;
 import com.evefarm.ui.Inputs;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import javax.swing.AbstractButton;
@@ -41,6 +43,10 @@ public final class FilterBarPanel extends JPanel {
     private final JLabel countLabel = new JLabel(" ");
     private Runnable onFilterChanged = () -> {
     };
+    private boolean loading;
+
+    private record Saved(String search, List<FilterCondition> conditions) {
+    }
 
     public FilterBarPanel(String panelKey, List<String> columnNames, SavedFilterDao savedFilterDao) {
         super(new BorderLayout());
@@ -166,6 +172,9 @@ public final class FilterBarPanel extends JPanel {
     }
 
     private void fireChanged() {
+        if (loading) {
+            return;
+        }
         int active = activeConditions().size();
         filtersButton.setText(active == 0 ? FILTERS : FILTERS + " (" + active + ")");
         onFilterChanged.run();
@@ -175,11 +184,15 @@ public final class FilterBarPanel extends JPanel {
         List<FilterCondition> active = new ArrayList<>();
         for (FilterRow row : rows) {
             FilterCondition condition = row.toCondition();
-            if (condition.isEnabled() && condition.getValue() != null && !condition.getValue().isBlank()) {
+            if (condition.isEnabled() && hasValue(condition)) {
                 active.add(condition);
             }
         }
         return active;
+    }
+
+    private static boolean hasValue(FilterCondition condition) {
+        return condition.getValue() != null && !condition.getValue().isBlank();
     }
 
     static FilterCondition search(String text) {
@@ -228,17 +241,16 @@ public final class FilterBarPanel extends JPanel {
             return;
         }
         try {
-            List<FilterCondition> conditions = new ArrayList<>();
-            if (!searchField.getText().isBlank()) {
-                conditions.add(search(searchField.getText()));
-            }
-            rows.stream().map(FilterRow::toCondition).forEach(conditions::add);
-            String json = objectMapper.writeValueAsString(conditions);
-            savedFilterDao.save(panelKey, name.trim(), json);
+            savedFilterDao.save(panelKey, name.trim(), toJson());
         } catch (Exception e) {
             JOptionPane.showMessageDialog(this, "Failed to save filter: " + e.getMessage(),
                     "Save Filter", JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    String toJson() throws JsonProcessingException {
+        return objectMapper.writeValueAsString(new Saved(searchField.getText().strip(),
+                rows.stream().map(FilterRow::toCondition).toList()));
     }
 
     private void loadSavedFilter() {
@@ -258,23 +270,32 @@ public final class FilterBarPanel extends JPanel {
         String selected = (String) combo.getSelectedItem();
         savedFilterDao.find(panelKey, selected).ifPresent(json -> {
             try {
-                FilterCondition[] conditions = objectMapper.readValue(json, FilterCondition[].class);
-                searchField.setText("");
-                rows.clear();
-                rowsPanel.removeAll();
-                showRows(true);
-                if (conditions.length == 0) {
-                    addRow(new FilterCondition());
-                } else {
-                    for (FilterCondition condition : conditions) {
-                        addRow(condition);
-                    }
-                }
-                fireChanged();
+                load(json);
             } catch (Exception e) {
                 JOptionPane.showMessageDialog(this, "Failed to load filter: " + e.getMessage(),
                         "Load Filter", JOptionPane.ERROR_MESSAGE);
             }
         });
+    }
+
+    void load(String json) throws JsonProcessingException {
+        JsonNode tree = objectMapper.readTree(json);
+        Saved saved = tree.isArray() ? new Saved("", List.of(objectMapper.treeToValue(tree, FilterCondition[].class)))
+                : objectMapper.treeToValue(tree, Saved.class);
+        loading = true;
+        try {
+            searchField.setText(saved.search());
+            rows.clear();
+            rowsPanel.removeAll();
+            showRows(saved.conditions().stream().anyMatch(FilterBarPanel::hasValue));
+            if (saved.conditions().isEmpty()) {
+                addRow(new FilterCondition());
+            } else {
+                saved.conditions().forEach(this::addRow);
+            }
+        } finally {
+            loading = false;
+        }
+        fireChanged();
     }
 }

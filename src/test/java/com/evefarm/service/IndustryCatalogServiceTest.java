@@ -3,6 +3,9 @@ package com.evefarm.service;
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.IndustryCatalogDao;
+import com.evefarm.db.dao.SettingsDao;
+import com.evefarm.esi.FuzzworkApi;
+import com.evefarm.esi.SkillCatalogApi;
 import com.evefarm.esi.dto.TypeDetailsDto;
 import com.evefarm.model.BlueprintChoice;
 import com.evefarm.model.Decryptor;
@@ -16,19 +19,32 @@ import com.evefarm.model.TechLevel;
 import com.evefarm.model.TypeQuantity;
 import org.junit.jupiter.api.Test;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class IndustryCatalogServiceTest {
+
+    private static final Instant NOW = Instant.parse("2026-12-23T12:00:00Z");
 
     private static final String ACTIVITIES = "\uFEFF\"typeID\",\"activityID\",\"time\"\n"
             + "\"691\",\"1\",\"6000\"\n\"691\",\"8\",\"63900\"\n\"11400\",\"1\",\"120000\"\n";
@@ -71,6 +87,46 @@ class IndustryCatalogServiceTest {
 
     private static SolarSystem system(String name) {
         return new SolarSystem(name.hashCode(), name, 0.5, "Region");
+    }
+
+    @Test
+    void theOldBlueprintDataIsUsedWhenTheNewOneCantBeDownloaded() {
+        Database database = new Database(":memory:");
+        MigrationRunner.run(database);
+        IndustryCatalogDao dao = new IndustryCatalogDao(database);
+        SettingsDao settings = new SettingsDao(database);
+        FuzzworkApi fuzzwork = mock(FuzzworkApi.class);
+        when(fuzzwork.fetchStaticDataCsv(anyString())).thenThrow(new IllegalStateException("fuzzwork is down"));
+        AtomicReference<Instant> now = new AtomicReference<>(NOW);
+        Clock clock = mock(Clock.class);
+        when(clock.instant()).thenAnswer(call -> now.get());
+        IndustryCatalogService service = new IndustryCatalogService(fuzzwork, mock(SkillCatalogApi.class), dao,
+                settings, clock);
+
+        assertThrows(IllegalStateException.class, service::refreshIfStale, "there is nothing to use yet");
+        assertEquals(Optional.empty(), service.oldDataFrom());
+
+        Instant downloaded = NOW.minus(Duration.ofDays(31));
+        dao.replaceAll(catalog(), List.of(), IndustryCatalogService.parseSolarSystems(SYSTEMS, REGIONS));
+        settings.set(SettingsDao.INDUSTRY_CATALOG_FORMAT, IndustryCatalogService.CATALOG_FORMAT);
+        settings.set(SettingsDao.INDUSTRY_CATALOG_IMPORTED_AT, downloaded.toString());
+        clearInvocations(fuzzwork);
+        assertTrue(service.isStale());
+
+        service.refreshIfStale();
+        service.refreshIfStale();
+
+        assertEquals(List.of("Jaguar", "Rifter"), service.manufacturingChoices().stream()
+                .map(BlueprintChoice::productName).toList());
+        assertEquals(Optional.of(downloaded), service.oldDataFrom());
+        verify(fuzzwork, times(1)).fetchStaticDataCsv(anyString());
+
+        now.set(NOW.plus(IndustryCatalogService.RETRY_AFTER));
+        service.refreshIfStale();
+        verify(fuzzwork, times(2)).fetchStaticDataCsv(anyString());
+
+        settings.set(SettingsDao.INDUSTRY_CATALOG_FORMAT, "2");
+        assertThrows(IllegalStateException.class, service::refreshIfStale, "data in an old format can't be used");
     }
 
     @Test

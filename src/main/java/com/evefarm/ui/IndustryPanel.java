@@ -22,6 +22,7 @@ import com.evefarm.service.BlueprintService;
 import com.evefarm.service.IndustryService;
 import com.evefarm.service.TradeHubService;
 import com.evefarm.ui.column.ColumnCopySupport;
+import com.evefarm.util.DateUtil;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -310,6 +311,11 @@ public final class IndustryPanel extends TabPanel {
     }
 
     @Override
+    void onOpenedAtStart() {
+        onShown();
+    }
+
+    @Override
     public void onShown() {
         reloadCharacters(false);
         loadCatalog();
@@ -370,7 +376,7 @@ public final class IndustryPanel extends TabPanel {
                 try {
                     List<BlueprintChoice> choices = get();
                     if (downloading) {
-                        hint(" ");
+                        oldDataNote().ifPresentOrElse(IndustryPanel.this::warn, () -> hint(" "));
                     }
                     if (blueprint == null) {
                         restoreBlueprint(choices);
@@ -382,6 +388,11 @@ public final class IndustryPanel extends TabPanel {
                 }
             }
         }.execute();
+    }
+
+    private Optional<String> oldDataNote() {
+        return appContext.industryCatalogService.oldDataFrom().map(from -> "EVE's newest blueprint data couldn't be "
+                + "downloaded - using the one from " + DateUtil.format(from) + ".");
     }
 
     private void restoreBlueprint(List<BlueprintChoice> choices) {
@@ -635,6 +646,7 @@ public final class IndustryPanel extends TabPanel {
         if (buildMode() != BuildPlanner.Mode.BUY && !calculated.reactionsAllowed()) {
             notes.add("Reactions need low-sec or null-sec, so their products are bought.");
         }
+        oldDataNote().ifPresent(notes::add);
         if (notes.isEmpty()) {
             hint(" ");
         } else {

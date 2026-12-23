@@ -25,6 +25,8 @@ public final class Forecast {
     private static final int MIN_POINTS = 3;
     private static final long SEED = 7_919L;
     private static final double OUTLIER_SPREADS = 5;
+    private static final double LONE_OUTLIER_SPREADS = 10;
+    private static final int MIN_DAYS_FOR_LONE_OUTLIER = 10;
     private static final double MAX_GOAL_DAYS = 3_650;
     private static final double SECONDS_PER_DAY = Duration.ofDays(1).toSeconds();
 
@@ -154,12 +156,28 @@ public final class Forecast {
 
     static double[] withoutOutliers(double[] values) {
         double middle = median(values);
-        double spread = Arrays.stream(values).map(value -> Math.abs(value - middle)).average().orElse(0)
-                * OUTLIER_SPREADS;
+        double spread = spread(values, middle) * OUTLIER_SPREADS;
         if (spread <= 0) {
             return values.clone();
         }
-        return Arrays.stream(values).map(value -> Math.clamp(value, middle - spread, middle + spread)).toArray();
+        double[] limited = clamped(values, middle - spread, middle + spread);
+        if (values.length < MIN_DAYS_FOR_LONE_OUTLIER) {
+            return limited;
+        }
+        double[] sorted = values.clone();
+        Arrays.sort(sorted);
+        double[] others = Arrays.copyOfRange(sorted, 1, sorted.length - 1);
+        double usual = spread(others, middle) * LONE_OUTLIER_SPREADS;
+        return clamped(limited, Math.min(others[0], middle - usual),
+                Math.max(others[others.length - 1], middle + usual));
+    }
+
+    private static double spread(double[] values, double middle) {
+        return Arrays.stream(values).map(value -> Math.abs(value - middle)).average().orElse(0);
+    }
+
+    private static double[] clamped(double[] values, double min, double max) {
+        return Arrays.stream(values).map(value -> Math.clamp(value, min, max)).toArray();
     }
 
     static List<Band> band(Point latest, Instant end, Pace pace) {

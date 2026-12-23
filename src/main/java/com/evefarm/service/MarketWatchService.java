@@ -3,6 +3,7 @@ package com.evefarm.service;
 import com.evefarm.auth.AuthService;
 import com.evefarm.db.dao.MarketOrderDao;
 import com.evefarm.db.dao.OrderCompetitionDao;
+import com.evefarm.esi.EsiException;
 import com.evefarm.esi.MarketsApi;
 import com.evefarm.esi.dto.MarketOrderDto;
 import com.evefarm.model.EveCharacter;
@@ -17,6 +18,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -28,6 +30,7 @@ public final class MarketWatchService {
     private static final Logger LOG = Logger.getLogger(MarketWatchService.class.getName());
     private static final double PRICE_STEP = 0.005;
     private static final Duration RESULTS_KEPT = Duration.ofHours(1);
+    private static final int MAX_UNREADABLE_MARKETS = 5;
 
     public record Outbid(MarketOrderDto order, double bestPrice) {
     }
@@ -71,7 +74,8 @@ public final class MarketWatchService {
                 ownOrderIds.addAll(marketOrderDao.openOrderIds(character.characterId()));
             }
         }
-        Map<String, List<MarketOrderDto>> markets = new HashMap<>();
+        Map<Long, OrderCompetition> lastResults = orderCompetitionDao.findCheckedSince(Instant.EPOCH);
+        Markets markets = new Markets();
         Map<EveCharacter, List<Outbid>> outbid = new LinkedHashMap<>();
         ordersByCharacter.forEach((character, orders) -> {
             try {
@@ -82,12 +86,17 @@ public final class MarketWatchService {
                     if (order.regionId() == null) {
                         continue;
                     }
-                    List<MarketOrderDto> market = markets.computeIfAbsent(order.regionId() + ":" + order.typeId(),
-                            key -> marketsApi.listRegionOrders(order.regionId(), order.typeId()));
-                    OptionalDouble best = bestCompetitor(order, market, ownOrderIds);
+                    Optional<List<MarketOrderDto>> market = markets.of(order);
+                    OrderCompetition last = lastResults.get(order.orderId());
+                    if (market.isEmpty() && last == null) {
+                        continue;
+                    }
+                    OptionalDouble best = market.isPresent() ? bestCompetitor(order, market.get(), ownOrderIds)
+                            : last.bestPrice() == null ? OptionalDouble.empty() : OptionalDouble.of(last.bestPrice());
                     boolean isOutbid = best.isPresent() && beats(order, best.getAsDouble());
                     competition.add(new OrderCompetition(order.orderId(),
-                            best.isPresent() ? best.getAsDouble() : null, isOutbid, now));
+                            best.isPresent() ? best.getAsDouble() : null, isOutbid,
+                            market.isPresent() ? now : last.checkedAt()));
                     if (isOutbid) {
                         beaten.add(new Outbid(order, best.getAsDouble()));
                     }
@@ -106,6 +115,27 @@ public final class MarketWatchService {
 
     public Map<Long, OrderCompetition> latestResults() {
         return orderCompetitionDao.findCheckedSince(clock.instant().minus(RESULTS_KEPT));
+    }
+
+    private final class Markets {
+
+        private final Map<String, Optional<List<MarketOrderDto>>> read = new HashMap<>();
+        private int unreadable;
+
+        private Optional<List<MarketOrderDto>> of(MarketOrderDto order) {
+            return read.computeIfAbsent(order.regionId() + ":" + order.typeId(), key -> {
+                try {
+                    return Optional.of(marketsApi.listRegionOrders(order.regionId(), order.typeId()));
+                } catch (EsiException e) {
+                    if (e.statusCode() == 420 || e.statusCode() == 429 || ++unreadable > MAX_UNREADABLE_MARKETS) {
+                        throw e;
+                    }
+                    LOG.warning("Couldn't read the market orders of type " + order.typeId() + " in region "
+                            + order.regionId() + " - keeping the last results: " + e.getMessage());
+                    return Optional.empty();
+                }
+            });
+        }
     }
 
     static OptionalDouble bestCompetitor(MarketOrderDto mine, List<MarketOrderDto> market, Set<Long> ownOrderIds) {

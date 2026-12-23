@@ -1,5 +1,7 @@
 package com.evefarm.service;
 
+import com.evefarm.model.CharacterAttributes;
+import com.evefarm.model.CharacterSkills;
 import com.evefarm.model.Decryptor;
 import com.evefarm.model.IndustryActivity;
 import com.evefarm.model.InventionSource;
@@ -43,14 +45,17 @@ class IndustryServiceTest {
     private static final int DATACORE = 20410;
     private static final int ENCRYPTION_METHODS = 21790;
     private static final int MECHANICAL_ENGINEERING = 3394;
+    private static final int BEANCOUNTER_BX_804 = 27171;
+    private static final long PILOT = 2124165849L;
     private static final Decryptor ACCELERANT = new Decryptor(34201, "Accelerant Decryptor", 1.2, 2, 10, 1);
     private static final Decryptor ATTAINMENT = new Decryptor(34202, "Attainment Decryptor", 1.8, -1, 4, 4);
 
     private final IndustryCatalogService catalog = mock(IndustryCatalogService.class);
     private final IndustryMarketService market = mock(IndustryMarketService.class);
     private final PriceService prices = mock(PriceService.class);
+    private final SkillService characterSkills = mock(SkillService.class);
     private final SellingFeesService selling = sellerAtLevelFour();
-    private final IndustryService industry = new IndustryService(catalog, market, prices, mock(SkillService.class),
+    private final IndustryService industry = new IndustryService(catalog, market, prices, characterSkills,
             mock(AssetService.class), selling);
 
     private static SellingFeesService sellerAtLevelFour() {
@@ -105,6 +110,31 @@ class IndustryServiceTest {
         assertEquals(option.sale().net() - option.totalCost(), option.profit(), 1e-6);
         assertEquals(Duration.ofSeconds(Math.round(10 * 6_000 * 0.8 * 0.84 * 0.88)), option.manufacturing().time(),
                 "TE 20, Industry IV and Advanced Industry IV");
+    }
+
+    @Test
+    void anIndustryImplantSpeedsUpTheComponentsTooButNotTheReactions() {
+        when(catalog.activity(RIFTER_BLUEPRINT, IndustryActivity.MANUFACTURING)).thenReturn(Optional.of(
+                manufacturing(RIFTER_BLUEPRINT, RIFTER, new TypeQuantity(PYERITE, 1))));
+        when(catalog.producedBy(PYERITE)).thenReturn(Optional.of(
+                manufacturing(1, PYERITE, new TypeQuantity(TRITANIUM, 1))));
+        when(catalog.producedBy(TRITANIUM)).thenReturn(Optional.of(new IndustryActivity(2,
+                IndustryActivity.REACTION, 6_000, List.of(new TypeQuantity(DATACORE, 1)),
+                List.of(new TypeQuantity(TRITANIUM, 10)), Map.of(), List.of())));
+        when(catalog.findSystem("Tama")).thenReturn(Optional.of(new SolarSystem(30002813L, "Tama", 0.3,
+                "The Citadel")));
+        when(prices.getUnitPrices()).thenReturn(Map.of(RIFTER, 500_000.0));
+        when(characterSkills.skills(PILOT)).thenReturn(Optional.of(new CharacterSkills(PILOT, List.of(),
+                CharacterAttributes.NONE, List.of(BEANCOUNTER_BX_804), 0, 0, 0, null, null, null)));
+
+        Option option = industry.calculate(new IndustryService.Settings(RIFTER_BLUEPRINT, PILOT, 10, 0, 0, false,
+                "Tama", Structure.NPC_STATION, List.of(), Structure.ATHANOR, List.of(), 0, 0.02,
+                BuildPlanner.Mode.ALL, 0, 0, Map.of(), BuildPlanner.Surplus.KEEP, IndustryService.Stock.NONE))
+                .options().getFirst();
+
+        assertEquals(Duration.ofSeconds(57_600), option.manufacturing().time(), "10 runs of 6,000 s, less 4%");
+        assertEquals(Duration.ofSeconds(57_600), option.plan().component(PYERITE).orElseThrow().time());
+        assertEquals(Duration.ofSeconds(6_000), option.plan().component(TRITANIUM).orElseThrow().time());
     }
 
     @Test

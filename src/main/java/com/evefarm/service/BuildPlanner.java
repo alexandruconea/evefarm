@@ -66,13 +66,13 @@ public final class BuildPlanner {
                         Map<Integer, Double> prices, Map<Integer, Double> adjustedPrices,
                         Facility componentFacility, Facility reactionFacility,
                         double manufacturingIndex, double reactionIndex, int componentMe, int componentTe,
-                        IntUnaryOperator level, boolean reactionsAllowed, Mode mode,
+                        IntUnaryOperator level, double implantTimeMultiplier, boolean reactionsAllowed, Mode mode,
                         Map<Integer, Boolean> choices, Surplus surplus, double sellFees) {
 
         Setup withChoices(Map<Integer, Boolean> decided) {
             return new Setup(producer, kinds, prices, adjustedPrices, componentFacility, reactionFacility,
-                    manufacturingIndex, reactionIndex, componentMe, componentTe, level, reactionsAllowed, mode,
-                    Map.copyOf(decided), surplus, sellFees);
+                    manufacturingIndex, reactionIndex, componentMe, componentTe, level, implantTimeMultiplier,
+                    reactionsAllowed, mode, Map.copyOf(decided), surplus, sellFees);
         }
     }
 
@@ -314,10 +314,11 @@ public final class BuildPlanner {
         }
 
         private double seconds(Recipe recipe, int runs) {
-            double skills = recipe.reaction() ? IndustryCalculator.reactionTimeMultiplier(setup.level())
-                    : IndustryCalculator.skillTimeMultiplier(recipe.activity().skills(), setup.level());
+            double character = recipe.reaction() ? IndustryCalculator.reactionTimeMultiplier(setup.level())
+                    : IndustryCalculator.skillTimeMultiplier(recipe.activity().skills(), setup.level())
+                    * setup.implantTimeMultiplier();
             return recipe.activity().timeSeconds() * runs * (1 - recipe.te() / 100.0)
-                    * recipe.timeMultiplier() * skills;
+                    * recipe.timeMultiplier() * character;
         }
 
         private double market(int type) {

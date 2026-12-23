@@ -14,6 +14,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.LongStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -49,6 +51,33 @@ class EntityNameCacheServiceTest {
 
         assertEquals(Map.of(MALPAIS, "Malpais Legate", CALDARI_NAVY, "Caldari Navy",
                 NOT_AN_ENTITY, "#" + NOT_AN_ENTITY), resolved);
+    }
+
+    @Test
+    void manyIdsEveCantNameDontCostTheOthersTheirNames() {
+        Database database = new Database(":memory:");
+        MigrationRunner.run(database);
+        List<Long> ids = LongStream.rangeClosed(1, 300).map(id -> 90_000_000 + id).boxed().toList();
+        Set<Long> notEntities = Set.of(90_000_020L, 90_000_080L, 90_000_140L, 90_000_200L, 90_000_260L);
+        UniverseApi universe = mock(UniverseApi.class);
+        when(universe.resolveNames(anyList())).thenAnswer(call -> {
+            List<Long> asked = call.getArgument(0);
+            if (asked.stream().anyMatch(notEntities::contains)) {
+                throw new EsiException(404, "{\"error\":\"Ensure all IDs are valid before resolving\"}");
+            }
+            return asked.stream().map(id -> new UniverseNameDto(id, "Pilot " + id, "character")).toList();
+        });
+        EntityNameCacheDao dao = new EntityNameCacheDao(database);
+        EntityNameCacheService names = new EntityNameCacheService(universe, dao);
+
+        names.resolveEntities(ids);
+        assertEquals("Pilot 90000001", dao.findName(90_000_001L).orElse(null), "the names EVE gave are kept");
+        assertEquals("#90000020", dao.findName(90_000_020L).orElse(null));
+
+        names.resolveEntities(ids);
+        for (long id : ids) {
+            assertEquals(notEntities.contains(id) ? "#" + id : "Pilot " + id, dao.findName(id).orElse(null));
+        }
     }
 
     @Test

@@ -78,6 +78,11 @@ public final class OfficersPanel extends TabPanel {
         showDetail(null);
     }
 
+    @Override
+    void onOpenedAtStart() {
+        onShown();
+    }
+
     public void onShown() {
         reload();
     }

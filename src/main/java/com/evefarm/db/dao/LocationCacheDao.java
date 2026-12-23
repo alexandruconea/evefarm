@@ -20,7 +20,15 @@ import java.util.Set;
 public final class LocationCacheDao {
 
     static final Duration UNKNOWN_RETRY = Duration.ofDays(1);
-    private static final String STILL_VALID = " AND NOT (location_type = 'unknown' AND cached_at < ?)";
+    private static final String STILL_VALID = """
+             AND CASE location_type
+               WHEN 'unknown' THEN cached_at >= ?
+               WHEN 'refused' THEN EXISTS (
+                 SELECT 1 FROM location_refusal r
+                 WHERE r.location_id = location_cache.location_id AND r.character_id = ? AND r.refused_at >= ?)
+               ELSE 1
+             END
+            """;
 
     private final Database database;
 
@@ -28,17 +36,20 @@ public final class LocationCacheDao {
         this.database = database;
     }
 
-    private static String unknownRetryAfter() {
-        return Instant.now().minus(UNKNOWN_RETRY).toString();
+    private static void bindStillValid(PreparedStatement ps, int index, long characterId) throws SQLException {
+        String retryAfter = Instant.now().minus(UNKNOWN_RETRY).toString();
+        ps.setString(index, retryAfter);
+        ps.setLong(index + 1, characterId);
+        ps.setString(index + 2, retryAfter);
     }
 
-    public Optional<String> findName(long locationId) {
+    public Optional<String> findName(long locationId, long characterId) {
         String sql = "SELECT name FROM location_cache WHERE location_id = ?" + STILL_VALID;
         synchronized (database) {
             Connection connection = database.connection();
             try (PreparedStatement ps = connection.prepareStatement(sql)) {
                 ps.setLong(1, locationId);
-                ps.setString(2, unknownRetryAfter());
+                bindStillValid(ps, 2, characterId);
                 try (ResultSet rs = ps.executeQuery()) {
                     if (rs.next()) {
                         return Optional.ofNullable(rs.getString("name"));
@@ -51,7 +62,7 @@ public final class LocationCacheDao {
         }
     }
 
-    public Set<Long> findExistingIds(Collection<Long> locationIds) {
+    public Set<Long> findExistingIds(Collection<Long> locationIds, long characterId) {
         List<Long> distinct = locationIds.stream().distinct().toList();
         Set<Long> result = new HashSet<>();
         int chunkSize = 500;
@@ -66,7 +77,7 @@ public final class LocationCacheDao {
                     for (Long id : chunk) {
                         ps.setLong(index++, id);
                     }
-                    ps.setString(index, unknownRetryAfter());
+                    bindStillValid(ps, index, characterId);
                     try (ResultSet rs = ps.executeQuery()) {
                         while (rs.next()) {
                             result.add(rs.getLong("location_id"));
@@ -107,5 +118,34 @@ public final class LocationCacheDao {
                 throw new IllegalStateException("Failed to upsert location_cache for " + locationId, e);
             }
         }
+    }
+
+    public void saveRefused(long locationId, long characterId, String name) {
+        String now = Instant.now().toString();
+        database.transaction("Failed to save the refused location " + locationId, connection -> {
+            try (PreparedStatement ps = connection.prepareStatement("""
+                    INSERT INTO location_cache(location_id, name, location_type, system_id, cached_at)
+                    VALUES (?, ?, 'refused', NULL, ?)
+                    ON CONFLICT(location_id) DO UPDATE SET
+                      name = excluded.name,
+                      location_type = excluded.location_type,
+                      cached_at = excluded.cached_at
+                    WHERE location_cache.location_type = 'unknown'
+                    """)) {
+                ps.setLong(1, locationId);
+                ps.setString(2, name);
+                ps.setString(3, now);
+                ps.executeUpdate();
+            }
+            try (PreparedStatement ps = connection.prepareStatement("""
+                    INSERT INTO location_refusal(location_id, character_id, refused_at) VALUES (?, ?, ?)
+                    ON CONFLICT(location_id, character_id) DO UPDATE SET refused_at = excluded.refused_at
+                    """)) {
+                ps.setLong(1, locationId);
+                ps.setLong(2, characterId);
+                ps.setString(3, now);
+                ps.executeUpdate();
+            }
+        });
     }
 }

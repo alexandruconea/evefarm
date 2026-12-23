@@ -37,16 +37,16 @@ public final class TransactionService {
     public void refreshTransactionsForCharacter(long characterId) {
         String accessToken = authService.getValidAccessToken(characterId);
         List<WalletTransactionDto> transactions = walletApi.listTransactions(characterId, accessToken);
-        walletTransactionDao.saveForCharacter(characterId, prepare(transactions, accessToken));
+        walletTransactionDao.saveForCharacter(characterId, prepare(transactions, characterId, accessToken));
     }
 
-    List<TransactionEntry> prepare(List<WalletTransactionDto> transactions, String accessToken) {
+    List<TransactionEntry> prepare(List<WalletTransactionDto> transactions, long characterId, String accessToken) {
         Set<Integer> typeIds = transactions.stream().map(WalletTransactionDto::typeId).collect(Collectors.toSet());
         typeNameCacheService.resolveTypes(typeIds);
 
         Set<Long> locationIds = transactions.stream().map(WalletTransactionDto::locationId)
                 .collect(Collectors.toSet());
-        locationNameCacheService.resolveLocations(locationIds, accessToken);
+        locationNameCacheService.resolveLocations(locationIds, characterId, accessToken);
 
         Set<Long> clientIds = new HashSet<>();
         for (WalletTransactionDto transaction : transactions) {

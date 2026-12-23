@@ -176,6 +176,11 @@ public final class LpStorePanel extends TabPanel {
     }
 
     @Override
+    void onOpenedAtStart() {
+        onShown();
+    }
+
+    @Override
     public void onShown() {
         reloadCharacters(false);
         updateSellingFees();

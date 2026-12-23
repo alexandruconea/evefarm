@@ -11,13 +11,13 @@ import com.evefarm.model.StandingRow;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.TreeMap;
 
 public final class StandingService {
 
@@ -66,14 +66,14 @@ public final class StandingService {
         }
         List<StandingRow> result = new ArrayList<>();
         for (List<StandingRow> characterRows : byCharacter.values()) {
-            Map<String, List<StandingRow>> corporationsByFaction = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+            Map<Long, List<StandingRow>> corporationsByFaction = new HashMap<>();
             List<StandingRow> withoutFaction = new ArrayList<>();
             for (StandingRow row : characterRows) {
                 if (CORPORATION.equals(row.fromType())) {
-                    if (row.factionName() == null || row.factionName().isBlank()) {
+                    if (row.factionId() == null) {
                         withoutFaction.add(row);
                     } else {
-                        corporationsByFaction.computeIfAbsent(row.factionName(), name -> new ArrayList<>()).add(row);
+                        corporationsByFaction.computeIfAbsent(row.factionId(), id -> new ArrayList<>()).add(row);
                     }
                 }
             }
@@ -82,9 +82,12 @@ public final class StandingService {
                     .sorted(BEST_FIRST)
                     .forEach(faction -> {
                         result.add(faction);
-                        addBestFirst(result, corporationsByFaction.remove(faction.name()));
+                        addBestFirst(result, corporationsByFaction.remove(faction.fromId()));
                     });
-            corporationsByFaction.values().forEach(corporations -> addBestFirst(result, corporations));
+            corporationsByFaction.values().stream()
+                    .sorted(Comparator.comparing(corporations -> corporations.getFirst().factionName(),
+                            Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
+                    .forEach(corporations -> addBestFirst(result, corporations));
             addBestFirst(result, withoutFaction);
         }
         return result;
@@ -94,12 +97,12 @@ public final class StandingService {
         Set<String> factions = new HashSet<>();
         for (StandingRow row : rows) {
             if (FACTION.equals(row.fromType())) {
-                factions.add(row.characterId() + "|" + row.name());
+                factions.add(row.characterId() + "|" + row.fromId());
             }
         }
         Set<StandingRow> result = new HashSet<>();
         for (StandingRow row : rows) {
-            if (CORPORATION.equals(row.fromType()) && factions.contains(row.characterId() + "|" + row.factionName())) {
+            if (CORPORATION.equals(row.fromType()) && factions.contains(row.characterId() + "|" + row.factionId())) {
                 result.add(row);
             }
         }
@@ -125,10 +128,12 @@ public final class StandingService {
         if (agent.characterId() != selected.characterId()) {
             return false;
         }
-        if (FACTION.equals(selected.fromType())) {
-            return selected.name().equals(agent.factionName());
-        }
-        return CORPORATION.equals(selected.fromType()) && selected.name().equals(agent.corporationName());
+        Long owner = switch (selected.fromType()) {
+            case FACTION -> agent.factionId();
+            case CORPORATION -> agent.corporationId();
+            default -> null;
+        };
+        return owner != null && owner == selected.fromId();
     }
 
     private static void addBestFirst(List<StandingRow> result, List<StandingRow> rows) {

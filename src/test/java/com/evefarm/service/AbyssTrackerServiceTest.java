@@ -1,5 +1,6 @@
 package com.evefarm.service;
 
+import com.evefarm.auth.LoginExpiredException;
 import com.evefarm.auth.OAuthConfig;
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
@@ -156,6 +157,17 @@ class AbyssTrackerServiceTest {
 
         assertEquals(AbyssTrackerService.Phase.STOPPED, tracker.status().phase());
         assertTrue(tracker.status().message().contains("Log this character in again"));
+    }
+
+    @Test
+    void aLoginEveNoLongerAcceptsStopsTrackingInsteadOfAskingEveryTenSeconds() {
+        tracker.start(CHARACTER, AbyssTier.FIERCE, AbyssWeather.EXOTIC, AbyssFleet.CRUISER);
+        locations.add(new LoginExpiredException("Abyss Runner"));
+        tracker.poll();
+
+        assertEquals(AbyssTrackerService.EventType.STOPPED, events.getLast().type());
+        assertEquals(AbyssTrackerService.Phase.STOPPED, tracker.status().phase());
+        assertTrue(tracker.status().message().startsWith("Add Abyss Runner again"), tracker.status().message());
     }
 
     @Test

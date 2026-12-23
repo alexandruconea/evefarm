@@ -54,7 +54,9 @@ final class WrapFlowLayout extends FlowLayout {
     public void layoutContainer(Container target) {
         super.layoutContainer(target);
         int needed = preferredLayoutSize(target).height;
-        if (needed != target.getHeight() && needed != requested && target instanceof JComponent component) {
+        if (needed == target.getHeight()) {
+            requested = -1;
+        } else if (needed != requested && target instanceof JComponent component) {
             requested = needed;
             SwingUtilities.invokeLater(component::revalidate);
         }

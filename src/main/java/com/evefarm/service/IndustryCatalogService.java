@@ -17,6 +17,7 @@ import com.evefarm.model.SolarSystem;
 import com.evefarm.model.TypeQuantity;
 import com.evefarm.util.CsvTable;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -30,13 +31,15 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public final class IndustryCatalogService {
 
     private static final Logger LOG = Logger.getLogger(IndustryCatalogService.class.getName());
     private static final Duration MAX_AGE = Duration.ofDays(30);
-    private static final String CATALOG_FORMAT = "3";
+    static final Duration RETRY_AFTER = Duration.ofHours(1);
+    static final String CATALOG_FORMAT = "3";
     private static final int DECRYPTOR_GROUP_ID = 1304;
     private static final int PROBABILITY_MULTIPLIER = 1112;
     private static final int ME_MODIFIER = 1113;
@@ -49,28 +52,63 @@ public final class IndustryCatalogService {
     private final SkillCatalogApi skillCatalogApi;
     private final IndustryCatalogDao industryCatalogDao;
     private final SettingsDao settingsDao;
+    private final Clock clock;
+    private volatile Instant downloadFailedAt;
     private volatile List<BlueprintChoice> choices;
     private volatile List<SolarSystem> solarSystems;
     private volatile Map<Integer, ItemKind> kinds;
 
     public IndustryCatalogService(FuzzworkApi fuzzworkApi, SkillCatalogApi skillCatalogApi,
                                   IndustryCatalogDao industryCatalogDao, SettingsDao settingsDao) {
+        this(fuzzworkApi, skillCatalogApi, industryCatalogDao, settingsDao, Clock.systemUTC());
+    }
+
+    IndustryCatalogService(FuzzworkApi fuzzworkApi, SkillCatalogApi skillCatalogApi,
+                           IndustryCatalogDao industryCatalogDao, SettingsDao settingsDao, Clock clock) {
         this.fuzzworkApi = fuzzworkApi;
         this.skillCatalogApi = skillCatalogApi;
         this.industryCatalogDao = industryCatalogDao;
         this.settingsDao = settingsDao;
+        this.clock = clock;
     }
 
     public boolean isStale() {
-        return industryCatalogDao.countActivities() == 0 || industryCatalogDao.countSolarSystems() == 0
-                || !CATALOG_FORMAT.equals(settingsDao.getOrDefault(SettingsDao.INDUSTRY_CATALOG_FORMAT, ""))
-                || lastImportedAt().map(at -> at.plus(MAX_AGE).isBefore(Instant.now())).orElse(true);
+        if (!isUsable()) {
+            return true;
+        }
+        Instant failed = downloadFailedAt;
+        Instant now = clock.instant();
+        return lastImportedAt().map(at -> at.plus(MAX_AGE).isBefore(now)).orElse(true)
+                && (failed == null || !failed.plus(RETRY_AFTER).isAfter(now));
     }
 
-    public void refreshIfStale() {
+    private boolean isUsable() {
+        return industryCatalogDao.countActivities() > 0 && industryCatalogDao.countSolarSystems() > 0
+                && CATALOG_FORMAT.equals(settingsDao.getOrDefault(SettingsDao.INDUSTRY_CATALOG_FORMAT, ""));
+    }
+
+    public synchronized void refreshIfStale() {
         if (!isStale()) {
             return;
         }
+        boolean usable = isUsable();
+        try {
+            download();
+            downloadFailedAt = null;
+        } catch (RuntimeException e) {
+            if (!usable) {
+                throw e;
+            }
+            downloadFailedAt = clock.instant();
+            LOG.log(Level.WARNING, "Couldn't download the industry data - using the one downloaded before", e);
+        }
+    }
+
+    public Optional<Instant> oldDataFrom() {
+        return downloadFailedAt == null ? Optional.empty() : lastImportedAt();
+    }
+
+    private void download() {
         IndustryCatalog catalog = parse(
                 fuzzworkApi.fetchStaticDataCsv("industryActivity.csv"),
                 fuzzworkApi.fetchStaticDataCsv("industryActivityMaterials.csv"),
@@ -89,7 +127,7 @@ public final class IndustryCatalogService {
                     + "changed?");
         }
         industryCatalogDao.replaceAll(catalog, downloadDecryptors(), systems);
-        settingsDao.set(SettingsDao.INDUSTRY_CATALOG_IMPORTED_AT, Instant.now().toString());
+        settingsDao.set(SettingsDao.INDUSTRY_CATALOG_IMPORTED_AT, clock.instant().toString());
         settingsDao.set(SettingsDao.INDUSTRY_CATALOG_FORMAT, CATALOG_FORMAT);
         choices = null;
         solarSystems = null;

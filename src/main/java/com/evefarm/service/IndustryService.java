@@ -164,16 +164,18 @@ public final class IndustryService {
         Map<Integer, Double> prices = priceService.getUnitPrices();
         Map<Integer, Double> adjusted = industryMarketService.adjustedPrices();
         double manufacturingIndex = costIndex(system, "manufacturing");
+        double implantTimeMultiplier = IndustryCalculator.implantTimeMultiplier(
+                character == null ? List.of() : character.implants());
         double timeMultiplier = IndustryCalculator.skillTimeMultiplier(manufacturing.skills(), level)
-                * IndustryCalculator.implantTimeMultiplier(character == null ? List.of() : character.implants());
+                * implantTimeMultiplier;
         double productPrice = prices.getOrDefault(product.typeId(), 0.0);
         boolean reactionsAllowed = system != null && facility.security() != Security.HIGH;
         BuildPlanner.Setup setup = new BuildPlanner.Setup(producer, kinds, prices, adjusted, facility,
                 new Facility(settings.refinery(), settings.refineryRigs(), facility.security(),
                         settings.facilityTax()),
                 manufacturingIndex, costIndex(system, "reaction"), settings.componentMe(), settings.componentTe(),
-                level, reactionsAllowed, settings.buildMode(), settings.buildChoices(), settings.surplus(),
-                selling.sellOrderRate());
+                level, implantTimeMultiplier, reactionsAllowed, settings.buildMode(), settings.buildChoices(),
+                settings.surplus(), selling.sellOrderRate());
         int reactionLines = IndustryCalculator.reactionLines(level);
         Map<Integer, Long> stock = switch (settings.stock()) {
             case NONE -> Map.of();

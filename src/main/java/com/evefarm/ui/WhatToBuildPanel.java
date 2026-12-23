@@ -178,6 +178,11 @@ final class WhatToBuildPanel extends TabPanel {
     }
 
     @Override
+    void onOpenedAtStart() {
+        onShown();
+    }
+
+    @Override
     void onShown() {
         if (!computed.containsKey(everything) && !ranking) {
             rank();

@@ -8,6 +8,7 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JList;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import java.awt.BorderLayout;
@@ -60,6 +61,11 @@ public final class ColumnChooserDialog extends JDialog {
 
         JButton ok = new JButton("OK");
         ok.addActionListener(e -> {
+            if (checkedKeys().isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Tick at least one column to show.", getTitle(),
+                        JOptionPane.WARNING_MESSAGE);
+                return;
+            }
             confirmed = true;
             dispose();
         });
@@ -81,6 +87,10 @@ public final class ColumnChooserDialog extends JDialog {
         setLocationRelativeTo(owner);
     }
 
+    private List<String> checkedKeys() {
+        return entries.items().stream().filter(entries::isChecked).map(Entry::key).toList();
+    }
+
     public static <T> List<String> show(Window owner, List<ColumnDef<T>> allColumns, List<String> visibleKeysInOrder) {
         List<Entry> entries = new ArrayList<>();
         for (ColumnDef<T> def : allColumns) {
@@ -88,15 +98,6 @@ public final class ColumnChooserDialog extends JDialog {
         }
         ColumnChooserDialog dialog = new ColumnChooserDialog(owner, entries, visibleKeysInOrder);
         dialog.setVisible(true);
-        if (!dialog.confirmed) {
-            return null;
-        }
-        List<String> result = new ArrayList<>();
-        for (Entry entry : dialog.entries.items()) {
-            if (dialog.entries.isChecked(entry)) {
-                result.add(entry.key());
-            }
-        }
-        return result;
+        return dialog.confirmed ? dialog.checkedKeys() : null;
     }
 }

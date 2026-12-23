@@ -9,6 +9,7 @@ import com.evefarm.db.dao.NotificationDao;
 import com.evefarm.db.dao.OrderCompetitionDao;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.esi.ContractsApi;
+import com.evefarm.esi.EsiException;
 import com.evefarm.esi.MarketsApi;
 import com.evefarm.esi.SkillsApi;
 import com.evefarm.esi.dto.ContractDto;
@@ -137,6 +138,22 @@ class NotificationServiceTest {
         service.check();
 
         assertEquals(2, sent.size());
+    }
+
+    @Test
+    void anOutbidOrderIsNotAnnouncedAgainAfterItsItemCouldntBeListed() {
+        settings.set(SettingsDao.NOTIFY_OUTBID_ORDERS, "true");
+        MarketOrderDto mine = order(100, false, 10.0, JITA);
+        when(markets.listCharacterOrders(PILOT, "token")).thenReturn(List.of(mine));
+        when(markets.listRegionOrders(FORGE, TRITANIUM)).thenReturn(List.of(mine, order(200, false, 9.5, JITA)))
+                .thenThrow(new EsiException(500, "{\"error\":\"oops\"}"))
+                .thenReturn(List.of(mine, order(200, false, 9.5, JITA)));
+
+        service.check();
+        service.check();
+        service.check();
+
+        assertEquals(1, sent.size());
     }
 
     @Test

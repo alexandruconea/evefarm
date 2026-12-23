@@ -105,6 +105,11 @@ public final class StandingsPanel extends TabPanel {
     }
 
     @Override
+    void onOpenedAtStart() {
+        onShown();
+    }
+
+    @Override
     public void onShown() {
         appContext.agentImportService.importInBackgroundIfMissing();
         factionTable.getRowSorter().setSortKeys(null);

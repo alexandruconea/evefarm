@@ -110,7 +110,7 @@ public final class MiningService {
         }
         Set<Integer> pricedTypes = pricedTypes(typeIds, oreCatalogService.ores());
         typeNameCacheService.resolveTypes(pricedTypes);
-        locationNameCacheService.resolveLocations(systemIds, accessToken);
+        locationNameCacheService.resolveLocations(systemIds, characterId, accessToken);
         priceService.ensureFreshPrices(pricedTypes);
 
         miningLedgerDao.saveForCharacter(characterId, ledger.stream()

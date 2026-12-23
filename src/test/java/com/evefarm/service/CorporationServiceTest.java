@@ -83,7 +83,7 @@ class CorporationServiceTest {
         when(api.wallets(CORPORATION, "token")).thenReturn(List.of(new CorporationWalletDto(1, 7_000_000)));
         when(api.journal(anyLong(), anyInt(), anyString())).thenReturn(List.of());
         when(api.transactions(anyLong(), anyInt(), anyString())).thenReturn(List.of());
-        when(transactions.prepare(any(), any())).thenReturn(List.of());
+        when(transactions.prepare(any(), anyLong(), any())).thenReturn(List.of());
     }
 
     private static EveCharacter character(long id, String name, List<String> scopes) {

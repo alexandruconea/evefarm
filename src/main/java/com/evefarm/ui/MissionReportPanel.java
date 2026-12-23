@@ -120,6 +120,11 @@ public final class MissionReportPanel extends TabPanel {
         }));
     }
 
+    @Override
+    void onOpenedAtStart() {
+        onShown();
+    }
+
     public void onShown() {
         appContext.agentImportService.importInBackgroundIfMissing();
         BackgroundLoader.load(generation, () -> new Loaded(

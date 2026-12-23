@@ -57,6 +57,11 @@ public final class LpPurchasesPanel extends TabPanel {
     }
 
     @Override
+    void onOpenedAtStart() {
+        onShown();
+    }
+
+    @Override
     public void onShown() {
         reload();
     }

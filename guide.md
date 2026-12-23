@@ -174,6 +174,7 @@ How it is worked out:
 - The pace is what a usual day of the chosen days brought in. A day far out of the ordinary, such as one big sale or purchase, counts only as much as a busy day, so it doesn't bend the forecast.
 - The band comes from replaying the real days in a thousand different orders: 8 in 10 times the result falls inside it. The further ahead, the wider it gets.
 - When the combination has Wallet Balance, ISK moved from or to a corporation wallet and donations between characters don't count as produced, so moving ISK around doesn't change the forecast.
+- What a character or corporation already had when you added it doesn't count as produced either; only what it makes from then on does.
 - The forecast needs at least 3 days of data. Hover the chart to see the value of a day.
 
 #### Assets
@@ -358,7 +359,7 @@ What you build and mine: the **Calculator**, **What to Build** with the blueprin
 
 #### Calculator
 
-Works out what it costs to build an item and what you make selling it. The first time you open the tab, EVE Farm downloads EVE's blueprint and solar system data (about 27 MB, refreshed once a month).
+Works out what it costs to build an item and what you make selling it. The first time you open the tab, EVE Farm downloads EVE's blueprint and solar system data (about 27 MB, refreshed once a month). If a refresh fails, it keeps using the data it has and says from when that is.
 
 1. Click **Choose...** and search for what you want to build, for example `Jaguar`.
 2. Pick the **Character:** whose skills build and invent it (your **Industry** character from **Characters** at first), the number of **Runs:**, and the blueprint's **ME:** and **TE:**. When your characters or your corporations have the blueprint, EVE Farm fills in the ME and TE of the best one (the highest ME, then TE, an original before a copy) and names it under **Runs**, such as `Isolated Tech [ISOTE]: original, ME 10, TE 20`; you can still change them. If you have a copy of an item you would otherwise invent, the note under the settings says so: clear **Include invention** to build from it. The blueprints are those of the last **Update > Blueprints** and **Corporation**.
@@ -397,7 +398,7 @@ The Result shows what the surplus cost you to make and what it adds to the cost.
 The numbers follow EVE's rules:
 
 - each material is the base quantity times the runs, less the blueprint's ME and the structure's bonus, never less than one per run;
-- the build time is cut by the blueprint's TE, the structure, Industry (4% a level), Advanced Industry (3% a level), every skill the blueprint needs that speeds up building, such as Advanced Small Ship Construction or Mechanical Engineering (1% a level; Mutagenic Stabilization 2% a level), and a Zainou 'Beancounter' Industry implant (1%, 2% or 4%);
+- the build time is cut by the blueprint's TE, the structure, Industry (4% a level), Advanced Industry (3% a level), every skill the blueprint needs that speeds up building, such as Advanced Small Ship Construction or Mechanical Engineering (1% a level; Mutagenic Stabilization 2% a level), and a Zainou 'Beancounter' Industry implant (1%, 2% or 4%). The same goes for the components you build, while a reaction gets only the bonuses of the refinery and of the Reactions skill (4% a level);
 - the job fee is the estimated item value (from EVE's adjusted prices) times the system's cost index, less the structure's bonus, plus the facility tax and the 4% SCC surcharge;
 - invention and copying jobs pay the same fee on 2% of the item value;
 - a system's security counts as in the game: anything above 0.0 is at least 0.1, low-sec;

@@ -25,6 +25,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.ToDoubleFunction;
@@ -113,12 +114,17 @@ class TrackerCombinationServiceTest {
 
         TrackerCombination liquid = new TrackerCombination("Liquid",
                 List.of("Sell Orders", TrackerCombination.WALLET, "Not a part"));
-        service.saveCombinations(List.of(liquid, WALLET_AND_LP));
+        service.saveCombinations(List.of(liquid, WALLET_AND_LP), Map.of());
         settingsDao.set(SettingsDao.TRACKER_COMBINATION, "Liquid");
 
         assertEquals(List.of(TrackerCombination.WALLET, "Sell Orders"), service.combinations().getFirst().parts());
         assertEquals(List.of(liquid, WALLET_AND_LP), service.combinations());
         assertEquals("Liquid", service.selected().orElseThrow().name());
+
+        TrackerCombination renamed = new TrackerCombination("Quick ISK", liquid.parts());
+        service.saveCombinations(List.of(renamed, WALLET_AND_LP), Map.of("Liquid", "Quick ISK"));
+
+        assertEquals(renamed, service.selected().orElseThrow(), "it stays the chosen one under its new name");
     }
 
     @Test
@@ -166,6 +172,41 @@ class TrackerCombinationServiceTest {
                 .latest().total(), 1, "without characters only the corporation counts");
     }
 
+    private void journal(long characterId, long id, Instant at, double amount) {
+        new WalletJournalDao(database).saveForCharacter(characterId, List.of(new JournalEntry(id, at.toString(),
+                "player_donation", amount, 0, null, null, null, null, 0, null)));
+    }
+
+    @Test
+    void whatACharacterOrACorporationAddedLaterAlreadyHadIsNotIncome() {
+        long corporation = 98_000_001L;
+        for (int day = 20; day >= 0; day--) {
+            Instant at = NOW.minus(Duration.ofDays(day));
+            double given = day <= 15 ? 5_000_000_000.0 : 0;
+            snapshotDao.insert(snapshot(1, at.minusSeconds(20), 1_000_000_000L * (20 - day) - given, 0, 0));
+            if (day <= 10) {
+                snapshotDao.insert(snapshot(2, at, 40_000_000_000L, 0, 30_000_000_000L));
+            }
+            if (day <= 5) {
+                corporationSnapshotDao.save(TrackerSnapshot.ofCorporation(corporation, at.plusSeconds(20),
+                        90_000_000_000L, 0, 0, 0, 0, 0, 0, 0), LocalDate.ofInstant(at, ZoneOffset.UTC));
+            }
+        }
+        Instant donation = NOW.minus(Duration.ofDays(15)).minus(Duration.ofHours(1));
+        journal(1, 1, donation, -5_000_000_000.0);
+        journal(2, 2, donation, 5_000_000_000.0);
+        corporationDao.saveJournal(corporation, 1, List.of(new JournalEntry(3, donation.toString(),
+                "corporation_account_deposit", 7_000_000_000.0, 0, null, null, null, null, 0, null)));
+
+        Forecast.Projection projection = service.project(WALLET_AND_LP, Set.of(1L, 2L, 3L), Set.of(corporation), END,
+                WINDOW);
+
+        assertEquals(15_000_000_000.0 + 70_000_000_000.0 + 90_000_000_000.0, projection.latest().total(), 1);
+        assertEquals(1_000_000_000.0, projection.pace().perDay(), 1_000,
+                "only the first character earned anything, and what it gave away was not lost");
+        assertEquals(projection.expected(), projection.high(), 1_000, "every day had the same pace");
+    }
+
     @Test
     void withNothingChosenTheForecastAddsUpWalletAndLp() {
         assertEquals("Wallet + LP", service.forecastCombination().name());
@@ -173,13 +214,13 @@ class TrackerCombinationServiceTest {
         TrackerCombination liquid = new TrackerCombination("Liquid", List.of(TrackerCombination.WALLET, "Sell Orders"));
         TrackerCombination farm = new TrackerCombination("Farm",
                 List.of(TrackerCombination.LP, TrackerCombination.MINING));
-        service.saveCombinations(List.of(liquid, farm));
+        service.saveCombinations(List.of(liquid, farm), Map.of());
         assertEquals(liquid, service.forecastCombination(), "without Wallet + LP the first one is used");
 
         settingsDao.set(SettingsDao.TRACKER_COMBINATION, "Farm");
         assertEquals(farm, service.forecastCombination());
 
-        service.saveCombinations(List.of());
+        service.saveCombinations(List.of(), Map.of());
         assertEquals(WALLET_AND_LP.parts(), service.forecastCombination().parts());
     }
 

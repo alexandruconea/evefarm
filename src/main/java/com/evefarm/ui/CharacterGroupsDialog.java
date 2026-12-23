@@ -27,7 +27,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 
 final class CharacterGroupsDialog extends JDialog {
 
@@ -40,13 +40,15 @@ final class CharacterGroupsDialog extends JDialog {
     private final Set<Long> corporationIds = new HashSet<>();
     private final JButton renameButton = new JButton("Rename...");
     private final JButton deleteButton = new JButton("Delete", Icons.REMOVE);
-    private final Consumer<List<Group>> onSave;
+    private final BiConsumer<List<Group>, Map<String, String>> onSave;
+    private final Renames renames;
     private boolean showing;
 
     CharacterGroupsDialog(Window owner, List<EveCharacter> characters, List<Corporation> corporations,
-                          List<Group> saved, Consumer<List<Group>> onSave) {
+                          List<Group> saved, BiConsumer<List<Group>, Map<String, String>> onSave) {
         super(owner, TITLE, ModalityType.APPLICATION_MODAL);
         this.onSave = onSave;
+        renames = new Renames(saved.stream().map(Group::name).toList());
         saved.forEach(group -> {
             Set<Long> members = new LinkedHashSet<>(group.characterIds());
             members.addAll(group.corporationIds());
@@ -166,6 +168,7 @@ final class CharacterGroupsDialog extends JDialog {
         groups.forEach((key, members) -> renamed.put(key.equals(old) ? name : key, members));
         groups.clear();
         groups.putAll(renamed);
+        renames.rename(old, name);
         names.set(names.indexOf(old), name);
         list.setSelectedValue(name, true);
     }
@@ -176,6 +179,7 @@ final class CharacterGroupsDialog extends JDialog {
             return;
         }
         groups.remove(selected);
+        renames.remove(selected);
         names.removeElement(selected);
         if (!names.isEmpty()) {
             list.setSelectedIndex(0);
@@ -203,7 +207,7 @@ final class CharacterGroupsDialog extends JDialog {
         groups.forEach((name, members) -> result.add(new Group(name,
                 members.stream().filter(id -> !corporationIds.contains(id)).toList(),
                 members.stream().filter(corporationIds::contains).toList())));
-        onSave.accept(result);
+        onSave.accept(result, renames.all());
         dispose();
     }
 }

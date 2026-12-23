@@ -72,6 +72,13 @@ class SubTabs extends TabPanel {
     }
 
     @Override
+    void onOpenedAtStart() {
+        if (selected != null) {
+            selected.panel().onOpenedAtStart();
+        }
+    }
+
+    @Override
     void onShown() {
         if (selected != null) {
             selected.panel().onShown();

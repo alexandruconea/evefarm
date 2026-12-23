@@ -26,7 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 
 final class TrackerCombinationsDialog extends JDialog {
 
@@ -46,7 +46,8 @@ final class TrackerCombinationsDialog extends JDialog {
             + "earned also ends up in Wallet Balance or Assets, so ticking both counts it twice";
 
     private final TrackerCombinationService service;
-    private final Consumer<String> onSaved;
+    private final BiConsumer<String, Map<String, String>> onSaved;
+    private final Renames renames;
     private final DefaultListModel<TrackerCombination> combinations = new DefaultListModel<>();
     private final JList<TrackerCombination> list = new JList<>(combinations);
     private final Map<String, JCheckBox> partBoxes = new LinkedHashMap<>();
@@ -55,11 +56,13 @@ final class TrackerCombinationsDialog extends JDialog {
     private boolean showing;
 
     TrackerCombinationsDialog(Window owner, TrackerCombinationService service, String selectedName,
-                              Consumer<String> onSaved) {
+                              BiConsumer<String, Map<String, String>> onSaved) {
         super(owner, TITLE, ModalityType.APPLICATION_MODAL);
         this.service = service;
         this.onSaved = onSaved;
-        service.combinations().forEach(combinations::addElement);
+        List<TrackerCombination> existing = service.combinations();
+        existing.forEach(combinations::addElement);
+        renames = new Renames(existing.stream().map(TrackerCombination::name).toList());
 
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         list.setCellRenderer((jList, combination, index, isSelected, cellHasFocus) -> {
@@ -176,13 +179,14 @@ final class TrackerCombinationsDialog extends JDialog {
         String name = askName("Rename Combination", combination.name());
         if (name != null) {
             combinations.set(index, new TrackerCombination(name, combination.parts()));
+            renames.rename(combination.name(), name);
         }
     }
 
     private void deleteCombination() {
         int index = list.getSelectedIndex();
         if (index >= 0) {
-            combinations.remove(index);
+            renames.remove(combinations.remove(index).name());
             list.setSelectedIndex(Math.min(index, combinations.size() - 1));
             showParts();
         }
@@ -228,9 +232,10 @@ final class TrackerCombinationsDialog extends JDialog {
             }
             saved.add(combination);
         }
-        service.saveCombinations(saved);
+        Map<String, String> renamed = renames.all();
+        service.saveCombinations(saved, renamed);
         TrackerCombination selected = list.getSelectedValue();
         dispose();
-        onSaved.accept(selected == null ? null : selected.name());
+        onSaved.accept(selected == null ? null : selected.name(), renamed);
     }
 }

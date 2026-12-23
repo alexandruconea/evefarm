@@ -9,13 +9,13 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.LongConsumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.stream.Collectors;
 
 public final class EntityNameCacheService {
 
@@ -48,16 +48,14 @@ public final class EntityNameCacheService {
             return;
         }
         try {
-            List<UniverseNameDto> resolved = IdLookup.skippingInvalidIds(ids, universeApi::resolveNames);
-            Set<Long> resolvedIds = resolved.stream().map(UniverseNameDto::id).collect(Collectors.toSet());
-            for (UniverseNameDto dto : resolved) {
+            IdLookup.Answer<UniverseNameDto> answer = IdLookup.skippingInvalidIds(ids, universeApi::resolveNames);
+            Set<Long> notNamed = new LinkedHashSet<>(ids);
+            notNamed.removeAll(answer.notAsked());
+            for (UniverseNameDto dto : answer.found()) {
                 entityNameCacheDao.upsert(dto.id(), dto.name(), dto.category());
+                notNamed.remove(dto.id());
             }
-            for (Long id : ids) {
-                if (!resolvedIds.contains(id)) {
-                    whenNotNamed.accept(id);
-                }
-            }
+            notNamed.forEach(whenNotNamed::accept);
         } catch (Exception e) {
             LOG.log(Level.WARNING, "Failed to resolve entity names", e);
         }

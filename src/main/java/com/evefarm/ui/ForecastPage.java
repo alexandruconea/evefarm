@@ -3,6 +3,8 @@ package com.evefarm.ui;
 import com.evefarm.AppContext;
 import com.evefarm.model.Corporation;
 import com.evefarm.model.EveCharacter;
+import com.evefarm.service.CharacterService;
+import com.evefarm.service.CorporationTracker;
 import com.evefarm.service.Forecast.Projection;
 import com.evefarm.service.ForecastSettings;
 import com.evefarm.service.ForecastSettings.Group;
@@ -29,6 +31,7 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -39,6 +42,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 
 public final class ForecastPage extends TabPanel {
 
@@ -58,7 +62,8 @@ public final class ForecastPage extends TabPanel {
                           Selection selection, Projection projection, Map<Source, Double> earnedPerDay) {
     }
 
-    private final AppContext appContext;
+    private final CharacterService characterService;
+    private final CorporationTracker corporationTracker;
     private final TrackerCombinationService combinations;
     private final ForecastSettings settings;
     private final ForecastPanel forecastPanel = new ForecastPanel();
@@ -77,13 +82,22 @@ public final class ForecastPage extends TabPanel {
     private final JLabel titleLabel = new JLabel(TITLE);
     private final AtomicInteger generation = new AtomicInteger();
     private Loaded loaded;
+    private String shownDate = "";
+    private String shownGoal = "";
     private boolean filling;
 
     public ForecastPage(AppContext appContext) {
-        super(new BorderLayout(0, 8));
-        this.appContext = appContext;
-        this.combinations = appContext.trackerCombinationService;
-        this.settings = appContext.forecastSettings;
+        this(appContext.characterService, appContext.corporationTracker, appContext.trackerCombinationService,
+                appContext.forecastSettings);
+    }
+
+    ForecastPage(CharacterService characterService, CorporationTracker corporationTracker,
+                 TrackerCombinationService combinations, ForecastSettings settings) {
+        super(new BorderLayout(0, 2));
+        this.characterService = characterService;
+        this.corporationTracker = corporationTracker;
+        this.combinations = combinations;
+        this.settings = settings;
         setBorder(BorderFactory.createEmptyBorder(10, 12, 12, 12));
         buildUi();
     }
@@ -146,7 +160,8 @@ public final class ForecastPage extends TabPanel {
         });
         combinationsButton.addActionListener(e -> editCombinations());
         horizonCombo.addActionListener(e -> {
-            if (!filling && horizonCombo.getSelectedItem() instanceof Horizon horizon) {
+            if (!filling && horizonCombo.getSelectedItem() instanceof Horizon horizon
+                    && horizon != view().horizon()) {
                 String date = horizon == Horizon.DATE ? defaultDate() : view().date();
                 change(view().withHorizon(horizon, date));
             }
@@ -173,12 +188,13 @@ public final class ForecastPage extends TabPanel {
 
         JPanel views = row(titleLabel, Box.createHorizontalStrut(16), new JLabel("View:"), viewCombo,
                 newViewButton, renameViewButton, deleteViewButton);
-        JPanel options = row(new JLabel("Characters:"), characterCombo, groupsButton, gap(),
-                new JLabel("Adds up:"), combinationCombo, combinationsButton, gap(),
-                new JLabel("Until:"), horizonCombo, dateField, gap(),
-                new JLabel("Trend from:"), windowCombo, gap(),
-                new JLabel("Goal:"), goalField);
-        JPanel controls = new JPanel(new BorderLayout(0, 6));
+        JPanel options = new JPanel(new WrapFlowLayout(0, 6));
+        options.add(row(new JLabel("Characters:"), characterCombo, groupsButton, gap()));
+        options.add(row(new JLabel("Adds up:"), combinationCombo, combinationsButton, gap()));
+        options.add(row(new JLabel("Until:"), horizonCombo, dateField, gap()));
+        options.add(row(new JLabel("Trend from:"), windowCombo, gap()));
+        options.add(row(new JLabel("Goal:"), goalField));
+        JPanel controls = new JPanel(new BorderLayout());
         controls.add(views, BorderLayout.NORTH);
         controls.add(options, BorderLayout.CENTER);
         add(controls, BorderLayout.NORTH);
@@ -194,7 +210,12 @@ public final class ForecastPage extends TabPanel {
     }
 
     private static Component gap() {
-        return Box.createHorizontalStrut(10);
+        return Box.createHorizontalStrut(4);
+    }
+
+    @Override
+    void onOpenedAtStart() {
+        onShown();
     }
 
     @Override
@@ -203,14 +224,14 @@ public final class ForecastPage extends TabPanel {
     }
 
     private Loaded load() {
-        List<EveCharacter> characters = appContext.characterService.listCharactersMainFirst();
+        List<EveCharacter> characters = characterService.listCharactersMainFirst();
         List<Group> groups = settings.groups();
         List<View> views = settings.views();
         View view = settings.currentView();
         List<TrackerCombination> all = combinations.combinations();
         TrackerCombination combination = view.combination() == null ? combinations.forecastCombination()
                 : combinations.find(view.combination()).orElseGet(combinations::forecastCombination);
-        List<Corporation> corporations = appContext.corporationTracker.corporations();
+        List<Corporation> corporations = corporationTracker.corporations();
         Selection selection = ForecastSettings.resolve(view.characters(), characters, corporations, groups);
         if (selection.isEmpty()) {
             return new Loaded(characters, corporations, groups, views, view, all, combination, selection, null,
@@ -250,13 +271,14 @@ public final class ForecastPage extends TabPanel {
             combinationCombo.setSelectedItem(result.combination().name());
             horizonCombo.setSelectedItem(view.horizon());
             dateField.setVisible(view.horizon() == Horizon.DATE);
-            dateField.setText(view.date() == null ? "" : view.date());
+            shownDate = showUnlessTyping(dateField, shownDate, view.date() == null ? "" : view.date());
             for (int i = 0; i < windowCombo.getItemCount(); i++) {
                 if (windowCombo.getItemAt(i).key().equals(String.valueOf(view.windowDays()))) {
                     windowCombo.setSelectedIndex(i);
                 }
             }
-            goalField.setText(view.goal() == null ? "" : IskInput.format(view.goal()));
+            shownGoal = showUnlessTyping(goalField, shownGoal,
+                    view.goal() == null ? "" : IskInput.format(view.goal()));
         } finally {
             filling = false;
         }
@@ -290,7 +312,7 @@ public final class ForecastPage extends TabPanel {
     }
 
     private View view() {
-        return loaded == null ? settings.currentView() : loaded.view();
+        return settings.currentView();
     }
 
     private void change(View changed) {
@@ -302,28 +324,29 @@ public final class ForecastPage extends TabPanel {
     }
 
     private void commitDate() {
-        if (filling || view().horizon() != Horizon.DATE) {
-            return;
-        }
-        LocalDate date = parseDate(dateField.getText());
-        if (date != null && !date.toString().equals(view().date())) {
+        String text = dateField.getText();
+        LocalDate date = parseDate(text);
+        if (!filling && !text.equals(shownDate) && date != null && view().horizon() == Horizon.DATE) {
+            shownDate = text;
             change(view().withHorizon(Horizon.DATE, date.toString()));
         }
     }
 
     private void commitGoal() {
-        if (filling) {
-            return;
-        }
         String text = goalField.getText();
-        if (text.isBlank()) {
-            change(view().withGoal(null));
-            return;
-        }
         Double goal = IskInput.parse(text);
-        if (goal != null && !goal.equals(view().goal())) {
+        if (!filling && !text.equals(shownGoal) && (goal != null || text.isBlank())) {
+            shownGoal = text;
             change(view().withGoal(goal));
         }
+    }
+
+    private static String showUnlessTyping(JTextField field, String shown, String text) {
+        if (field.isFocusOwner() && !field.getText().equals(shown)) {
+            return shown;
+        }
+        field.setText(text);
+        return text;
     }
 
     private String defaultDate() {
@@ -391,9 +414,9 @@ public final class ForecastPage extends TabPanel {
             return;
         }
         new CharacterGroupsDialog(SwingUtilities.getWindowAncestor(this), loaded.characters(),
-                loaded.corporations(), loaded.groups(),
-                groups -> {
-                    settings.saveGroups(groups);
+                loaded.corporations(), settings.groups(),
+                (groups, renamed) -> {
+                    settings.saveGroups(groups, renamed);
                     onShown();
                 }).setVisible(true);
     }
@@ -401,7 +424,11 @@ public final class ForecastPage extends TabPanel {
     private void editCombinations() {
         new TrackerCombinationsDialog(SwingUtilities.getWindowAncestor(this), combinations,
                 combinationCombo.getSelectedItem() == null ? null : combinationCombo.getSelectedItem().toString(),
-                name -> change(view().withCombination(name))).setVisible(true);
+                (name, renamed) -> {
+                    settings.renameCombinations(renamed);
+                    settings.saveCurrent(view().withCombination(name));
+                    onShown();
+                }).setVisible(true);
     }
 
     static LocalDate parseDate(String text) {
@@ -423,7 +450,10 @@ public final class ForecastPage extends TabPanel {
         }
 
         static String format(double amount) {
-            return new CompactIskNumberFormat(2).format(amount).toLowerCase(Locale.ROOT);
+            return Stream.of(new CompactIskNumberFormat(3).format(amount).toLowerCase(Locale.ROOT),
+                            String.format(Locale.US, "%,.0f", amount))
+                    .filter(text -> Objects.equals(parse(text), amount))
+                    .findFirst().orElseGet(() -> BigDecimal.valueOf(amount).toPlainString());
         }
     }
 }

@@ -11,10 +11,13 @@ import com.evefarm.model.TypeInfo;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.LongStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -123,6 +126,42 @@ class AssetServiceTest {
         verify(dao).replaceForCharacter(eq(PILOT), saved.capture());
         assertEquals("My Jaguar", saved.getValue().get(0).name());
         assertNull(saved.getValue().get(1).name());
+    }
+
+    @Test
+    void manyItemsEveNoLongerKnowsDontCostTheOthersTheirNewNames() {
+        AuthService auth = mock(AuthService.class);
+        AssetsApi assets = mock(AssetsApi.class);
+        PriceService prices = mock(PriceService.class);
+        AssetDao dao = mock(AssetDao.class);
+        Set<Long> gone = Set.of(20L, 80L, 140L, 200L, 260L);
+        List<Long> items = LongStream.rangeClosed(1, 300).boxed().toList();
+        when(auth.getValidAccessToken(PILOT)).thenReturn("token");
+        when(assets.listAssets(PILOT, "token")).thenReturn(items.stream()
+                .map(id -> new AssetDto(id, 11377, 1, JITA, "station", "Hangar", true, false)).toList());
+        when(assets.resolveNames(eq(PILOT), eq("token"), anyList())).thenAnswer(call -> {
+            List<Long> ids = call.getArgument(2);
+            if (ids.stream().anyMatch(gone::contains)) {
+                throw new EsiException(404, "{\"error\":\"Invalid IDs in the request\"}");
+            }
+            return ids.stream().map(id -> new AssetNameDto(id, "New " + id)).toList();
+        });
+        when(dao.findNames(PILOT)).thenReturn(items.stream()
+                .collect(Collectors.toMap(Function.identity(), id -> "Old " + id)));
+        when(prices.getUnitPrices()).thenReturn(Map.of());
+        AssetService service = new AssetService(auth, assets, mock(TypeNameCacheService.class),
+                mock(LocationNameCacheService.class), prices, dao);
+
+        service.refreshAssetsForCharacter(PILOT);
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<AssetEntry>> saved = ArgumentCaptor.forClass(List.class);
+        verify(dao).replaceForCharacter(eq(PILOT), saved.capture());
+        Map<Long, String> names = new HashMap<>();
+        saved.getValue().forEach(asset -> names.put(asset.itemId(), asset.name()));
+        assertEquals("New 1", names.get(1L));
+        assertNull(names.get(20L), "EVE doesn't know this item anymore");
+        assertEquals("Old 300", names.get(300L), "an item not asked about keeps the name read last time");
     }
 
     @Test

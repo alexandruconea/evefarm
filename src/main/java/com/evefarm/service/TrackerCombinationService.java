@@ -16,6 +16,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -71,9 +72,11 @@ public final class TrackerCombinationService {
         }
     }
 
-    public void saveCombinations(List<TrackerCombination> combinations) {
+    public void saveCombinations(List<TrackerCombination> combinations, Map<String, String> renamed) {
         try {
             settingsDao.set(SettingsDao.TRACKER_COMBINATIONS, MAPPER.writeValueAsString(combinations));
+            settingsDao.get(SettingsDao.TRACKER_COMBINATION).map(renamed::get)
+                    .ifPresent(name -> settingsDao.set(SettingsDao.TRACKER_COMBINATION, name));
         } catch (Exception e) {
             LOG.log(Level.WARNING, "Couldn't save the Tracker combinations", e);
         }
@@ -153,27 +156,50 @@ public final class TrackerCombinationService {
                 .forEach(days -> days.forEach((day, value) -> earnedByDay.merge(day, value, Double::sum)));
         ToDoubleFunction<Instant> earned = cumulative(earnedByDay, zone);
         List<Point> points;
+        List<Transfer> transfers;
         if (combination.usesSnapshots()) {
             List<TrackerSnapshot> snapshots = new ArrayList<>(snapshotDao.listBetween(characterIds, since, now));
             if (!corporationIds.isEmpty()) {
                 snapshots.addAll(corporationTracker.snapshots(corporationIds, since, now));
             }
             points = points(snapshots, combination, earned);
+            transfers = notEarned(snapshots, combination);
         } else {
             points = dailyPoints(since, now, zone, earned);
-        }
-        List<Transfer> transfers = new ArrayList<>();
-        if (combination.includes(TrackerCombination.WALLET)) {
-            for (long characterId : characterIds) {
-                walletJournalDao.findByRefTypes(characterId, Forecast.TRANSFER_REF_TYPES, since)
-                        .forEach(entry -> transfers.add(new Transfer(Instant.parse(entry.date()), entry.amount())));
-            }
-            if (!corporationIds.isEmpty()) {
-                transfers.addAll(corporationTracker.transfers(corporationIds, since));
-            }
+            transfers = List.of();
         }
         return Forecast.project(points.stream().map(point -> new Forecast.Point(point.at(), point.value()))
                 .toList(), transfers, historyStart, end, window, zone);
+    }
+
+    private List<Transfer> notEarned(List<TrackerSnapshot> snapshots, TrackerCombination combination) {
+        List<Transfer> transfers = new ArrayList<>();
+        Set<Long> known = new HashSet<>();
+        for (List<TrackerSnapshot> run : SnapshotRuns.of(snapshots)) {
+            boolean addedLater = !known.isEmpty();
+            for (TrackerSnapshot snapshot : run) {
+                if (!known.add(snapshot.characterId())) {
+                    continue;
+                }
+                if (addedLater) {
+                    transfers.add(new Transfer(run.getFirst().capturedAt(), combination.snapshotValue(snapshot)));
+                }
+                if (combination.includes(TrackerCombination.WALLET)) {
+                    transfers.addAll(movedAfter(snapshot));
+                }
+            }
+        }
+        return transfers;
+    }
+
+    private List<Transfer> movedAfter(TrackerSnapshot snapshot) {
+        if (snapshot.corporation()) {
+            return corporationTracker.transfers(Set.of(snapshot.characterId()), snapshot.capturedAt());
+        }
+        return walletJournalDao.findByRefTypes(snapshot.characterId(), Forecast.TRANSFER_REF_TYPES,
+                        snapshot.capturedAt()).stream()
+                .map(entry -> new Transfer(Instant.parse(entry.date()), entry.amount()))
+                .toList();
     }
 
     public Map<Source, Double> earnedPerDay(Set<Source> sources, Set<Long> characterIds, Set<Long> corporationIds,

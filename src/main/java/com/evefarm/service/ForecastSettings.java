@@ -10,8 +10,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.logging.Level;
@@ -166,8 +168,17 @@ public final class ForecastSettings {
         return read(SettingsDao.CHARACTER_GROUPS, Group[].class);
     }
 
-    public void saveGroups(List<Group> groups) {
+    public void saveGroups(List<Group> groups, Map<String, String> renamed) {
         write(SettingsDao.CHARACTER_GROUPS, groups);
+        Map<String, String> selectors = new HashMap<>();
+        renamed.forEach((from, to) -> selectors.put(GROUP_PREFIX + from, GROUP_PREFIX + to));
+        saveViews(views().stream().map(view -> view.withCharacters(
+                selectors.getOrDefault(view.characters(), view.characters()))).toList());
+    }
+
+    public void renameCombinations(Map<String, String> renamed) {
+        saveViews(views().stream().map(view -> view.combination() == null ? view
+                : view.withCombination(renamed.getOrDefault(view.combination(), view.combination()))).toList());
     }
 
     public static Selection resolve(String selector, List<EveCharacter> charactersMainFirst,

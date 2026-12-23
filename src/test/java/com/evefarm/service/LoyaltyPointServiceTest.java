@@ -35,13 +35,15 @@ class LoyaltyPointServiceTest {
 
     private final AuthService auth = mock(AuthService.class);
     private final LoyaltyApi loyalty = mock(LoyaltyApi.class);
+    private CharacterDao characters;
     private LoyaltyPointDao points;
 
     @BeforeEach
     void setUp() {
         Database database = new Database(":memory:");
         MigrationRunner.run(database);
-        new CharacterDao(database).upsert(PILOT, "Malpais Legate", List.of(), "owner");
+        characters = new CharacterDao(database);
+        characters.upsert(PILOT, "Malpais Legate", List.of(), "owner");
         points = new LoyaltyPointDao(database);
         when(auth.getValidAccessToken(PILOT)).thenReturn("token");
     }
@@ -82,6 +84,21 @@ class LoyaltyPointServiceTest {
         verify(loyalty, times(2)).readLoyaltyPoints(PILOT, "token");
         assertEquals(559_258, points.listForCharacter(PILOT).getFirst().loyaltyPoints());
         assertEquals(List.of(90_769L), points.listGains().stream().map(gain -> gain.points()).toList());
+    }
+
+    @Test
+    void aCharacterAddedAgainGetsItsLpBackRightAway() {
+        eveAnswers(468_489, Duration.ZERO, Duration.ofHours(1));
+        serviceAt(NOW).refreshLoyaltyPointsForCharacter(PILOT);
+        characters.remove(PILOT);
+        characters.upsert(PILOT, "Malpais Legate", List.of(), "owner");
+        assertEquals(List.of(), points.listForCharacter(PILOT));
+
+        eveAnswers(468_489, Duration.ofMinutes(5), Duration.ofMinutes(55));
+        assertTrue(serviceAt(NOW.plus(Duration.ofMinutes(5))).refreshLoyaltyPointsForCharacter(PILOT));
+
+        assertEquals(468_489, points.listForCharacter(PILOT).getFirst().loyaltyPoints());
+        assertEquals(1, points.listHistory().size(), "the LP it had before doesn't count as earned again");
     }
 
     @Test

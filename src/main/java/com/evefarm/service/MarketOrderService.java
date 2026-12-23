@@ -54,7 +54,7 @@ public final class MarketOrderService {
         typeNameCacheService.resolveTypes(typeIds);
 
         Set<Long> locationIds = orders.stream().map(MarketOrderDto::locationId).collect(Collectors.toSet());
-        locationNameCacheService.resolveLocations(locationIds, accessToken);
+        locationNameCacheService.resolveLocations(locationIds, characterId, accessToken);
 
         List<MarketOrderEntry> entries = new ArrayList<>(orders.size());
         for (MarketOrderDto order : active) {

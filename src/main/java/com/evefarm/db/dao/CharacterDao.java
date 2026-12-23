@@ -63,7 +63,8 @@ public final class CharacterDao {
 
     private static final List<String> CURRENT_STATE_TABLES = List.of(
             "tokens", "asset_current", "character_loyalty_points", "character_standings",
-            "character_skill", "character_attributes", "order_competition", "character_blueprint");
+            "character_skill", "character_attributes", "order_competition", "character_blueprint",
+            "location_refusal");
 
     public void remove(long characterId) {
         database.transaction("Failed to remove character " + characterId, connection -> {
@@ -79,6 +80,11 @@ public final class CharacterDao {
                     ps.setLong(1, characterId);
                     ps.executeUpdate();
                 }
+            }
+            try (PreparedStatement ps = connection.prepareStatement(
+                    "UPDATE loyalty_point_check SET next_read_at = NULL WHERE character_id = ?")) {
+                ps.setLong(1, characterId);
+                ps.executeUpdate();
             }
         });
     }

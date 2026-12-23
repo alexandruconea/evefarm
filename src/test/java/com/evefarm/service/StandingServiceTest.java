@@ -32,7 +32,11 @@ class StandingServiceTest {
     private static StandingRow row(long characterId, String fromType, String name, double standing,
                                    String corporationName, String factionName) {
         return new StandingRow(characterId, "Pilot " + characterId, name.hashCode(), fromType, name, standing,
-                null, corporationName, null, factionName, null, null, null);
+                id(corporationName), corporationName, id(factionName), factionName, null, null, null);
+    }
+
+    private static Long id(String name) {
+        return name == null ? null : (long) name.hashCode();
     }
 
     @Test
@@ -53,6 +57,22 @@ class StandingServiceTest {
         assertEquals(List.of(SISTERS_AGENT), StandingService.agents(ROWS, SISTERS));
         assertEquals(List.of(NAVY_AGENT, LAI_DAI_AGENT, SISTERS_AGENT, OTHER_PILOTS_AGENT),
                 StandingService.agents(ROWS, null));
+    }
+
+    @Test
+    void corporationsAndFactionsEveRenamedKeepWhatBelongsToThem() {
+        StandingRow syndicate = new StandingRow(1, "Pilot 1", 500009L, "faction", "Syndicate", 1.0, null, null, null,
+                null, null, null, null);
+        StandingRow renamed = new StandingRow(1, "Pilot 1", 1000147L, "npc_corp", "State Syndicate", 2.0, null, null,
+                500009L, "The Syndicate", null, null, null);
+        StandingRow agent = new StandingRow(1, "Pilot 1", 3012345L, "agent", "Atier Moracque", 3.0, 1000147L,
+                "Intaki Syndicate", 500009L, "The Syndicate", 4, "Security", "Poitot");
+        List<StandingRow> rows = List.of(CALDARI, syndicate, renamed, NAVY, agent, NAVY_AGENT);
+
+        assertEquals(List.of(agent), StandingService.agents(rows, renamed));
+        assertEquals(List.of(agent), StandingService.agents(rows, syndicate));
+        assertEquals(List.of(CALDARI, NAVY, syndicate, renamed), StandingService.factionsAndCorporations(rows));
+        assertEquals(Set.of(NAVY, renamed), StandingService.corporationsUnderTheirFaction(rows));
     }
 
     @Test

@@ -76,7 +76,7 @@ public final class ContractService {
         String accessToken = authService.getValidAccessToken(characterId);
         List<ContractDto> contracts = contractsApi.listContracts(characterId, accessToken);
         entityNameCacheService.resolveEntities(parties(contracts));
-        locationNameCacheService.resolveLocations(locations(contracts), accessToken);
+        locationNameCacheService.resolveLocations(locations(contracts), characterId, accessToken);
         contractDao.saveForCharacter(characterId, contracts.stream().map(ContractService::entry).toList());
         saveMissingItems(characterId, accessToken);
     }

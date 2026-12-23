@@ -16,6 +16,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -94,9 +95,26 @@ class ForecastSettingsTest {
 
     @Test
     void groupsAreKept() {
-        settings.saveGroups(List.of(new Group("Miners", List.of(2L), List.of(98_000_001L))));
+        settings.saveGroups(List.of(new Group("Miners", List.of(2L), List.of(98_000_001L))), Map.of());
 
         assertEquals(List.of(new Group("Miners", List.of(2L), List.of(98_000_001L))), settings.groups());
+    }
+
+    @Test
+    void viewsKeepTheirGroupAndCombinationWhenThoseAreRenamed() {
+        View one = View.standard("One").withCharacters("group:Miners").withCombination("Farm");
+        View two = View.standard("Two").withCharacters("group:Traders").withCombination("Liquid");
+        View three = View.standard("Three").withCharacters("character:2").withCombination("Wallet + LP");
+        settings.saveViews(List.of(one, two, three, View.standard("Four")));
+        List<Group> groups = List.of(new Group("Traders", List.of(2L), List.of()),
+                new Group("Merchants", List.of(3L), List.of()));
+
+        settings.saveGroups(groups, Map.of("Miners", "Traders", "Traders", "Merchants"));
+        settings.renameCombinations(Map.of("Farm", "LP Farm"));
+
+        assertEquals(groups, settings.groups());
+        assertEquals(List.of(one.withCharacters("group:Traders").withCombination("LP Farm"),
+                two.withCharacters("group:Merchants"), three, View.standard("Four")), settings.views());
     }
 
     @Test
