@@ -4,7 +4,9 @@ import com.evefarm.AppContext;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.model.ValueSummary;
+import com.evefarm.service.CharacterService;
 import com.evefarm.service.CorporationService;
+import com.evefarm.service.ValueSummaryService;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -20,10 +22,19 @@ import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.Rectangle;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public final class ValuesPanel extends TabPanel {
 
-    private final AppContext appContext;
+    private record Loaded(List<CorporationService.Card> cards, ValueSummary grandTotal) {
+    }
+
+    private final CharacterService characterService;
+    private final CorporationService corporationService;
+    private final ValueSummaryService valueSummaryService;
+    private final SettingsDao settingsDao;
+    private final AtomicInteger totalGeneration = new AtomicInteger();
+    private final AtomicInteger characterGeneration = new AtomicInteger();
     private final ValueColumnPanel grandTotalColumn = new ValueColumnPanel();
     private final ValueColumnPanel characterColumn = new ValueColumnPanel();
     private final ValueColumnPanel corporationColumn = new ValueColumnPanel();
@@ -31,10 +42,20 @@ public final class ValuesPanel extends TabPanel {
     private final JCheckBox corporationsInTotalBox = new JCheckBox("Add the corporations to the Grand Total");
     private final JPanel corporationControls = new JPanel();
     private List<CorporationService.Card> cards = List.of();
+    private ValueSummary grandTotal;
     private boolean fillingCorporations;
 
     public ValuesPanel(AppContext appContext) {
-        this.appContext = appContext;
+        this(appContext.characterService, appContext.corporationService, appContext.valueSummaryService,
+                appContext.settingsDao);
+    }
+
+    ValuesPanel(CharacterService characterService, CorporationService corporationService,
+                ValueSummaryService valueSummaryService, SettingsDao settingsDao) {
+        this.characterService = characterService;
+        this.corporationService = corporationService;
+        this.valueSummaryService = valueSummaryService;
+        this.settingsDao = settingsDao;
         initComponents();
         postInit();
     }
@@ -59,10 +80,10 @@ public final class ValuesPanel extends TabPanel {
         });
         corporationsInTotalBox.setToolTipText("Count the wallets, assets and sell orders of your corporations in "
                 + "the Grand Total too. They belong to the corporation, not to you, so they are left out at first");
-        corporationsInTotalBox.setSelected("true".equals(appContext.settingsDao.getOrDefault(
+        corporationsInTotalBox.setSelected("true".equals(settingsDao.getOrDefault(
                 SettingsDao.CORPORATIONS_IN_GRAND_TOTAL, "false")));
         corporationsInTotalBox.addActionListener(e -> {
-            appContext.settingsDao.set(SettingsDao.CORPORATIONS_IN_GRAND_TOTAL,
+            settingsDao.set(SettingsDao.CORPORATIONS_IN_GRAND_TOTAL,
                     String.valueOf(corporationsInTotalBox.isSelected()));
             refreshGrandTotalColumn();
         });
@@ -84,6 +105,9 @@ public final class ValuesPanel extends TabPanel {
 
         characterCombo.addActionListener(e -> refreshCharacterColumn());
 
+        columnsContainer.add(grandTotalColumn);
+        columnsContainer.add(characterColumn);
+        corporationControls.setVisible(false);
         reloadCharacters(true);
     }
 
@@ -100,13 +124,19 @@ public final class ValuesPanel extends TabPanel {
     private void reloadCharacters(boolean selectMain) {
         characterCombo.reload(selectMain);
 
-        refreshCorporations();
-        refreshGrandTotalColumn();
+        BackgroundLoader.load(totalGeneration, () -> new Loaded(corporationService.cards(),
+                valueSummaryService.summarizeGrandTotal()), this::show, "the values");
         refreshCharacterColumn();
     }
 
-    private void refreshCorporations() {
-        cards = appContext.corporationService.cards();
+    private void show(Loaded loaded) {
+        cards = loaded.cards();
+        grandTotal = loaded.grandTotal();
+        showCorporations();
+        refreshGrandTotalColumn();
+    }
+
+    private void showCorporations() {
         Object previous = corporationCombo.getSelectedItem();
         fillingCorporations = true;
         try {
@@ -138,9 +168,8 @@ public final class ValuesPanel extends TabPanel {
     }
 
     private void refreshGrandTotalColumn() {
-        ValueSummary summary = appContext.valueSummaryService.summarizeGrandTotal();
-        grandTotalColumn.setSummary("Grand Total", corporationsInTotalBox.isSelected()
-                ? withCorporations(summary, cards) : summary);
+        grandTotalColumn.setSummary("Grand Total", corporationsInTotalBox.isSelected() && grandTotal != null
+                ? withCorporations(grandTotal, cards) : grandTotal);
     }
 
     static ValueSummary withCorporations(ValueSummary personal, List<CorporationService.Card> cards) {
@@ -156,11 +185,13 @@ public final class ValuesPanel extends TabPanel {
     private void refreshCharacterColumn() {
         EveCharacter selected = characterCombo.selectedCharacter();
         if (selected == null) {
+            characterGeneration.incrementAndGet();
             characterColumn.setSummary("Character", null);
             return;
         }
-        ValueSummary summary = appContext.valueSummaryService.summarizeCharacter(selected.characterId());
-        characterColumn.setSummary(selected.characterName(), summary);
+        BackgroundLoader.load(characterGeneration,
+                () -> valueSummaryService.summarizeCharacter(selected.characterId()),
+                summary -> characterColumn.setSummary(selected.characterName(), summary), "the character's values");
     }
 
     private static final class FillViewportPanel extends JPanel implements Scrollable {
@@ -203,7 +234,7 @@ public final class ValuesPanel extends TabPanel {
     private void initComponents() {
 
         characterLabel = new JLabel();
-        characterCombo = new CharacterCombo(appContext.characterService);
+        characterCombo = new CharacterCombo(characterService);
         columnsScrollPane = new JScrollPane();
         columnsContainer = new JPanel();
 

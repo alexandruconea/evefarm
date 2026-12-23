@@ -14,8 +14,37 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 class PriceCacheDaoTest {
+
+    @Test
+    void pricesAreReadFromTheDatabaseOnceUntilTheyChange() {
+        Database database = spy(new Database(":memory:"));
+        MigrationRunner.run(database);
+        PriceCacheDao dao = new PriceCacheDao(database);
+        dao.replaceAll(Map.of(34, new PriceCacheDao.AverageAdjusted(5.0, 4.0)));
+        clearInvocations(database);
+
+        for (int i = 0; i < 3; i++) {
+            assertEquals(Map.of(34, 5.0), dao.findAllUnitPrices(PriceMode.SELL_MIN));
+            assertEquals(Map.of(34, 5.0), dao.findAllMarketSidePrices(PriceMode.SELL_MIN));
+            assertEquals(Set.of(34), dao.findAveragePricedTypeIds());
+        }
+        verify(database, times(3)).connection();
+
+        dao.replaceAllDetailed(Map.of(34, new PriceBreakdown(9.0, 8.0, 8.0, 8.0, 7.0, 3.0, 3.0, 3.0, 3.0, 3.0,
+                1.0, 1.0)));
+        assertEquals(Map.of(34, 7.0), dao.findAllUnitPrices(PriceMode.SELL_MIN));
+        assertEquals(Map.of(34, 3.0), dao.findAllMarketSidePrices(PriceMode.BUY_MAX));
+        assertEquals(Set.of(), dao.findAveragePricedTypeIds());
+        dao.replaceAll(Map.of(35, new PriceCacheDao.AverageAdjusted(2.0, 1.0)));
+        assertEquals(Map.of(34, 7.0, 35, 2.0), dao.findAllUnitPrices(PriceMode.SELL_MIN));
+        assertEquals(Set.of(35), dao.findAveragePricedTypeIds());
+    }
 
     @Test
     void missingAndOldPricesAreStale() {

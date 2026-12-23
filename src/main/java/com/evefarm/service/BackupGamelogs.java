@@ -57,10 +57,9 @@ final class BackupGamelogs {
                     insert.setLong(2, Files.getLastModifiedTime(file).toMillis());
                     insert.setLong(3, content.length);
                     insert.setBytes(4, gzip(content));
-                    insert.addBatch();
+                    insert.executeUpdate();
                     count++;
                 }
-                insert.executeBatch();
             }
             connection.commit();
             return count;

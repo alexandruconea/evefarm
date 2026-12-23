@@ -13,6 +13,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -25,7 +26,12 @@ public final class PriceCacheDao {
     private static final List<String> MARKET_SIDE_COLUMNS = List.of("sell_max", "sell_avg", "sell_median",
             "sell_percentile", "sell_min", "buy_max", "buy_avg", "buy_median", "buy_percentile", "buy_min");
 
+    private record PriceKind(PriceMode mode, boolean sameSideOnly) {
+    }
+
     private final Database database;
+    private final Map<PriceKind, Map<Integer, Double>> pricesRead = new HashMap<>();
+    private Set<Integer> averagePricedRead;
 
     public PriceCacheDao(Database database) {
         this.database = database;
@@ -71,6 +77,21 @@ public final class PriceCacheDao {
     }
 
     private Map<Integer, Double> findAllPrices(PriceMode mode, boolean sameSideOnly) {
+        synchronized (database) {
+            return pricesRead.computeIfAbsent(new PriceKind(mode, sameSideOnly),
+                    kind -> Collections.unmodifiableMap(readAllPrices(mode, sameSideOnly)));
+        }
+    }
+
+    private void replace(String failure, Database.Work work) {
+        synchronized (database) {
+            database.transaction(failure, work);
+            pricesRead.clear();
+            averagePricedRead = null;
+        }
+    }
+
+    private Map<Integer, Double> readAllPrices(PriceMode mode, boolean sameSideOnly) {
         String sql = """
                 SELECT type_id, average_price, adjusted_price, sell_max, sell_avg, sell_median,
                        sell_percentile, sell_min, buy_max, buy_avg, buy_median, buy_percentile, buy_min
@@ -163,7 +184,7 @@ public final class PriceCacheDao {
                   updated_at = excluded.updated_at
                 """;
         String now = Instant.now().toString();
-        database.transaction("Failed to replace price_cache", connection -> {
+        replace("Failed to replace price_cache", connection -> {
             try (PreparedStatement ps = connection.prepareStatement(sql)) {
                 for (Map.Entry<Integer, AverageAdjusted> entry : typeIdToAverageAdjusted.entrySet()) {
                     ps.setInt(1, entry.getKey());
@@ -203,7 +224,7 @@ public final class PriceCacheDao {
                   updated_at = excluded.updated_at
                 """;
         String now = Instant.now().toString();
-        database.transaction("Failed to replace price_cache (detailed)", connection -> {
+        replace("Failed to replace price_cache (detailed)", connection -> {
             try (PreparedStatement ps = connection.prepareStatement(sql)) {
                 for (Map.Entry<Integer, PriceBreakdown> entry : breakdown.entrySet()) {
                     PriceBreakdown b = entry.getValue();
@@ -259,6 +280,15 @@ public final class PriceCacheDao {
     }
 
     public Set<Integer> findAveragePricedTypeIds() {
+        synchronized (database) {
+            if (averagePricedRead == null) {
+                averagePricedRead = Collections.unmodifiableSet(readAveragePricedTypeIds());
+            }
+            return averagePricedRead;
+        }
+    }
+
+    private Set<Integer> readAveragePricedTypeIds() {
         String sql = "SELECT type_id FROM price_cache WHERE COALESCE(" + String.join(", ", MARKET_SIDE_COLUMNS)
                 + ") IS NULL AND (average_price > 0 OR adjusted_price > 0)";
         synchronized (database) {
