@@ -38,7 +38,7 @@ final class StarMapRoutePane extends JPanel {
 
         void clear();
 
-        void setInGame();
+        void setInGame(JComponent button);
 
         void stopAvoidingAll();
 
@@ -91,7 +91,7 @@ final class StarMapRoutePane extends JPanel {
         addRow(form, 3, "", ButtonSizing.row(6, swapButton, clearButton));
 
         JButton inGameButton = StarMapSystemPane.button("Set in Game", "bullseye", actions::setInGame);
-        inGameButton.setToolTipText("Send this route to EVE system by system, for the character above the map, so the "
+        inGameButton.setToolTipText("Send this route to EVE system by system, for the character you choose, so the "
                 + "autopilot flies exactly this way");
         inGamePanel.add(inGameButton, BorderLayout.WEST);
         JPanel result = new JPanel(new BorderLayout(0, 6));

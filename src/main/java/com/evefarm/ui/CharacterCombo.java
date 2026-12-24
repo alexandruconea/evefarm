@@ -11,10 +11,16 @@ final class CharacterCombo extends JComboBox<String> {
 
     private final transient CharacterService characterService;
     private transient List<EveCharacter> characters = List.of();
+    private final List<String> before;
     private String mainCharacterName;
 
     CharacterCombo(CharacterService characterService) {
+        this(characterService, List.of());
+    }
+
+    CharacterCombo(CharacterService characterService, List<String> before) {
         this.characterService = characterService;
+        this.before = before;
         setRenderer(MainCharacterMarks.comboRenderer(() -> mainCharacterName));
         ComboSizing.names(this);
         ComboFilter.install(this);
@@ -27,7 +33,7 @@ final class CharacterCombo extends JComboBox<String> {
     void reload(String keepSelected) {
         characters = characterService.listCharactersMainFirst();
         mainCharacterName = MainCharacterMarks.mainName(characters, characterService.mainCharacterId().orElse(null));
-        MainCharacterMarks.fill(this, characters, keepSelected);
+        MainCharacterMarks.fill(this, before, characters, keepSelected);
     }
 
     String selectedName() {
@@ -38,6 +44,10 @@ final class CharacterCombo extends JComboBox<String> {
         Object name = getSelectedItem();
         return characters.stream().filter(character -> character.characterName().equals(name))
                 .findFirst().orElse(null);
+    }
+
+    boolean hasCharacters() {
+        return !characters.isEmpty();
     }
 
     Optional<EveCharacter> find(long characterId) {

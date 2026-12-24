@@ -1,8 +1,5 @@
 package com.evefarm.ui;
 
-import com.evefarm.db.Database;
-import com.evefarm.db.MigrationRunner;
-import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.esi.EsiException;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.model.StarMap;
@@ -16,12 +13,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 
+import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.JMenu;
+import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Dimension;
 import java.net.ConnectException;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -29,6 +30,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.function.BooleanSupplier;
+import java.util.stream.LongStream;
 import java.util.stream.Stream;
 
 import static com.evefarm.model.StarMapFixture.AMARR;
@@ -37,11 +39,13 @@ import static com.evefarm.model.StarMapFixture.JITA_STATION;
 import static com.evefarm.model.StarMapFixture.PERIMETER;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
@@ -54,6 +58,7 @@ import static org.mockito.Mockito.when;
 class StarMapAutopilotTest {
 
     private static final StarMap MAP = StarMapFixture.newEden();
+    private static final JButton BUTTON = new JButton();
     private static final EveCharacter HAULER = new EveCharacter(1, "Hauler", List.of(), Instant.EPOCH);
     private static final EveCharacter SCOUT = new EveCharacter(2, "Scout", List.of(), Instant.EPOCH);
 
@@ -61,16 +66,12 @@ class StarMapAutopilotTest {
     private final CharacterService characters = mock(CharacterService.class);
     private final ItemIconService icons = mock(ItemIconService.class);
     private final List<Object> warnings = new CopyOnWriteArrayList<>();
-    private SettingsDao settings;
     private StarMapView view;
     private StarMapAutopilot autopilot;
     private MockedStatic<JOptionPane> dialogs;
 
     @BeforeEach
     void setUp() throws Exception {
-        Database database = new Database(":memory:");
-        MigrationRunner.run(database);
-        settings = new SettingsDao(database);
         when(characters.listCharactersMainFirst()).thenReturn(List.of(HAULER, SCOUT));
         when(icons.liveImage(any(), anyInt())).thenReturn(Swatch.dot(Color.RED));
         when(service.send(anyLong(), any(), anyBoolean())).thenAnswer(call -> call.<List<Long>>getArgument(1).size());
@@ -90,7 +91,7 @@ class StarMapAutopilotTest {
     }
 
     private StarMapAutopilot autopilot() {
-        return new StarMapAutopilot(service, characters, settings, icons, view);
+        return new StarMapAutopilot(service, characters, icons, view);
     }
 
     private static void onScreen(Runnable action) throws Exception {
@@ -107,9 +108,13 @@ class StarMapAutopilotTest {
         assertTrue(met[0]);
     }
 
-    private static CharacterCombo combo(StarMapAutopilot of) {
-        return Stream.of(of.chooser().getComponents()).filter(CharacterCombo.class::isInstance)
-                .map(CharacterCombo.class::cast).findFirst().orElseThrow();
+    private static List<JMenuItem> items(JMenuItem item) {
+        return Stream.of(((JMenu) item).getMenuComponents()).map(JMenuItem.class::cast).toList();
+    }
+
+    private void onlyHauler() throws Exception {
+        when(characters.listCharactersMainFirst()).thenReturn(List.of(HAULER));
+        onScreen(() -> autopilot.reload());
     }
 
     private static void collect(Container parent, List<String> texts) {
@@ -135,36 +140,65 @@ class StarMapAutopilotTest {
     }
 
     @Test
-    void theDestinationGoesToTheChosenCharacterWhoIsRemembered() throws Exception {
+    void theDestinationGoesToTheCharacterYouPickInTheMenu() throws Exception {
         onScreen(() -> {
-            assertEquals("Hauler", combo(autopilot).selectedName(), "the main character comes first");
-            combo(autopilot).setSelectedItem("Scout");
-            autopilot.setDestination(JITA, "Jita");
+            JMenuItem destination = autopilot.destinationItem(JITA, "Jita");
+            assertEquals("Set Destination", destination.getText());
+            assertEquals(List.of("Hauler", "Scout"), items(destination).stream().map(JMenuItem::getText).toList());
+            assertNotNull(items(destination).getFirst().getIcon());
+            items(destination).getLast().doClick();
         });
 
         untilSaid("Sent to the game: destination Jita", "Scout has to be in the game to get it");
         verify(service).send(2, List.of(JITA), true);
-        verify(icons).liveImage(EveImage.portrait(2), ItemIconService.RENDER_SIZE);
-        onScreen(() -> {
-            StarMapAutopilot later = autopilot();
-            later.reload();
-            assertEquals("Scout", combo(later).selectedName());
-            later.reload();
-            assertEquals("Scout", combo(later).selectedName());
-        });
+        verify(icons, atLeastOnce()).liveImage(EveImage.portrait(2), ItemIconService.RENDER_SIZE);
     }
 
     @Test
     void aWaypointIsAddedAfterTheOthers() throws Exception {
-        onScreen(() -> autopilot.addWaypoint(JITA_STATION, "Jita IV - Moon 4"));
+        onScreen(() -> {
+            JMenuItem waypoint = autopilot.waypointItem(JITA_STATION, "Jita IV - Moon 4");
+            assertEquals("Add Waypoint", waypoint.getText());
+            items(waypoint).getFirst().doClick();
+        });
 
         untilSaid("Sent to the game: waypoint Jita IV - Moon 4", "Hauler has to be in the game to get it");
         verify(service).send(1, List.of(JITA_STATION), false);
     }
 
     @Test
+    void theOnlyCharacterIsNotAskedFor() throws Exception {
+        onlyHauler();
+        onScreen(() -> {
+            JMenuItem destination = autopilot.destinationItem(JITA, "Jita");
+            assertFalse(destination instanceof JMenu);
+            destination.doClick();
+        });
+
+        untilSaid("Sent to the game: destination Jita", "Hauler has to be in the game to get it");
+        verify(service).send(1, List.of(JITA), true);
+    }
+
+    @Test
+    void manyCharactersAreInSeveralColumns() throws Exception {
+        when(characters.listCharactersMainFirst()).thenReturn(LongStream.range(0, 45)
+                .mapToObj(id -> new EveCharacter(id, "Pilot " + id, List.of(), Instant.EPOCH)).toList());
+
+        onScreen(() -> {
+            assertTrue(autopilot.reload());
+            assertFalse(autopilot.reload());
+            JMenu menu = (JMenu) autopilot.destinationItem(JITA, "Jita");
+            Dimension size = menu.getPopupMenu().getPreferredSize();
+            int row = items(menu).getFirst().getPreferredSize().height;
+            assertEquals(45, items(menu).size());
+            assertTrue(size.height < 20 * row, "45 characters in 3 columns of 15");
+        });
+    }
+
+    @Test
     void aRouteIsSentWithoutTheSystemItStartsIn() throws Exception {
-        onScreen(() -> autopilot.setRoute(Stream.of(JITA, PERIMETER, AMARR)
+        onlyHauler();
+        onScreen(() -> autopilot.setRoute(BUTTON, Stream.of(JITA, PERIMETER, AMARR)
                 .map(system -> MAP.find(system).orElseThrow()).toList()));
 
         untilSaid("Sent to the game: route to Amarr, 2 systems", "Hauler has to be in the game to get it");
@@ -173,13 +207,14 @@ class StarMapAutopilotTest {
 
     @Test
     void whileEveAnswersYouSeeWhatIsBeingSent() throws Exception {
+        onlyHauler();
         CountDownLatch answer = new CountDownLatch(1);
         doAnswer(call -> {
             answer.await();
             return 1;
         }).when(service).send(anyLong(), any(), anyBoolean());
 
-        onScreen(() -> autopilot.setDestination(JITA, "Jita"));
+        onScreen(() -> autopilot.setDestination(BUTTON, JITA, "Jita"));
 
         untilSaid("Sending to the game: destination Jita", "For Hauler");
         answer.countDown();
@@ -188,10 +223,11 @@ class StarMapAutopilotTest {
 
     @Test
     void aFailureIsToldInAWindowAndNothingIsSaidToBeSent() throws Exception {
+        onlyHauler();
         doThrow(new IllegalStateException("Add Hauler again so Isolated Tech may set its destination."))
                 .when(service).send(anyLong(), any(), anyBoolean());
 
-        onScreen(() -> autopilot.setDestination(JITA, "Jita"));
+        onScreen(() -> autopilot.setDestination(BUTTON, JITA, "Jita"));
 
         until(() -> !warnings.isEmpty());
         assertEquals(List.of("Add Hauler again so Isolated Tech may set its destination."), warnings);
@@ -200,9 +236,10 @@ class StarMapAutopilotTest {
 
     @Test
     void aRouteCutShortIsNotSaidToBeSent() throws Exception {
+        onlyHauler();
         doReturn(1).when(service).send(anyLong(), any(), anyBoolean());
 
-        onScreen(() -> autopilot.setRoute(Stream.of(JITA, PERIMETER, AMARR)
+        onScreen(() -> autopilot.setRoute(BUTTON, Stream.of(JITA, PERIMETER, AMARR)
                 .map(system -> MAP.find(system).orElseThrow()).toList()));
 
         until(() -> !warnings.isEmpty());
@@ -226,8 +263,7 @@ class StarMapAutopilotTest {
 
         onScreen(() -> {
             autopilot.reload();
-            assertFalse(autopilot.chooser().isVisible());
-            autopilot.setDestination(JITA, "Jita");
+            autopilot.setDestination(BUTTON, JITA, "Jita");
         });
 
         assertEquals(List.of("Add a character first (File > Characters... > Add Character...)."), warnings);

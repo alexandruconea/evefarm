@@ -36,6 +36,7 @@ import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -88,8 +89,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -134,6 +138,8 @@ class StarMapPanelTest {
         when(jumpService.savedShips()).thenAnswer(call -> ships.call());
         when(jumpService.pilots()).thenAnswer(call -> pilots);
         when(icons.liveImage(any(), anyInt())).thenReturn(Swatch.dot(Color.RED));
+        when(autopilotService.send(anyLong(), any(), anyBoolean()))
+                .thenAnswer(call -> call.<List<Long>>getArgument(1).size());
     }
 
     private static AgentRow agent(long id, String name, long station, String system) {
@@ -835,22 +841,39 @@ class StarMapPanelTest {
         assertTrue(shows(page, "Trader"));
     }
 
-    private static void choose(JPopupMenu menu, String text) {
-        Arrays.stream(menu.getComponents()).filter(item -> item instanceof JMenuItem entry
-                && text.equals(entry.getText())).map(JMenuItem.class::cast).findFirst().orElseThrow().doClick();
+    private static JMenuItem entry(JPopupMenu menu, String text) {
+        return Arrays.stream(menu.getComponents()).filter(item -> item instanceof JMenuItem entry
+                && text.equals(entry.getText())).map(JMenuItem.class::cast).findFirst().orElseThrow();
+    }
+
+    private static EveCharacter pilot(long id, String name) {
+        return new EveCharacter(id, name, List.of(), Instant.EPOCH);
+    }
+
+    private void added(EveCharacter... characters) {
+        when(characterService.listCharactersMainFirst()).thenReturn(List.of(characters));
     }
 
     @Test
-    void aSystemAndARouteAreSetInTheGameForTheCharacterAboveTheMap() throws Exception {
-        when(characterService.listCharactersMainFirst()).thenReturn(List.of(
-                new EveCharacter(1, "Trader", List.of(), Instant.EPOCH),
-                new EveCharacter(2, "Scout", List.of(), Instant.EPOCH)));
+    void theCharacterWhoGetsTheDestinationIsPickedInTheMenuOfTheSystem() throws Exception {
+        added(pilot(1, "Trader"), pilot(2, "Scout"));
         StarMapPanel page = openPage();
 
         SwingUtilities.invokeAndWait(() -> {
-            all(page, CharacterCombo.class).getFirst().setSelectedItem("Scout");
-            choose(page.menu(MAP.indexOf(JITA)), "Set Destination");
-            choose(page.menu(MAP.indexOf(AMARR)), "Add Waypoint");
+            entry(((JMenu) entry(page.menu(MAP.indexOf(JITA)), "Set Destination")).getPopupMenu(), "Scout").doClick();
+            entry(((JMenu) entry(page.menu(MAP.indexOf(AMARR)), "Add Waypoint")).getPopupMenu(), "Trader").doClick();
+        });
+
+        verify(autopilotService, timeout(10_000)).send(2, List.of(JITA), true);
+        verify(autopilotService, timeout(10_000)).send(1, List.of(AMARR), false);
+    }
+
+    @Test
+    void theButtonsSendASystemAndARouteToTheOnlyCharacter() throws Exception {
+        added(pilot(2, "Scout"));
+        StarMapPanel page = openPage();
+
+        SwingUtilities.invokeAndWait(() -> {
             find(page, "Perimeter");
             click(page, "Set Destination");
             click(page, "Add Waypoint");
@@ -859,26 +882,136 @@ class StarMapPanelTest {
             click(page, "Set in Game");
         });
 
-        verify(autopilotService, timeout(10_000)).send(2, List.of(JITA), true);
-        verify(autopilotService, timeout(10_000)).send(2, List.of(AMARR), false);
         verify(autopilotService, timeout(10_000)).send(2, List.of(PERIMETER), true);
         verify(autopilotService, timeout(10_000)).send(2, List.of(PERIMETER), false);
         verify(autopilotService, timeout(10_000)).send(2, List.of(PERIMETER, AHBAZON, AMARR), true);
     }
 
     @Test
-    void aCharacterYouAddCanGetADestinationAtOnce() throws Exception {
+    void aCharacterYouAddCanBeFollowedAndGetADestinationAtOnce() throws Exception {
         StarMapPanel page = openPage();
-        when(characterService.listCharactersMainFirst()).thenReturn(List.of(
-                new EveCharacter(1, "Trader", List.of(), Instant.EPOCH)));
-
         SwingUtilities.invokeAndWait(() -> {
+            find(page, "Jita");
             CharacterCombo combo = all(page, CharacterCombo.class).getFirst();
             assertFalse(combo.getParent().isVisible());
+            added(pilot(1, "Trader"), pilot(2, "Scout"));
             page.refreshCharacterFilter();
-            assertEquals("Trader", combo.selectedName());
             assertTrue(combo.getParent().isVisible());
+            assertEquals(3, combo.getItemCount());
+            assertTrue(all(page, TileLine.class).stream().map(TileLine::getComponentPopupMenu)
+                    .anyMatch(menu -> menu != null && entry(menu, "Set Destination") instanceof JMenu));
         });
+    }
+
+    private StarMapPanel following(EveCharacter pilot, Long system) throws Exception {
+        added(pilot);
+        isIn(pilot, system);
+        StarMapPanel page = openPage();
+        resize(page, 1_400);
+        SwingUtilities.invokeAndWait(() -> all(page, CharacterCombo.class).getFirst()
+                .setSelectedItem(pilot.characterName()));
+        return page;
+    }
+
+    private void isIn(EveCharacter pilot, Long system) {
+        doReturn(new Located(pilot, system, true)).when(locationService).locate(pilot);
+    }
+
+    private static boolean isInTheMiddle(StarMapPanel page, long system) {
+        return Math.abs(spot(page).x() - MAP.x(MAP.indexOf(system))) < 1e-6
+                && Math.abs(spot(page).y() - MAP.y(MAP.indexOf(system))) < 1e-6;
+    }
+
+    @Test
+    void theMapMovesAlongWithTheCharacterYouFollow() throws Exception {
+        EveCharacter scout = pilot(2, "Scout");
+        StarMapPanel page = following(scout, JITA);
+        until(() -> openTab(page).equals("System") && isInTheMiddle(page, JITA));
+        assertTrue(shows(page, "Scout"), "who is there, although My characters isn't ticked");
+        verify(locationService, never()).locate();
+
+        SwingUtilities.invokeAndWait(() -> openTab(page, "Route"));
+        isIn(scout, PERIMETER);
+        SwingUtilities.invokeAndWait(page::onShown);
+        until(() -> isInTheMiddle(page, PERIMETER));
+        assertEquals("Route", openTab(page));
+        assertTrue(shows(page, "Perimeter"), "the system that was open goes along");
+
+        SwingUtilities.invokeAndWait(() -> find(page, "Amarr"));
+        isIn(scout, JITA);
+        SwingUtilities.invokeAndWait(page::onShown);
+        until(() -> isInTheMiddle(page, JITA));
+        assertTrue(shows(page, "Amarr"), "a system you opened yourself stays open");
+    }
+
+    @Test
+    void aMapYouMovedStaysThereUntilTheCharacterJumps() throws Exception {
+        EveCharacter scout = pilot(2, "Scout");
+        StarMapPanel page = following(scout, JITA);
+        until(() -> isInTheMiddle(page, JITA));
+
+        SwingUtilities.invokeAndWait(() -> all(page, StarMapView.class).getFirst().flyTo(Spot.WHOLE_MAP));
+        Spot moved = spot(page);
+        SwingUtilities.invokeAndWait(page::onShown);
+        verify(locationService, timeout(10_000).times(2)).locate(scout);
+        Thread.sleep(50);
+        SwingUtilities.invokeAndWait(() -> assertEquals(moved, spot(page)));
+    }
+
+    @Test
+    void theFollowedCharacterIsRememberedAndFoundWithoutOpeningATab() throws Exception {
+        EveCharacter scout = pilot(2, "Scout");
+        following(scout, JITA);
+
+        StarMapPanel later = openPage();
+        until(() -> isInTheMiddle(later, JITA));
+        assertEquals("Ranking", openTab(later));
+        SwingUtilities.invokeAndWait(() -> all(later, CharacterCombo.class).getFirst()
+                .setSelectedItem(StarMapFollower.NOBODY));
+        assertEquals("", settings.getOrDefault(SettingsDao.STAR_MAP_FOLLOWED, "-"));
+    }
+
+    @Test
+    void youAreToldWhenTheFollowedCharacterIsNotOnTheMap() throws Exception {
+        EveCharacter scout = pilot(2, "Scout");
+        StarMapPanel page = following(scout, JITA);
+        until(() -> isInTheMiddle(page, JITA));
+
+        isIn(scout, 31_000_005L);
+        SwingUtilities.invokeAndWait(page::onShown);
+        until(() -> shows(page, "Scout is in a system no stargate leads to, so it isn't on the map"));
+        assertTrue(isInTheMiddle(page, JITA));
+
+        isIn(scout, null);
+        SwingUtilities.invokeAndWait(page::onShown);
+        until(() -> shows(page, "Couldn't read where Scout is - trying again"));
+        SwingUtilities.invokeAndWait(() -> isIn(scout, PERIMETER));
+        SwingUtilities.invokeAndWait(page::onShown);
+        until(() -> isInTheMiddle(page, PERIMETER));
+        isIn(scout, null);
+        SwingUtilities.invokeAndWait(page::onShown);
+        until(() -> shows(page, "Couldn't read where Scout is - trying again"));
+        SwingUtilities.invokeAndWait(() -> find(page, "Perimeter"));
+        assertTrue(all(page, JLabel.class).stream().anyMatch(label -> "Scout".equals(label.getText())),
+                "still where they were last seen");
+
+        isIn(scout, JITA);
+        SwingUtilities.invokeAndWait(page::onShown);
+        until(() -> !shows(page, "Scout is"));
+    }
+
+    @Test
+    void theFollowedCharacterIsShownOnceAmongTheOthers() throws Exception {
+        EveCharacter scout = pilot(2, "Scout");
+        when(locationService.locate()).thenReturn(List.of(new Located(pilot(1, "Trader"), JITA, true),
+                new Located(scout, AMARR, true)));
+        StarMapPanel page = following(scout, JITA);
+        until(() -> isInTheMiddle(page, JITA));
+        SwingUtilities.invokeAndWait(() -> all(page, JCheckBox.class).getFirst().doClick());
+
+        until(() -> shows(page, "Trader, Scout"));
+        SwingUtilities.invokeAndWait(() -> find(page, "Amarr"));
+        assertFalse(shows(page, "Scout"));
     }
 
     @Test

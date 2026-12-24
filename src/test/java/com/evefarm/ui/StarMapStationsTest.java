@@ -37,9 +37,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -67,6 +68,8 @@ class StarMapStationsTest {
     @BeforeEach
     void setUp() throws Exception {
         when(icons.liveImage(any(), anyInt())).thenReturn(Swatch.dot(Color.RED));
+        when(autopilot.destinationItem(anyLong(), any())).thenAnswer(call -> new JMenuItem("Destination"));
+        when(autopilot.waypointItem(anyLong(), any())).thenAnswer(call -> new JMenuItem("Waypoint"));
         onScreen(() -> stations = new StarMapStations(icons, ids -> agents.map(all -> all.stream()
                 .filter(agent -> ids.contains(agent.stationId())).toList()), shownInAgents::add, autopilot));
     }
@@ -246,14 +249,13 @@ class StarMapStationsTest {
 
         onScreen(() -> {
             JPopupMenu menu = underPointer("Emperor Family Academy").getComponentPopupMenu();
-            assertEquals(List.of("Set Destination", "Add Waypoint", "Copy Name"), Arrays.stream(menu.getComponents())
+            assertEquals(List.of("Destination", "Waypoint", "Copy Name"), Arrays.stream(menu.getComponents())
                     .map(item -> ((JMenuItem) item).getText()).toList());
-            ((JMenuItem) menu.getComponent(0)).doClick();
-            verify(autopilot).setDestination(AMARR_STATION, station);
-            ((JMenuItem) menu.getComponent(1)).doClick();
-            verify(autopilot).addWaypoint(AMARR_STATION, station);
-            button(stations).doClick();
-            verify(autopilot, times(2)).setDestination(AMARR_STATION, station);
+            verify(autopilot, atLeastOnce()).destinationItem(AMARR_STATION, station);
+            verify(autopilot, atLeastOnce()).waypointItem(AMARR_STATION, station);
+            JButton button = button(stations);
+            button.doClick();
+            verify(autopilot).setDestination(button, AMARR_STATION, station);
         });
     }
 

@@ -410,6 +410,13 @@ To make the tabs on the right wider, drag the edge between them and the map. Iso
 
 **My characters** puts the portraits of your characters on the map. While it is ticked and the map is open, Isolated Tech asks EVE once a minute where they are. It is off until you tick it.
 
+**Follow:** makes the map move along with one character. Choose who, and the map flies to them and shows their portrait; when they go through a stargate, jump or are moved in any other way, the map goes there too. If the system they were in is open in the **System** tab, the new one opens in its place.
+
+- Isolated Tech asks EVE every 5 seconds where that character is, only while the map is open, so the map is at most a few seconds behind the game.
+- You can still move the map and open other systems; it goes back to the character at their next jump.
+- Wormholes and the Abyss aren't on the map. While the character is there, the line under the map says so, and the map waits.
+- Your choice is remembered for the next time. Choose **(nobody)** to stop.
+
 **System** shows the system you clicked: who holds it and when it can be attacked, what happened there in the last hour, what you own there, its stargates and its NPC stations. **Jump range** puts a ring around the systems a capital ship can jump to from there with Jump Drive Calibration V: 6 light-years for a Supercarrier or a Titan, 7 for a Carrier, a Dreadnought or a Force Auxiliary, 7.5 for a Command Carrier, 8 for a Black Ops or a Lancer Dreadnought and 10 for a Jump Freighter or a Rorqual. High-sec, Pochven and Zarzakh are left out, because no cynosural field can be lit there. The colors stay those you chose under **Show:**. While the rings are on, a button above the map says from which system; click it to turn them off.
 
 The **NPC stations** of the system are at the end of the **System** tab, in the order of its planets and moons. Each has its picture, the planet or the moon it is at and how many agents it has. Click a station to open it, and click it again to close it:
@@ -422,7 +429,7 @@ Point at a station to read its full name, and right-click a station or an agent 
 
 **Set Destination** gives a system to the autopilot in EVE, in place of the route it has there, and **Add Waypoint** adds it after the others. Both are on the **System** tab and in the right-click menu of a system:
 
-- **Destination for:** above the map chooses the character who gets them. That character has to be in the game: if they aren't, nothing happens, and EVE doesn't tell Isolated Tech.
+- If you have several characters, a list opens and you pick the one who gets it. With a single character it is sent right away. The character has to be in the game: if they aren't, nothing happens, and EVE doesn't tell Isolated Tech.
 - To go to a station, open it and click **Set Destination to This Station**, or right-click it.
 - A character added before version 1.3.0 must be added again (**File > Characters... > Add Character...**) so Isolated Tech may set its destination.
 
@@ -431,7 +438,7 @@ Point at a station to read its full name, and right-click a station or an agent 
 - Type **From:** and **To:**, or click **Route From** and **Route To** on a system. **Shorter**, **Safer** and **Less secure** choose the way like the autopilot in EVE does.
 - Each step shows the security of the system or, in red, how many ships were lost there in the last hour. Click a step to fly there.
 - **Avoid on Routes**, on a system or in its right-click menu, keeps it out of every route. The **Avoid** button above the map shows how many systems you avoid and opens their list: type a system to add it, click one to fly there, click its **×** to allow it again, or **Avoid Nothing** to allow them all.
-- **Set in Game** sends the route to the autopilot in EVE system by system, for the character under **Destination for:**, so it flies exactly the way you see here.
+- **Set in Game** sends the route to the autopilot in EVE system by system, for the character you pick, so it flies exactly the way you see here.
 - A route can start or end in Zarzakh but never goes through it, because EVE doesn't let you leave through another stargate right after you arrive.
 
 **Jump** plans the way of a ship with a jump drive, from one cynosural field to the next:
@@ -740,7 +747,7 @@ Isolated Tech has no telemetry and sends nothing to its developer. It only conne
 - GitHub, to check for and download updates;
 - zKillboard and Dotlan, only when you click one of their links.
 
-A character's ship is only read while you track Abyss runs for it. Its location is only read then and, if you tick **My characters** in the **Map** tab, while the map is open. Isolated Tech saves the runs it detects, not where the character has been.
+A character's ship is only read while you track Abyss runs for it. Its location is only read then and, if you tick **My characters** or choose it under **Follow:** in the **Map** tab, while the map is open. Isolated Tech saves the runs it detects, not where the character has been.
 
 The only thing Isolated Tech changes in the game is the route of your autopilot, and only when you set it from the **Map** tab.
 

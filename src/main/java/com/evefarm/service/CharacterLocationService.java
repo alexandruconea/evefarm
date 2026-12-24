@@ -48,7 +48,7 @@ public final class CharacterLocationService {
         return pending.stream().map(Future::resultNow).toList();
     }
 
-    private Located locate(EveCharacter character) {
+    public Located locate(EveCharacter character) {
         if (character.scopes() == null || !character.scopes().contains(OAuthConfig.LOCATION_SCOPE)) {
             return new Located(character, null, false);
         }

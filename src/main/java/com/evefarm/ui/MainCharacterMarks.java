@@ -40,7 +40,13 @@ final class MainCharacterMarks {
     }
 
     static void fill(JComboBox<String> combo, List<EveCharacter> characters, String keepSelected) {
+        fill(combo, List.of(), characters, keepSelected);
+    }
+
+    static void fill(JComboBox<String> combo, List<String> before, List<EveCharacter> characters,
+                     String keepSelected) {
         DefaultComboBoxModel<String> model = new DefaultComboBoxModel<>();
+        before.forEach(model::addElement);
         characters.forEach(character -> model.addElement(character.characterName()));
         combo.setModel(model);
         if (keepSelected != null && model.getIndexOf(keepSelected) >= 0) {

@@ -9,6 +9,7 @@ import com.evefarm.model.StarSystem;
 import com.evefarm.service.AgentImportService;
 import com.evefarm.service.AutopilotService;
 import com.evefarm.service.CharacterLocationService;
+import com.evefarm.service.CharacterLocationService.Located;
 import com.evefarm.service.CharacterService;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.service.ItemIconService.EveImage;
@@ -31,6 +32,7 @@ import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
@@ -90,6 +92,7 @@ public final class StarMapPanel extends TabPanel {
     private final JLabel statusLabel = UiColors.mutedLabel(" ");
     private final StarMapView view = new StarMapView(this::factsUnderPointer, this::cardOf, new ViewActions());
     private final StarMapAutopilot autopilot;
+    private final StarMapFollower follower;
     private final JTabbedPane tabs = new JTabbedPane();
     private final JLabel layerLabel = new JLabel(" ");
     private final StarMapList ranking = new StarMapList(this::choose);
@@ -109,6 +112,10 @@ public final class StarMapPanel extends TabPanel {
     private StarMap map = NOTHING;
     private Live live = Live.NONE;
     private MyData mine = MyData.NONE;
+    private List<Located> located = List.of();
+    private Located followed;
+    private boolean followingBegins;
+    private boolean notFound;
     private Map<Integer, List<StarMapView.Pilot>> pilots = Map.of();
     private List<String> notAllowed = List.of();
     private int selected = -1;
@@ -136,7 +143,9 @@ public final class StarMapPanel extends TabPanel {
         this.agentDao = agentDao;
         this.agentImportService = agentImportService;
         this.settingsDao = settingsDao;
-        autopilot = new StarMapAutopilot(autopilotService, characterService, settingsDao, icons, view);
+        autopilot = new StarMapAutopilot(autopilotService, characterService, icons, view);
+        follower = new StarMapFollower(locationService, characterService, settingsDao, this::isShowing, this::followed,
+                this::followAnew);
         stations = new StarMapStations(icons, this::agentsAt, showInAgents, autopilot);
         systemPane = new StarMapSystemPane(new SystemActions(), stations);
         jumpPane = new StarMapJumpPane(jumpService, icons, settingsDao, this::facts, this::pilotsIn,
@@ -168,8 +177,8 @@ public final class StarMapPanel extends TabPanel {
         toolbar.add(searchField);
         toolbar.add(WrapFlowLayout.group(new JLabel("Show:"), layerCombo));
         toolbar.add(charactersCheck);
+        toolbar.add(follower.chooser());
         toolbar.add(avoidButton);
-        toolbar.add(autopilot.chooser());
         toolbar.add(rangeButton);
 
         Titles.bold(layerLabel);
@@ -269,14 +278,22 @@ public final class StarMapPanel extends TabPanel {
 
     @Override
     void onShown() {
-        autopilot.reload();
+        reloadCharacters();
         if (map.isEmpty()) {
             openMap();
         } else {
             loadMyData();
             refreshLive();
+            follower.ask();
         }
         loadFleet();
+    }
+
+    private void reloadCharacters() {
+        if (autopilot.reload()) {
+            stations.rebuild();
+        }
+        follower.reload();
     }
 
     private void loadFleet() {
@@ -298,10 +315,11 @@ public final class StarMapPanel extends TabPanel {
 
     @Override
     void refreshCharacterFilter() {
-        autopilot.reload();
+        reloadCharacters();
         if (isShowing() && !map.isEmpty()) {
             loadMyData();
             loadPilots();
+            follower.ask();
         }
     }
 
@@ -343,6 +361,7 @@ public final class StarMapPanel extends TabPanel {
     private void use(StarMap newMap) {
         selected = selected < 0 ? -1 : newMap.indexOf(map.system(selected).id());
         pilots = Map.of();
+        followed = null;
         map = newMap;
         plan();
         showLayer();
@@ -352,6 +371,7 @@ public final class StarMapPanel extends TabPanel {
         showWays();
         loadMyData();
         refreshLive();
+        follower.ask();
         findWantedAgent();
     }
 
@@ -421,16 +441,54 @@ public final class StarMapPanel extends TabPanel {
     private void loadPilots() {
         if (!charactersCheck.isSelected()) {
             pilotsGeneration.incrementAndGet();
-            showPilots(List.of());
+            located = List.of();
+            showPilots();
             return;
         }
-        BackgroundLoader.load(pilotsGeneration, locationService::locate, this::showPilots,
-                "where your characters are");
+        BackgroundLoader.load(pilotsGeneration, locationService::locate, found -> {
+            located = found;
+            showPilots();
+        }, "where your characters are");
     }
 
-    private void showPilots(List<CharacterLocationService.Located> located) {
+    private void followAnew() {
+        followed = null;
+        notFound = false;
+        followingBegins = follower.followed() != null;
+        showPilots();
+    }
+
+    private void followed(Located found) {
+        Long before = followed == null ? null : followed.systemId();
+        followed = found.systemId() == null && found.allowed() && before != null ? followed : found;
+        notFound = found.systemId() == null && found.allowed();
+        showPilots();
+        int system = found.systemId() == null ? -1 : map.indexOf(found.systemId());
+        if (system < 0 || found.systemId().equals(before)) {
+            return;
+        }
+        if (followingBegins) {
+            followingBegins = false;
+            choose(new int[] {system});
+            return;
+        }
+        if (before != null && selected >= 0 && map.system(selected).id() == before) {
+            selected = system;
+            showSystem();
+        }
+        view.flyTo(new int[] {system});
+        arrival = view.destination();
+    }
+
+    private List<Located> everyoneLocated() {
+        return followed == null ? located : Stream.concat(located.stream().filter(found ->
+                found.character().characterId() != followed.character().characterId()), Stream.of(followed)).toList();
+    }
+
+    private void showPilots() {
         Map<Integer, List<StarMapView.Pilot>> bySystem = new HashMap<>();
-        for (CharacterLocationService.Located found : located) {
+        List<Located> everyone = everyoneLocated();
+        for (Located found : everyone) {
             int system = found.systemId() == null ? -1 : map.indexOf(found.systemId());
             if (system >= 0) {
                 bySystem.computeIfAbsent(system, i -> new ArrayList<>()).add(new StarMapView.Pilot(
@@ -440,7 +498,7 @@ public final class StarMapPanel extends TabPanel {
             }
         }
         pilots = bySystem;
-        notAllowed = located.stream().filter(found -> !found.allowed())
+        notAllowed = everyone.stream().filter(found -> !found.allowed())
                 .map(found -> found.character().characterName()).toList();
         view.showPilots(pilots);
         showSystem();
@@ -461,6 +519,12 @@ public final class StarMapPanel extends TabPanel {
         }
         if (!notAllowed.isEmpty()) {
             parts.add("To see " + String.join(", ", notAllowed) + " here, log in again from File > Characters");
+        }
+        if (followed != null && notFound) {
+            parts.add("Couldn't read where " + followed.character().characterName() + " is - trying again");
+        } else if (followed != null && followed.systemId() != null && map.indexOf(followed.systemId()) < 0) {
+            parts.add(followed.character().characterName() + " is in a system no stargate leads to, so it isn't on "
+                    + "the map");
         }
         statusLabel.setText(String.join("  ·  ", parts));
     }
@@ -744,8 +808,8 @@ public final class StarMapPanel extends TabPanel {
         title.setEnabled(false);
         menu.add(title);
         menu.addSeparator();
-        item(menu, "Set Destination", () -> autopilot.setDestination(clicked.id(), clicked.name()));
-        item(menu, "Add Waypoint", () -> autopilot.addWaypoint(clicked.id(), clicked.name()));
+        menu.add(autopilot.destinationItem(clicked.id(), clicked.name()));
+        menu.add(autopilot.waypointItem(clicked.id(), clicked.name()));
         menu.addSeparator();
         item(menu, "Route From Here", () -> newRoute(() -> route.leaveFrom(clicked)));
         item(menu, "Route To Here", () -> newRoute(() -> route.goTo(clicked)));
@@ -772,13 +836,13 @@ public final class StarMapPanel extends TabPanel {
     private final class SystemActions implements StarMapSystemPane.Actions {
 
         @Override
-        public void setDestination(int system) {
-            autopilot.setDestination(map.system(system).id(), map.system(system).name());
+        public void setDestination(JComponent button, int system) {
+            autopilot.setDestination(button, map.system(system).id(), map.system(system).name());
         }
 
         @Override
-        public void addWaypoint(int system) {
-            autopilot.addWaypoint(map.system(system).id(), map.system(system).name());
+        public void addWaypoint(JComponent button, int system) {
+            autopilot.addWaypoint(button, map.system(system).id(), map.system(system).name());
         }
 
         @Override
@@ -955,8 +1019,8 @@ public final class StarMapPanel extends TabPanel {
         }
 
         @Override
-        public void setInGame() {
-            autopilot.setRoute(route.systems().stream().map(map::system).toList());
+        public void setInGame(JComponent button) {
+            autopilot.setRoute(button, route.systems().stream().map(map::system).toList());
         }
 
         @Override

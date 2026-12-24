@@ -21,14 +21,15 @@ import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
 
 final class StarMapSystemPane extends JPanel {
 
     interface Actions {
 
-        void setDestination(int system);
+        void setDestination(JComponent button, int system);
 
-        void addWaypoint(int system);
+        void addWaypoint(JComponent button, int system);
 
         void routeFrom(int system);
 
@@ -69,8 +70,9 @@ final class StarMapSystemPane extends JPanel {
     StarMapSystemPane(Actions actions, StarMapStations stations) {
         setLayout(cards);
         gates = new StarMapList(actions::choose);
-        JButton destination = button("Set Destination", "bullseye", () -> actions.setDestination(system));
-        JButton waypoint = button("Add Waypoint", "plus", () -> actions.addWaypoint(system));
+        JButton destination = button("Set Destination", "bullseye",
+                pressed -> actions.setDestination(pressed, system));
+        JButton waypoint = button("Add Waypoint", "plus", pressed -> actions.addWaypoint(pressed, system));
         JButton from = button("Route From", "location-dot", () -> actions.routeFrom(system));
         JButton to = button("Route To", "route", () -> actions.routeTo(system));
         JButton jumpFrom = button("Jump From", null, () -> actions.jumpFrom(system));
@@ -78,8 +80,8 @@ final class StarMapSystemPane extends JPanel {
         JButton killboard = button("zKillboard", null, () -> actions.zkillboard(system));
         JButton dotlan = button("Dotlan", null, () -> actions.dotlan(system));
         avoidButton = button("Avoid on Routes", null, () -> actions.avoid(system));
-        destination.setToolTipText("Make this system the destination in EVE of the character above the map");
-        waypoint.setToolTipText("Add this system after the waypoints the character above the map already has in EVE");
+        destination.setToolTipText("Make this system the destination in EVE of the character you choose");
+        waypoint.setToolTipText("Add this system after the waypoints the character you choose already has in EVE");
         killboard.setToolTipText("Open the latest fights in this system on zkillboard.com");
         dotlan.setToolTipText("Open this system on evemaps.dotlan.net");
         Titles.headline(nameLabel);
@@ -126,13 +128,17 @@ final class StarMapSystemPane extends JPanel {
     }
 
     static JButton button(String text, String icon, Runnable action) {
+        return button(text, icon, button -> action.run());
+    }
+
+    static JButton button(String text, String icon, Consumer<JButton> action) {
         JButton button = new JButton(text);
         button.setMargin(new Insets(3, 6, 3, 6));
         if (icon != null) {
             button.setIcon(FontAwesome.icon(icon, FontAwesome::neutral, 13));
         }
         button.setFocusable(false);
-        button.addActionListener(e -> action.run());
+        button.addActionListener(e -> action.accept(button));
         return button;
     }
 

@@ -1,6 +1,5 @@
 package com.evefarm.ui;
 
-import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.esi.EsiException;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.model.StarSystem;
@@ -11,83 +10,116 @@ import com.evefarm.service.ItemIconService.EveImage;
 
 import javax.swing.Icon;
 import javax.swing.JComponent;
-import javax.swing.JLabel;
+import javax.swing.JMenu;
+import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
+import javax.swing.JPopupMenu;
+import java.awt.GridLayout;
 import java.util.List;
+import java.util.function.Consumer;
 
 final class StarMapAutopilot {
 
     private static final String ADD_A_CHARACTER = " (File > Characters... > Add Character...)";
 
+    private static final int LONGEST_COLUMN = 20;
+
     private final AutopilotService service;
-    private final SettingsDao settingsDao;
+    private final CharacterService characterService;
     private final ItemIconService icons;
     private final StarMapView view;
-    private final CharacterCombo pilotCombo;
-    private final JComponent chooser;
-    private boolean filling;
+    private List<EveCharacter> pilots = List.of();
 
-    StarMapAutopilot(AutopilotService service, CharacterService characterService, SettingsDao settingsDao,
-                     ItemIconService icons, StarMapView view) {
+    StarMapAutopilot(AutopilotService service, CharacterService characterService, ItemIconService icons,
+                     StarMapView view) {
         this.service = service;
-        this.settingsDao = settingsDao;
+        this.characterService = characterService;
         this.icons = icons;
         this.view = view;
-        pilotCombo = new CharacterCombo(characterService);
-        pilotCombo.setToolTipText("The character who gets the destinations and the waypoints you set from the map. "
-                + "They have to be in the game.");
-        pilotCombo.addActionListener(e -> remember());
-        chooser = WrapFlowLayout.group(new JLabel("Destination for:"), pilotCombo);
-        chooser.setVisible(false);
     }
 
-    JComponent chooser() {
-        return chooser;
+    boolean reload() {
+        List<EveCharacter> before = pilots;
+        pilots = characterService.listCharactersMainFirst();
+        return !pilots.equals(before);
     }
 
-    void reload() {
-        filling = true;
-        try {
-            pilotCombo.reload(true);
-            String chosen = settingsDao.getOrDefault(SettingsDao.STAR_MAP_DESTINATION_FOR, "");
-            if (chosen.matches("\\d{1,18}")) {
-                pilotCombo.find(Long.parseLong(chosen))
-                        .ifPresent(character -> pilotCombo.setSelectedItem(character.characterName()));
-            }
-        } finally {
-            filling = false;
+    JMenuItem destinationItem(long place, String name) {
+        return item("Set Destination", destination(place, name));
+    }
+
+    JMenuItem waypointItem(long place, String name) {
+        return item("Add Waypoint", waypoint(place, name));
+    }
+
+    void setDestination(JComponent button, long place, String name) {
+        choose(button, destination(place, name));
+    }
+
+    void addWaypoint(JComponent button, long place, String name) {
+        choose(button, waypoint(place, name));
+    }
+
+    void setRoute(JComponent button, List<StarSystem> route) {
+        choose(button, pilot -> send(pilot, "route to " + route.getLast().name() + ", "
+                + StarMapLook.systems(route.size() - 1), route.stream().skip(1).map(StarSystem::id).toList(), true));
+    }
+
+    private Consumer<EveCharacter> destination(long place, String name) {
+        return pilot -> send(pilot, "destination " + name, List.of(place), true);
+    }
+
+    private Consumer<EveCharacter> waypoint(long place, String name) {
+        return pilot -> send(pilot, "waypoint " + name, List.of(place), false);
+    }
+
+    private JMenuItem item(String text, Consumer<EveCharacter> send) {
+        if (pilots.size() > 1) {
+            JMenu menu = new JMenu(text);
+            fill(menu.getPopupMenu(), send);
+            return menu;
         }
-        chooser.setVisible(pilotCombo.getItemCount() > 0);
+        JMenuItem item = new JMenuItem(text);
+        item.addActionListener(e -> sendToTheOnlyOne(send));
+        return item;
     }
 
-    private void remember() {
-        EveCharacter pilot = pilotCombo.selectedCharacter();
-        if (!filling && pilot != null) {
-            settingsDao.set(SettingsDao.STAR_MAP_DESTINATION_FOR, String.valueOf(pilot.characterId()));
+    private void choose(JComponent button, Consumer<EveCharacter> send) {
+        if (pilots.size() > 1) {
+            JPopupMenu menu = new JPopupMenu();
+            fill(menu, send);
+            menu.show(button, 0, button.getHeight());
+        } else {
+            sendToTheOnlyOne(send);
         }
     }
 
-    void setDestination(long place, String name) {
-        send("destination " + name, List.of(place), true);
-    }
-
-    void addWaypoint(long place, String name) {
-        send("waypoint " + name, List.of(place), false);
-    }
-
-    void setRoute(List<StarSystem> route) {
-        send("route to " + route.getLast().name() + ", " + StarMapLook.systems(route.size() - 1),
-                route.stream().skip(1).map(StarSystem::id).toList(), true);
-    }
-
-    private void send(String what, List<Long> stops, boolean clearOthers) {
-        EveCharacter pilot = pilotCombo.selectedCharacter();
-        if (pilot == null) {
+    private void sendToTheOnlyOne(Consumer<EveCharacter> send) {
+        if (pilots.isEmpty()) {
             warn("Add a character first" + ADD_A_CHARACTER + ".");
-            return;
+        } else {
+            send.accept(pilots.getFirst());
         }
+    }
+
+    private void fill(JPopupMenu menu, Consumer<EveCharacter> send) {
+        if (pilots.size() > LONGEST_COLUMN) {
+            menu.setLayout(new GridLayout(0, Math.ceilDiv(pilots.size(), LONGEST_COLUMN)));
+        }
+        for (EveCharacter pilot : pilots) {
+            JMenuItem item = new JMenuItem(pilot.characterName(), portrait(pilot));
+            item.addActionListener(e -> send.accept(pilot));
+            menu.add(item);
+        }
+    }
+
+    private Icon portrait(EveCharacter pilot) {
+        return icons.liveImage(EveImage.portrait(pilot.characterId()), ItemIconService.RENDER_SIZE);
+    }
+
+    private void send(EveCharacter pilot, String what, List<Long> stops, boolean clearOthers) {
         String name = pilot.characterName();
-        Icon portrait = icons.liveImage(EveImage.portrait(pilot.characterId()), ItemIconService.RENDER_SIZE);
+        Icon portrait = portrait(pilot);
         view.notice().say(portrait, "Sending to the game: " + what, "For " + name);
         BackgroundLoader.load(() -> service.send(pilot.characterId(), stops, clearOthers), sent -> {
             if (sent < stops.size()) {

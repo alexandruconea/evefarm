@@ -127,7 +127,7 @@ final class StarMapStations extends JPanel {
         });
     }
 
-    private void rebuild() {
+    void rebuild() {
         openedCard = null;
         pointedOutLine = null;
         removeAll();
@@ -151,8 +151,8 @@ final class StarMapStations extends JPanel {
         TileLine header = line(station.typeId() == null ? null : EveImage.item(station.typeId()), name.title(),
                 joined(Stream.of(name.place(), count)));
         header.setToolTipText(station.name());
-        menu(header, item("Set Destination", () -> autopilot.setDestination(station.id(), station.name())),
-                item("Add Waypoint", () -> autopilot.addWaypoint(station.id(), station.name())),
+        menu(header, autopilot.destinationItem(station.id(), station.name()),
+                autopilot.waypointItem(station.id(), station.name()),
                 copy(station.name()));
         return header;
     }
@@ -161,7 +161,7 @@ final class StarMapStations extends JPanel {
         JPanel details = FoldCard.column();
         JPanel destination = FoldCard.plain(new BorderLayout());
         destination.add(StarMapSystemPane.button("Set Destination to This Station", "bullseye",
-                () -> autopilot.setDestination(station.id(), station.name())));
+                button -> autopilot.setDestination(button, station.id(), station.name())));
         StarMapSystemPane.add(details, destination, 0);
         StarMap.Owner owner = station.owner();
         if (owner != null) {
