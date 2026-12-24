@@ -75,5 +75,7 @@ apply_update
 
 if [ "$launch" = launch ] && [ -x "$install_dir/bin/IsolatedTech" ]; then
     cd "$HOME" 2>/dev/null || cd /
+    # Set by the launcher of the version that just closed: with it, the new launcher thinks it already runs and ends.
+    unset _JPACKAGE_LAUNCHER
     nohup "$install_dir/bin/IsolatedTech" >/dev/null 2>&1 &
 fi

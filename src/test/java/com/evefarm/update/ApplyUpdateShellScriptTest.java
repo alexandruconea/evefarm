@@ -58,6 +58,24 @@ class ApplyUpdateShellScriptTest {
         return staged;
     }
 
+    private String saidByTheStartedApp(String words) throws Exception {
+        Path launcher = Files.createDirectories(newVersion(temp).resolve("bin")).resolve("IsolatedTech");
+        Path started = temp.resolve("started.txt");
+        Files.writeString(launcher, "#!/bin/sh\necho \"" + words + "\" > '" + started + "'\n");
+        assertTrue(launcher.toFile().setExecutable(true));
+        ProcessBuilder script = new ProcessBuilder("/bin/sh", script().toString(), String.valueOf(finishedProcess()),
+                temp.resolve("IsolatedTech").toString(), temp.resolve("IsolatedTech.update").toString(),
+                temp.resolve("updater.log").toString());
+        script.environment().put("_JPACKAGE_LAUNCHER", "0");
+        assertTrue(script.start().waitFor(30, TimeUnit.SECONDS), "the script finished");
+
+        for (int i = 0; i < 100 && !Files.isRegularFile(started); i++) {
+            Thread.sleep(50);
+        }
+        Thread.sleep(100);
+        return Files.readString(started).strip();
+    }
+
     @Test
     void theNewVersionReplacesTheOldOneWhichIsKeptAside() throws Exception {
         Path install = oldVersion(temp);
@@ -76,21 +94,15 @@ class ApplyUpdateShellScriptTest {
     @Test
     void theNewVersionIsStartedOnceItIsInPlace() throws Exception {
         Path install = oldVersion(temp);
-        Path launcher = Files.createDirectories(newVersion(temp).resolve("bin")).resolve("IsolatedTech");
-        Path started = temp.resolve("started.txt");
-        Files.writeString(launcher, "#!/bin/sh\necho \"$0\" > '" + started + "'\n");
-        assertTrue(launcher.toFile().setExecutable(true));
 
-        Process process = new ProcessBuilder("/bin/sh", script().toString(), String.valueOf(finishedProcess()),
-                install.toString(), temp.resolve("IsolatedTech.update").toString(),
-                temp.resolve("updater.log").toString()).start();
-        assertTrue(process.waitFor(30, TimeUnit.SECONDS), "the script finished");
+        assertEquals(install.resolve("bin").resolve("IsolatedTech").toString(), saidByTheStartedApp("$0"));
+    }
 
-        for (int i = 0; i < 100 && !Files.isRegularFile(started); i++) {
-            Thread.sleep(50);
-        }
-        Thread.sleep(100);
-        assertEquals(install.resolve("bin").resolve("IsolatedTech").toString(), Files.readString(started).strip());
+    @Test
+    void theNewVersionIsNotToldThatItsLauncherAlreadyRuns() throws Exception {
+        oldVersion(temp);
+
+        assertEquals("launcher:", saidByTheStartedApp("launcher:$_JPACKAGE_LAUNCHER"));
     }
 
     @Test
