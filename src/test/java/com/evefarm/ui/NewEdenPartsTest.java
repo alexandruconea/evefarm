@@ -22,6 +22,7 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JToggleButton;
 import javax.swing.JViewport;
+import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.plaf.basic.BasicRootPaneUI;
 import java.awt.BorderLayout;
@@ -271,16 +272,18 @@ class NewEdenPartsTest {
     }
 
     @Test
-    void theHandleOfASliderIsBrightAndTheWayToItIsFilled() {
-        JSlider slider = new JSlider(0, 100, 50);
-        slider.setSize(200, 24);
-        slider.updateUI();
-        BufferedImage picture = picture(slider, 200, 24);
+    void theHandleOfASliderIsBrightAndTheWayToItIsFilled() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            JSlider slider = new JSlider(0, 100, 50);
+            slider.setSize(200, 24);
+            slider.updateUI();
+            BufferedImage picture = picture(slider, 200, 24);
 
-        assertEquals(ACCENT, picture.getRGB(100, 10));
-        assertEquals(UIManager.getColor("Slider.trackValueColor").getRGB(), picture.getRGB(50, 10));
-        assertEquals(UIManager.getColor("TextField.background").getRGB(), picture.getRGB(150, 10));
-        assertFalse(isPainted(picture, 50, 3));
+            assertEquals(ACCENT, picture.getRGB(100, 10));
+            assertEquals(UIManager.getColor("Slider.trackValueColor").getRGB(), picture.getRGB(50, 10));
+            assertEquals(UIManager.getColor("TextField.background").getRGB(), picture.getRGB(150, 10));
+            assertFalse(isPainted(picture, 50, 3));
+        });
     }
 
     private static JTabbedPane twoTabs() {

@@ -23,12 +23,14 @@ final class NewEdenLook implements BeforeEachCallback, AfterEachCallback {
     static final Color BEHIND = Color.MAGENTA;
 
     private static final String THEMES = "com.evefarm.ui.theme";
+    private static final String ANIMATION = "flatlaf.animation";
 
     private LookAndFeel ofTheOtherTests;
 
     @Override
     public void beforeEach(ExtensionContext context) throws Exception {
         ofTheOtherTests = UIManager.getLookAndFeel();
+        System.setProperty(ANIMATION, "false");
         FlatLaf.registerCustomDefaultsSource(THEMES);
         install(new NewEdenLaf());
     }
@@ -37,6 +39,7 @@ final class NewEdenLook implements BeforeEachCallback, AfterEachCallback {
     public void afterEach(ExtensionContext context) throws Exception {
         FlatLaf.unregisterCustomDefaultsSource(THEMES);
         install(ofTheOtherTests);
+        System.clearProperty(ANIMATION);
     }
 
     private static void install(LookAndFeel look) throws Exception {
