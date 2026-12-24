@@ -48,9 +48,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends xvfb xauth dbus dbus-x11 gnome-keyring libsecret-1-0
       - name: Check the packaged Linux app
-        run: |
-          sh packaging/linux/check-package.sh "dist/IsolatedTech-$VERSION-linux-x64.tar.gz"
-          sh packaging/linux/check-package.sh "dist/EVEFarm-$VERSION-linux-x64.tar.gz"
+        run: sh packaging/linux/check-package.sh "dist/IsolatedTech-$VERSION-linux-x64.tar.gz"
 
   windows:
     runs-on: windows-latest

@@ -2,18 +2,18 @@
 
 Isolated Tech is a desktop app for Windows and Linux that keeps all your EVE Online characters in one place: assets and net worth over time, wallet journal and transactions, market orders, contracts, industry jobs, blueprints, mining ledger, loyalty points and LP store value, standings with factions, corporations and agents, a skill planner, an industry calculator with invention, build or buy and reactions, NPC kills from your game logs, officer spawns and drops, agents, Abyssal Deadspace runs with a timer that starts and stops by itself, and a map of New Eden with routes, sovereignty, live kills and jumps, NPC stations with their services and agents, and your own assets and characters.
 
-The app was called EVE Farm until version 1.0.51. If you have that version, just update it: your characters and your data stay as they are. The folder with your data and the files of the copy you already have, such as `EVEFarm.exe`, keep their old names.
+The app was called EVE Farm until version 1.0.51. If you have that version, see [Coming from EVE Farm](#coming-from-eve-farm).
 
 ## Download
 
 **Windows**
 
-1. Download `IsolatedTech-<version>-win64.zip` from the [latest release](https://github.com/alexandruconea/evefarm/releases/latest).
+1. Download `IsolatedTech-<version>-win64.zip` from the [latest release](https://github.com/alexandruconea/isolated-tech/releases/latest).
 2. Unzip it anywhere, for example `C:\Games\IsolatedTech`, and run `IsolatedTech.exe`. Java is included, so there is nothing else to install.
 
 **Linux** (64-bit)
 
-1. Download `IsolatedTech-<version>-linux-x64.tar.gz` from the [latest release](https://github.com/alexandruconea/evefarm/releases/latest).
+1. Download `IsolatedTech-<version>-linux-x64.tar.gz` from the [latest release](https://github.com/alexandruconea/isolated-tech/releases/latest).
 2. Extract it anywhere, for example with `tar -xzf IsolatedTech-<version>-linux-x64.tar.gz -C ~/Applications`, and run `IsolatedTech/bin/IsolatedTech`. Java is included. `IsolatedTech/add-to-menu.sh` adds Isolated Tech to your applications menu.
 3. Isolated Tech keeps the key to your EVE logins in your desktop keyring (GNOME Keyring, KWallet or another Secret Service keyring), so it needs `libsecret`. Most desktops already have it; on Ubuntu, Debian or Mint, `sudo apt install libsecret-1-0 gnome-keyring` adds it.
 4. Optional: `speech-dispatcher` or `espeak-ng` for the aggro voice in the **Abyss** tab, and `notify-send` (package `libnotify-bin` on Ubuntu) for notifications.
@@ -21,6 +21,16 @@ The app was called EVE Farm until version 1.0.51. If you have that version, just
 EVE run through Steam (Proton), Lutris, Bottles, Heroic or Wine is found by itself. If the Gamelogs folder isn't found, set it in **Options → Settings...**.
 
 Then open **File → Characters... → Add Character...** and log in with your EVE account in the browser window that opens.
+
+## Coming from EVE Farm
+
+EVE Farm (version 1.0.51 and older) can't install Isolated Tech by itself, so download it once:
+
+1. In EVE Farm, make a backup with **Options → Backup Data...**, then close it. If it is in the tray, right-click its icon and choose **Exit**.
+2. Download Isolated Tech and unpack it, as described above.
+3. Run it. Your characters, logins and history are already there, because both use the same data. EVE Farm can't open that data anymore afterwards.
+4. Shortcuts to `EVEFarm.exe` still start the old app, so make new ones. On Linux, run `IsolatedTech/add-to-menu.sh` to replace the entry in your applications menu.
+5. You can now delete the old `EVEFarm` folder. **Don't delete the `.evefarm` folder in your user folder: that is your data**, and it keeps its old name.
 
 ## Updates
 

@@ -4,8 +4,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -40,8 +38,7 @@ class ApplyUpdateShellScriptTest {
 
     private void run(Path install, Path staged, Path log, long processId, int waitSeconds) throws Exception {
         Process process = new ProcessBuilder("/bin/sh", script().toString(), String.valueOf(processId),
-                install.toString(), staged.toString(), log.toString(), "IsolatedTech", "nolaunch",
-                String.valueOf(waitSeconds))
+                install.toString(), staged.toString(), log.toString(), "nolaunch", String.valueOf(waitSeconds))
                 .redirectErrorStream(true)
                 .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                 .start();
@@ -76,25 +73,24 @@ class ApplyUpdateShellScriptTest {
         assertFalse(Files.exists(temp.resolve("update-failed.txt")));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"IsolatedTech", "EVEFarm"})
-    void theNewVersionIsStartedUnderTheNameTheCopyWasInstalledWith(String name) throws Exception {
+    @Test
+    void theNewVersionIsStartedOnceItIsInPlace() throws Exception {
         Path install = oldVersion(temp);
-        Path launcher = Files.createDirectories(newVersion(temp).resolve("bin")).resolve(name);
+        Path launcher = Files.createDirectories(newVersion(temp).resolve("bin")).resolve("IsolatedTech");
         Path started = temp.resolve("started.txt");
         Files.writeString(launcher, "#!/bin/sh\necho \"$0\" > '" + started + "'\n");
         assertTrue(launcher.toFile().setExecutable(true));
 
         Process process = new ProcessBuilder("/bin/sh", script().toString(), String.valueOf(finishedProcess()),
                 install.toString(), temp.resolve("IsolatedTech.update").toString(),
-                temp.resolve("updater.log").toString(), name).start();
+                temp.resolve("updater.log").toString()).start();
         assertTrue(process.waitFor(30, TimeUnit.SECONDS), "the script finished");
 
         for (int i = 0; i < 100 && !Files.isRegularFile(started); i++) {
             Thread.sleep(50);
         }
         Thread.sleep(100);
-        assertEquals(install.resolve("bin").resolve(name).toString(), Files.readString(started).strip());
+        assertEquals(install.resolve("bin").resolve("IsolatedTech").toString(), Files.readString(started).strip());
     }
 
     @Test

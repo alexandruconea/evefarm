@@ -99,38 +99,18 @@ jobs:
           }
           "IsolatedTech.exe signed by $($signature.SignerCertificate.Subject)"
 
-      # Copies installed when the app was called EVE Farm only update to a package with these names.
-      - name: Make the package for the copies with the former name
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          Copy-Item dist/IsolatedTech dist/EVEFarm -Recurse
-          Move-Item dist/EVEFarm/IsolatedTech.exe dist/EVEFarm/EVEFarm.exe -Force
-          Move-Item dist/EVEFarm/app/IsolatedTech.cfg dist/EVEFarm/app/EVEFarm.cfg -Force
-          (Get-Content -Raw packaging/README.txt).Replace('IsolatedTech', 'EVEFarm') |
-            Set-Content -NoNewline dist/EVEFarm/README.txt
-          foreach ($file in 'EVEFarm.exe', 'app/EVEFarm.cfg', 'app/evefarm.jar') {
-            if (-not (Test-Path -LiteralPath "dist/EVEFarm/$file" -PathType Leaf)) { throw "$file is missing" }
-          }
-
       - name: Zip the app
         shell: pwsh
         run: |
-          foreach ($name in 'IsolatedTech', 'EVEFarm') {
-            & "$env:SystemRoot\System32\tar.exe" -a -c -f "dist/$name-$env:VERSION-win64.zip" -C dist $name
-            if ($LASTEXITCODE -ne 0) { throw "zip failed" }
-          }
+          & "$env:SystemRoot\System32\tar.exe" -a -c -f "dist/IsolatedTech-$env:VERSION-win64.zip" -C dist IsolatedTech
+          if ($LASTEXITCODE -ne 0) { throw "zip failed" }
           Copy-Item target/bom.json "dist/IsolatedTech-$env:VERSION-sbom.cdx.json"
 
-      - name: Sign the zips
+      - name: Sign the zip
         shell: pwsh
         env:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
-        run: |
-          foreach ($name in 'IsolatedTech', 'EVEFarm') {
-            java -cp target/classes packaging/SignRelease.java "dist/$name-$env:VERSION-win64.zip" $env:VERSION
-            if ($LASTEXITCODE -ne 0) { exit 1 }
-          }
+        run: java -cp target/classes packaging/SignRelease.java "dist/IsolatedTech-$env:VERSION-win64.zip" $env:VERSION
 
       - name: Keep the Windows files for the release
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
@@ -141,9 +121,6 @@ jobs:
             dist/IsolatedTech-${{ env.VERSION }}-win64.zip.sig
             dist/IsolatedTech-${{ env.VERSION }}-win64.zip.sha256
             dist/IsolatedTech-${{ env.VERSION }}-sbom.cdx.json
-            dist/EVEFarm-${{ env.VERSION }}-win64.zip
-            dist/EVEFarm-${{ env.VERSION }}-win64.zip.sig
-            dist/EVEFarm-${{ env.VERSION }}-win64.zip.sha256
           if-no-files-found: error
 
   linux:
@@ -193,16 +170,12 @@ jobs:
           sudo apt-get install -y --no-install-recommends xvfb xauth dbus dbus-x11 gnome-keyring libsecret-1-0
 
       - name: Check the packaged app
-        run: |
-          sh packaging/linux/check-package.sh "dist/IsolatedTech-$VERSION-linux-x64.tar.gz"
-          sh packaging/linux/check-package.sh "dist/EVEFarm-$VERSION-linux-x64.tar.gz"
+        run: sh packaging/linux/check-package.sh "dist/IsolatedTech-$VERSION-linux-x64.tar.gz"
 
-      - name: Sign the archives
+      - name: Sign the archive
         env:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
-        run: |
-          java -cp target/classes packaging/SignRelease.java "dist/IsolatedTech-$VERSION-linux-x64.tar.gz" "$VERSION"
-          java -cp target/classes packaging/SignRelease.java "dist/EVEFarm-$VERSION-linux-x64.tar.gz" "$VERSION"
+        run: java -cp target/classes packaging/SignRelease.java "dist/IsolatedTech-$VERSION-linux-x64.tar.gz" "$VERSION"
 
       - name: Keep the Linux files for the release
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
@@ -212,9 +185,6 @@ jobs:
             dist/IsolatedTech-${{ env.VERSION }}-linux-x64.tar.gz
             dist/IsolatedTech-${{ env.VERSION }}-linux-x64.tar.gz.sig
             dist/IsolatedTech-${{ env.VERSION }}-linux-x64.tar.gz.sha256
-            dist/EVEFarm-${{ env.VERSION }}-linux-x64.tar.gz
-            dist/EVEFarm-${{ env.VERSION }}-linux-x64.tar.gz.sig
-            dist/EVEFarm-${{ env.VERSION }}-linux-x64.tar.gz.sha256
           if-no-files-found: error
 
   publish:
@@ -243,10 +213,6 @@ jobs:
             "dist/IsolatedTech-$version-linux-x64.tar.gz" "dist/IsolatedTech-$version-linux-x64.tar.gz.sig" \
             "dist/IsolatedTech-$version-linux-x64.tar.gz.sha256" \
             "dist/IsolatedTech-$version-sbom.cdx.json" \
-            "dist/EVEFarm-$version-win64.zip" "dist/EVEFarm-$version-win64.zip.sig" \
-            "dist/EVEFarm-$version-win64.zip.sha256" \
-            "dist/EVEFarm-$version-linux-x64.tar.gz" "dist/EVEFarm-$version-linux-x64.tar.gz.sig" \
-            "dist/EVEFarm-$version-linux-x64.tar.gz.sha256" \
             --draft --title "Isolated Tech $version" --generate-notes \
-            --notes "To install Isolated Tech, download the IsolatedTech file for your system. The EVEFarm files are \
-          for copies installed when the app was called EVE Farm: those update by themselves."
+            --notes "**If you still have EVE Farm:** it can't install this version by itself. \
+          [Coming from EVE Farm](https://github.com/$GH_REPO#coming-from-eve-farm) says how to move; your data stays."

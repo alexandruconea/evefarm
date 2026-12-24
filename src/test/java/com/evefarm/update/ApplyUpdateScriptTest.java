@@ -44,8 +44,8 @@ class ApplyUpdateScriptTest {
         finished.waitFor(10, TimeUnit.SECONDS);
         List<String> command = new ArrayList<>(List.of("powershell.exe", "-NoProfile", "-ExecutionPolicy",
                 "Bypass", "-File", script().toString(), "-ProcessId", String.valueOf(finished.pid()),
-                "-AppName", "IsolatedTech", "-InstallDir", install.toString(), "-StagedDir", staged.toString(),
-                "-LogFile", log.toString(), "-NoLaunch"));
+                "-InstallDir", install.toString(), "-StagedDir", staged.toString(), "-LogFile", log.toString(),
+                "-NoLaunch"));
         command.addAll(List.of(extra));
         Process process = UpdateInstaller.windowsPowerShellModules(new ProcessBuilder(command))
                 .directory(workingDirectory.toFile())
@@ -181,9 +181,8 @@ class ApplyUpdateScriptTest {
                 install.resolveSibling("IsolatedTech.update"), zip, zipSha256);
         Path script = temp.resolve("work").resolve("apply-update-as-administrator.ps1");
         Files.createDirectories(script.getParent());
-        Files.writeString(script, UpdateInstaller.administratorScript(AppLayout.WINDOWS,
-                UpdateInstaller.scriptBytes("apply-update.ps1"), update, temp.resolve("updater.log"), finished.pid()),
-                StandardCharsets.UTF_8);
+        Files.writeString(script, UpdateInstaller.administratorScript(UpdateInstaller.scriptBytes("apply-update.ps1"),
+                update, temp.resolve("updater.log"), finished.pid()), StandardCharsets.UTF_8);
         String command = UpdateInstaller.elevatedCommand(script,
                 scriptSha256 == null ? ReleaseSignature.sha256Hex(script) : scriptSha256,
                 temp.resolve("update-failed.txt"));

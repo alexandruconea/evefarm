@@ -10,7 +10,7 @@ public final class AppInfo {
     public static final String FORMER_NAME = "EVE Farm";
     public static final String LAST_VERSION_WITH_FORMER_NAME = "1.0.51";
     public static final String OWNER_PAGE = "https://github.com/alexandruconea/";
-    public static final String REPOSITORY = "alexandruconea/evefarm";
+    public static final String REPOSITORY = "alexandruconea/isolated-tech";
     public static final String HOME_PAGE = "https://github.com/" + REPOSITORY;
     public static final String DEV_VERSION = "dev";
 

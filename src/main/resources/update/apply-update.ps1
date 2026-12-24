@@ -1,6 +1,5 @@
 param(
     [Parameter(Mandatory = $true)][int]$ProcessId,
-    [Parameter(Mandatory = $true)][string]$AppName,
     [Parameter(Mandatory = $true)][string]$InstallDir,
     [Parameter(Mandatory = $true)][string]$StagedDir,
     [Parameter(Mandatory = $true)][string]$LogFile,
@@ -76,10 +75,10 @@ function Expand-Update([string]$Archive, [string]$Sha256, [string]$Into) {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $files = Join-Path $unpackDir 'files'
     [System.IO.Compression.ZipFile]::ExtractToDirectory($copy, $files)
-    $app = Join-Path $files $AppName
-    if (-not (Test-Path -LiteralPath (Join-Path $app "$AppName.exe") -PathType Leaf) -or
+    $app = Join-Path $files 'IsolatedTech'
+    if (-not (Test-Path -LiteralPath (Join-Path $app 'IsolatedTech.exe') -PathType Leaf) -or
         -not (Test-Path -LiteralPath (Join-Path $app 'app\evefarm.jar') -PathType Leaf)) {
-        throw "the update doesn't contain $AppName.exe"
+        throw "the update doesn't contain IsolatedTech.exe"
     }
     Move-Item -LiteralPath $app -Destination $Into
     Remove-Item -LiteralPath $unpackDir -Recurse -Force
@@ -175,5 +174,5 @@ try {
 }
 
 if (-not $NoLaunch) {
-    Start-Process -FilePath (Join-Path $InstallDir "$AppName.exe") -WorkingDirectory $InstallDir
+    Start-Process -FilePath (Join-Path $InstallDir 'IsolatedTech.exe') -WorkingDirectory $InstallDir
 }

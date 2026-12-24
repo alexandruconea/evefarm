@@ -3,9 +3,8 @@ process_id=$1
 install_dir=${2%/}
 staged_dir=${3%/}
 log_file=$4
-app_name=$5
-launch=${6:-launch}
-wait_seconds=${7:-120}
+launch=${5:-launch}
+wait_seconds=${6:-120}
 
 previous_dir="$install_dir.old"
 failure_file="$(dirname "$log_file")/update-failed.txt"
@@ -74,7 +73,7 @@ apply_update() {
 
 apply_update
 
-if [ "$launch" = launch ] && [ -x "$install_dir/bin/$app_name" ]; then
+if [ "$launch" = launch ] && [ -x "$install_dir/bin/IsolatedTech" ]; then
     cd "$HOME" 2>/dev/null || cd /
-    nohup "$install_dir/bin/$app_name" >/dev/null 2>&1 &
+    nohup "$install_dir/bin/IsolatedTech" >/dev/null 2>&1 &
 fi

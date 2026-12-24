@@ -29,10 +29,6 @@ class AppArchiveTest {
         return archive;
     }
 
-    private static void unpack(Path archive, Path target) throws IOException {
-        AppArchive.extract(archive, AppLayout.NAME, target);
-    }
-
     private Path out() {
         return temp.resolve("IsolatedTech.update");
     }
@@ -46,7 +42,7 @@ class AppArchiveTest {
                 TarFixture.file("IsolatedTech/lib/app/evefarm.jar", "jar", 0644),
                 TarFixture.file("IsolatedTech/lib/runtime/conf/empty.txt", "", 0644));
 
-        unpack(archive, out());
+        AppArchive.extract(archive, out());
 
         assertEquals("launcher", Files.readString(out().resolve("bin").resolve("IsolatedTech")));
         assertEquals("jar", Files.readString(out().resolve("lib").resolve("app").resolve("evefarm.jar")));
@@ -57,7 +53,7 @@ class AppArchiveTest {
     @Test
     void filesBiggerThanOneBlockKeepAllTheirBytes() throws Exception {
         String content = "0123456789abcdef".repeat(700);
-        unpack(archive(TarFixture.file("IsolatedTech/lib/app/evefarm.jar", content, 0644),
+        AppArchive.extract(archive(TarFixture.file("IsolatedTech/lib/app/evefarm.jar", content, 0644),
                 TarFixture.file("IsolatedTech/after.txt", "next", 0644)), out());
 
         assertEquals(content, Files.readString(out().resolve("lib").resolve("app").resolve("evefarm.jar")));
@@ -68,7 +64,7 @@ class AppArchiveTest {
     void longNamesFromPaxAndGnuHeadersAreUsed() throws Exception {
         String deep = "IsolatedTech/lib/runtime/legal/" + "x".repeat(90) + "/LICENSE";
         String gnu = "IsolatedTech/lib/runtime/conf/" + "y".repeat(90) + "/settings.txt";
-        unpack(archive(TarFixture.file(deep, "pax", 0644), TarFixture.gnuLongName(gnu, "gnu")), out());
+        AppArchive.extract(archive(TarFixture.file(deep, "pax", 0644), TarFixture.gnuLongName(gnu, "gnu")), out());
 
         assertEquals("pax", Files.readString(out().resolve(deep.substring("IsolatedTech/".length()))));
         assertEquals("gnu", Files.readString(out().resolve(gnu.substring("IsolatedTech/".length()))));
@@ -85,9 +81,9 @@ class AppArchiveTest {
 
     @Test
     void entriesOutsideTheAppFolderOrEscapingItAreRejected() throws Exception {
-        assertThrows(IOException.class, () -> unpack(archive(
+        assertThrows(IOException.class, () -> AppArchive.extract(archive(
                 TarFixture.file("other/evil.txt", "boom", 0644)), out()));
-        assertThrows(IOException.class, () -> unpack(archive(
+        assertThrows(IOException.class, () -> AppArchive.extract(archive(
                 TarFixture.file("IsolatedTech/../../evil.txt", "boom", 0644)), temp.resolve("second")));
         assertFalse(Files.exists(temp.resolve("evil.txt")));
         assertFalse(Files.exists(temp.getParent().resolve("evil.txt")));
@@ -95,15 +91,15 @@ class AppArchiveTest {
 
     @Test
     void linksToAbsolutePathsOrOutsideTheFolderAreRejected() throws Exception {
-        assertThrows(IOException.class, () -> unpack(archive(
+        assertThrows(IOException.class, () -> AppArchive.extract(archive(
                 TarFixture.link("IsolatedTech/lib/passwd", "/etc/passwd")), out()));
-        assertThrows(IOException.class, () -> unpack(archive(
+        assertThrows(IOException.class, () -> AppArchive.extract(archive(
                 TarFixture.link("IsolatedTech/lib/up", "../../outside")), temp.resolve("second")));
     }
 
     @Test
     void hardLinksAndDevicesAreRejected() throws Exception {
-        IOException error = assertThrows(IOException.class, () -> unpack(archive(
+        IOException error = assertThrows(IOException.class, () -> AppArchive.extract(archive(
                 TarFixture.file("IsolatedTech/a.txt", "a", 0644),
                 TarFixture.hardLink("IsolatedTech/b.txt", "IsolatedTech/a.txt")), out()));
 
@@ -117,7 +113,7 @@ class AppArchiveTest {
         Path archive = temp.resolve("damaged.tar.gz");
         Files.write(archive, TarFixture.gzip(tar));
 
-        IOException error = assertThrows(IOException.class, () -> unpack(archive, out()));
+        IOException error = assertThrows(IOException.class, () -> AppArchive.extract(archive, out()));
         assertTrue(error.getMessage().contains("checksum"));
     }
 
@@ -127,20 +123,20 @@ class AppArchiveTest {
         Path archive = temp.resolve("short.tar.gz");
         Files.write(archive, TarFixture.gzip(Arrays.copyOf(tar, 1024)));
 
-        assertThrows(IOException.class, () -> unpack(archive, out()));
+        assertThrows(IOException.class, () -> AppArchive.extract(archive, out()));
     }
 
     @Test
     void theLimitsStopOversizedOrCrowdedArchives() throws Exception {
         Path big = archive(TarFixture.file("IsolatedTech/app.jar", "content larger than the limit", 0644));
         IOException tooLarge = assertThrows(IOException.class,
-                () -> AppArchive.extractTarGz(big, AppLayout.NAME, out(), 8, 10));
+                () -> AppArchive.extractTarGz(big, out(), 8, 10));
         assertTrue(tooLarge.getMessage().contains("too large"));
 
         Path many = archive(TarFixture.file("IsolatedTech/one.txt", "1", 0644),
                 TarFixture.file("IsolatedTech/two.txt", "2", 0644));
         IOException tooMany = assertThrows(IOException.class,
-                () -> AppArchive.extractTarGz(many, AppLayout.NAME, temp.resolve("many"), 1024, 1));
+                () -> AppArchive.extractTarGz(many, temp.resolve("many"), 1024, 1));
         assertTrue(tooMany.getMessage().contains("too many files"));
     }
 
@@ -158,7 +154,7 @@ class AppArchiveTest {
     @Test
     @EnabledOnOs(OS.LINUX)
     void onLinuxTheLauncherStaysExecutableAndLinksInsideTheFolderWork() throws Exception {
-        unpack(archive(
+        AppArchive.extract(archive(
                 TarFixture.file("IsolatedTech/bin/IsolatedTech", "launcher", 0755),
                 TarFixture.file("IsolatedTech/lib/runtime/legal/java.base/LICENSE", "license", 0644),
                 TarFixture.link("IsolatedTech/lib/runtime/legal/java.sql/LICENSE", "../java.base/LICENSE")), out());
@@ -172,7 +168,7 @@ class AppArchiveTest {
     @Test
     @EnabledOnOs(OS.LINUX)
     void aLinkThatOnlyLooksInsideTheFolderIsRejected() throws Exception {
-        IOException error = assertThrows(IOException.class, () -> unpack(archive(
+        IOException error = assertThrows(IOException.class, () -> AppArchive.extract(archive(
                 TarFixture.directory("IsolatedTech/lib/"),
                 TarFixture.link("IsolatedTech/lib/up", ".."),
                 TarFixture.link("IsolatedTech/lib/up/escape", "../outside.txt")), out()));
@@ -186,7 +182,7 @@ class AppArchiveTest {
     void aLinkThatLeavesTheFolderThroughAnotherLinkIsRejected() throws Exception {
         Files.writeString(temp.resolve("secret.txt"), "not part of the app");
 
-        IOException error = assertThrows(IOException.class, () -> unpack(archive(
+        IOException error = assertThrows(IOException.class, () -> AppArchive.extract(archive(
                 TarFixture.link("IsolatedTech/here", "."),
                 TarFixture.link("IsolatedTech/secret", "here/../secret.txt")), out()));
 

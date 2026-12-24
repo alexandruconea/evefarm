@@ -5,7 +5,6 @@ import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.service.BackupRestoreService;
 import com.evefarm.util.AppPaths;
-import com.evefarm.util.Platform;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -296,7 +295,7 @@ class UpdateInstallerTest {
         Path log = temp.resolve("updater.log");
         Path result = temp.resolve("work").resolve("elevation.txt");
 
-        ProcessBuilder asking = UpdateInstaller.elevateProcess(AppLayout.WINDOWS, script, script.getParent(), update,
+        ProcessBuilder asking = UpdateInstaller.elevateProcess(script, script.getParent(), update,
                 "QUJD", log, result, 42);
 
         List<String> command = asking.command();
@@ -305,7 +304,6 @@ class UpdateInstallerTest {
         assertEquals("QUJD", command.get(command.indexOf("-SwapCommand") + 1));
         assertEquals(result.toString(), command.get(command.indexOf("-ResultFile") + 1));
         assertEquals(install.toString(), command.get(command.indexOf("-InstallDir") + 1));
-        assertEquals("IsolatedTech", command.get(command.indexOf("-AppName") + 1));
         assertEquals(script.getParent().toFile(), asking.directory());
     }
 
@@ -316,7 +314,7 @@ class UpdateInstallerTest {
         UpdateInstaller.PreparedUpdate update = new UpdateInstaller.PreparedUpdate(install,
                 install.resolveSibling("IsolatedTech.update"), temp.resolve("work").resolve("update.zip"), "ab");
 
-        ProcessBuilder asking = UpdateInstaller.elevateProcess(AppLayout.WINDOWS, script, script.getParent(), update,
+        ProcessBuilder asking = UpdateInstaller.elevateProcess(script, script.getParent(), update,
                 "QUJD", temp.resolve("updater.log"), temp.resolve("elevation.txt"), 42);
         ProcessBuilder swap = UpdateInstaller.swapProcess(AppLayout.WINDOWS, script, script.getParent(), update,
                 temp.resolve("updater.log"), 42);
@@ -343,12 +341,11 @@ class UpdateInstallerTest {
                 Path.of("C:\\Program Files\\IsolatedTech"), Path.of("C:\\Program Files\\IsolatedTech.update"),
                 Path.of("C:\\Users\\Alex\\update.zip"), "ab");
 
-        String script = UpdateInstaller.administratorScript(AppLayout.WINDOWS,
+        String script = UpdateInstaller.administratorScript(
                 "param($ProcessId)".getBytes(StandardCharsets.UTF_8), update, Path.of("C:\\logs\\updater.log"), 42);
 
         assertTrue(script.startsWith("& {\r\nparam($ProcessId)\r\n}"), script);
-        assertTrue(script.contains(" -ProcessId 42 -AppName IsolatedTech"
-                + " -InstallDir 'C:\\Program Files\\IsolatedTech'"
+        assertTrue(script.contains(" -ProcessId 42 -InstallDir 'C:\\Program Files\\IsolatedTech'"
                 + " -StagedDir 'C:\\Program Files\\IsolatedTech.update' -LogFile 'C:\\logs\\updater.log'"
                 + " -ArchivePath 'C:\\Users\\Alex\\update.zip' -ArchiveSha256 'ab' -NoLaunch"), script);
     }
@@ -472,7 +469,7 @@ class UpdateInstallerTest {
     void entriesThatEscapeTheFolderAreRejected() throws Exception {
         Path zip = appZip(Map.of("IsolatedTech/IsolatedTech.exe", "x", "IsolatedTech/../../evil.txt", "boom"));
 
-        assertThrows(IOException.class, () -> AppArchive.extract(zip, AppLayout.NAME, temp.resolve("out")));
+        assertThrows(IOException.class, () -> AppArchive.extract(zip, temp.resolve("out")));
         assertFalse(Files.exists(temp.resolve("evil.txt")));
     }
 
@@ -481,7 +478,7 @@ class UpdateInstallerTest {
         Path zip = appZip(Map.of("IsolatedTech/app/evefarm.jar", "content larger than the test limit"));
 
         IOException error = assertThrows(IOException.class,
-                () -> AppArchive.extractZip(zip, AppLayout.NAME, temp.resolve("limited"), 8, 10));
+                () -> AppArchive.extractZip(zip, temp.resolve("limited"), 8, 10));
 
         assertTrue(error.getMessage().contains("too large"));
     }
@@ -493,7 +490,7 @@ class UpdateInstallerTest {
                 "IsolatedTech/two.txt", "2"));
 
         IOException error = assertThrows(IOException.class,
-                () -> AppArchive.extractZip(zip, AppLayout.NAME, temp.resolve("many"), 1024, 1));
+                () -> AppArchive.extractZip(zip, temp.resolve("many"), 1024, 1));
 
         assertTrue(error.getMessage().contains("too many files"));
     }
@@ -537,7 +534,6 @@ class UpdateInstallerTest {
                 temp.resolve("updater.log"), 42);
 
         assertEquals(AppPaths.powerShell(), swap.command().getFirst());
-        assertEquals("IsolatedTech", swap.command().get(swap.command().indexOf("-AppName") + 1));
         assertEquals(script.getParent().toFile(), swap.directory());
         assertFalse(swap.directory().toPath().startsWith(install));
     }
@@ -553,8 +549,7 @@ class UpdateInstallerTest {
         ProcessBuilder swap = UpdateInstaller.swapProcess(AppLayout.LINUX, script, script.getParent(), update, log, 42);
 
         assertEquals(List.of("/bin/sh", script.toString(), "42", install.toString(),
-                install.resolveSibling("IsolatedTech.update").toString(), log.toString(), "IsolatedTech"),
-                swap.command());
+                install.resolveSibling("IsolatedTech.update").toString(), log.toString()), swap.command());
         assertEquals(script.getParent().toFile(), swap.directory());
     }
 
@@ -603,25 +598,6 @@ class UpdateInstallerTest {
 
         assertEquals("new launcher", Files.readString(update.stagedDir().resolve("bin").resolve("IsolatedTech")));
         assertEquals("new jar", Files.readString(update.stagedDir().resolve("lib/app/evefarm.jar")));
-    }
-
-    @Test
-    void aCopyInstalledUnderTheFormerNameTakesOnlyThePackageWithThatName() throws Exception {
-        AppLayout former = new AppLayout(Platform.WINDOWS, AppLayout.FORMER_NAME);
-        Path install = installedOldVersion();
-        Path formerZip = appZip(Map.of("EVEFarm/EVEFarm.exe", "new launcher", "EVEFarm/app/evefarm.jar", "new jar"));
-        ReleaseInfo release = publish(formerZip, ReleaseSignature.sign(privateKey, VERSION, formerZip));
-
-        UpdateInstaller.PreparedUpdate update = installer(former).prepare(release, install, (s, d, t) -> {
-        });
-
-        assertEquals("new launcher", Files.readString(update.stagedDir().resolve("EVEFarm.exe")));
-        assertThrows(IOException.class, () -> installer().prepare(release, install, (s, d, t) -> {
-        }));
-        Path newZip = appZip(NEW_APP);
-        ReleaseInfo renamed = publish(newZip, ReleaseSignature.sign(privateKey, VERSION, newZip));
-        assertThrows(IOException.class, () -> installer(former).prepare(renamed, install, (s, d, t) -> {
-        }));
     }
 
     @Test

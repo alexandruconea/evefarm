@@ -4,7 +4,6 @@ import com.evefarm.service.BackupRestoreService;
 import com.evefarm.util.AppInfo;
 import com.evefarm.util.AppPaths;
 import com.evefarm.util.Http;
-import com.evefarm.util.Platform;
 
 import java.io.File;
 import java.io.IOException;
@@ -34,7 +33,7 @@ import java.util.stream.Stream;
 
 public final class UpdateInstaller {
 
-    // Once the repository is renamed, GitHub gives the downloads with its new name.
+    // If the repository is renamed again, GitHub gives the downloads with its newest name.
     private static final Pattern OWN_DOWNLOAD = Pattern.compile(
             Pattern.quote(AppInfo.OWNER_PAGE) + "[\\w-][\\w.-]*/releases/download/[^/]+/[^/]+");
     private static final long MAX_DOWNLOAD_BYTES = 1024L * 1024 * 1024;
@@ -44,8 +43,6 @@ public final class UpdateInstaller {
     private static final Pattern BEFORE_UPDATE_BACKUP = Pattern.compile(
             Pattern.quote(BEFORE_UPDATE_PREFIX) + "(\\d+(?:\\.\\d+)*)\\.db");
     private static final int KEEP_BEFORE_UPDATE_BACKUPS = 3;
-    // If the menu changes while a window opens, KDE keeps the former icon of an app pinned to the taskbar.
-    private static final Duration UNTIL_THE_WINDOW_IS_OPEN = Duration.ofSeconds(10);
 
     public interface Progress {
         void report(String step, long done, long total);
@@ -95,11 +92,11 @@ public final class UpdateInstaller {
     }
 
     public boolean canInstall(Path installDir) {
-        return installDir.getParent() != null && (!layout.isLinux() || parentIsWritable(installDir));
+        return installDir.getParent() != null && (layout == AppLayout.WINDOWS || parentIsWritable(installDir));
     }
 
     public boolean needsAdministrator(Path installDir) {
-        return !layout.isLinux() && !parentIsWritable(installDir);
+        return layout == AppLayout.WINDOWS && !parentIsWritable(installDir);
     }
 
     private static boolean parentIsWritable(Path installDir) {
@@ -160,7 +157,7 @@ public final class UpdateInstaller {
     private void unpack(Path archive, Path staged, Progress progress) throws IOException {
         progress.report("Unpacking", 0, 0);
         deleteRecursively(staged);
-        AppArchive.extract(archive, layout.name(), staged);
+        AppArchive.extract(archive, staged);
         if (!layout.isAppFolder(staged)) {
             throw new IOException("The update doesn't contain " + layout.launcher() + " - it was not installed.");
         }
@@ -171,7 +168,7 @@ public final class UpdateInstaller {
         Path log = AppPaths.appDataDir().resolve("logs").resolve("updater.log");
         Files.createDirectories(log.getParent());
         long processId = ProcessHandle.current().pid();
-        if (layout.isLinux()) {
+        if (layout == AppLayout.LINUX) {
             Path script = workDir.resolve("apply-update.sh");
             Files.write(script, new String(scriptBytes("apply-update.sh"), StandardCharsets.UTF_8)
                     .replace("\r\n", "\n").getBytes(StandardCharsets.UTF_8));
@@ -185,7 +182,7 @@ public final class UpdateInstaller {
             return true;
         }
         Path script = workDir.resolve("apply-update-as-administrator.ps1");
-        byte[] swap = administratorScript(layout, scriptBytes("apply-update.ps1"), update, log, processId)
+        byte[] swap = administratorScript(scriptBytes("apply-update.ps1"), update, log, processId)
                 .getBytes(StandardCharsets.UTF_8);
         Files.write(script, swap);
         Path elevate = workDir.resolve("elevate-update.ps1");
@@ -194,8 +191,8 @@ public final class UpdateInstaller {
         Files.deleteIfExists(result);
         String command = elevatedCommand(script, ReleaseSignature.sha256Hex(swap),
                 log.resolveSibling("update-failed.txt"));
-        Process asking = elevateProcess(layout, elevate, workDir, update, encodeCommand(command), log, result,
-                processId).start();
+        Process asking = elevateProcess(elevate, workDir, update, encodeCommand(command), log, result, processId)
+                .start();
         boolean allowed = awaitElevation(asking, result);
         if (!allowed) {
             Files.deleteIfExists(update.archive());
@@ -212,11 +209,9 @@ public final class UpdateInstaller {
         }
     }
 
-    static String administratorScript(AppLayout layout, byte[] swapScript, PreparedUpdate update, Path log,
-                                      long processId) {
+    static String administratorScript(byte[] swapScript, PreparedUpdate update, Path log, long processId) {
         return "& {\r\n" + new String(swapScript, StandardCharsets.UTF_8) + "\r\n}"
                 + " -ProcessId " + processId
-                + " -AppName " + layout.name()
                 + " -InstallDir " + quoted(update.installDir())
                 + " -StagedDir " + quoted(update.stagedDir())
                 + " -LogFile " + quoted(log)
@@ -255,12 +250,11 @@ public final class UpdateInstaller {
         return out.append('\'').toString();
     }
 
-    static ProcessBuilder elevateProcess(AppLayout layout, Path script, Path workingDirectory, PreparedUpdate update,
+    static ProcessBuilder elevateProcess(Path script, Path workingDirectory, PreparedUpdate update,
                                          String encodedCommand, Path log, Path result, long processId) {
         return windowsPowerShellModules(new ProcessBuilder(AppPaths.powerShell(), "-NoProfile", "-ExecutionPolicy",
                 "Bypass", "-WindowStyle", "Hidden", "-File", script.toString(),
                 "-ProcessId", String.valueOf(processId),
-                "-AppName", layout.name(),
                 "-InstallDir", update.installDir().toString(),
                 "-SwapCommand", encodedCommand,
                 "-LogFile", log.toString(),
@@ -305,13 +299,12 @@ public final class UpdateInstaller {
 
     static ProcessBuilder swapProcess(AppLayout layout, Path script, Path workingDirectory, PreparedUpdate update,
                                       Path log, long processId) {
-        List<String> command = layout.isLinux()
+        List<String> command = layout == AppLayout.LINUX
                 ? List.of("/bin/sh", script.toString(), String.valueOf(processId), update.installDir().toString(),
-                update.stagedDir().toString(), log.toString(), layout.name())
+                update.stagedDir().toString(), log.toString())
                 : List.of(AppPaths.powerShell(), "-NoProfile", "-ExecutionPolicy", "Bypass",
                 "-WindowStyle", "Hidden", "-File", script.toString(),
                 "-ProcessId", String.valueOf(processId),
-                "-AppName", layout.name(),
                 "-InstallDir", update.installDir().toString(),
                 "-StagedDir", update.stagedDir().toString(),
                 "-LogFile", log.toString());
@@ -319,7 +312,7 @@ public final class UpdateInstaller {
                 .directory(workingDirectory.toFile())
                 .redirectErrorStream(true)
                 .redirectOutput(ProcessBuilder.Redirect.DISCARD);
-        if (layout.isLinux()) {
+        if (layout == AppLayout.LINUX) {
             swap.redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null")));
             return swap;
         }
@@ -353,18 +346,6 @@ public final class UpdateInstaller {
         });
         deleteQuietly(AppPaths.appDataDir().resolve("updates"));
         pruneBeforeUpdateBackups(AppPaths.backupDir(), KEEP_BEFORE_UPDATE_BACKUPS);
-        if (Platform.isLinux() && installDirectory().isPresent()) {
-            takeTheNewNameInTheMenu(Path.of(System.getProperty("jpackage.app-path")));
-        }
-    }
-
-    private static void takeTheNewNameInTheMenu(Path launcher) {
-        try {
-            Thread.sleep(UNTIL_THE_WINDOW_IS_OPEN);
-            LinuxMenuEntry.takeTheNewName(LinuxMenuEntry.file(), launcher);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
     }
 
     private void download(String url, Path target, long expectedSize, Progress progress) throws IOException {

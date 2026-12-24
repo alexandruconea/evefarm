@@ -1,6 +1,5 @@
 param(
     [Parameter(Mandatory = $true)][int]$ProcessId,
-    [Parameter(Mandatory = $true)][string]$AppName,
     [Parameter(Mandatory = $true)][string]$InstallDir,
     [Parameter(Mandatory = $true)][string]$SwapCommand,
     [Parameter(Mandatory = $true)][string]$LogFile,
@@ -31,5 +30,5 @@ if ($app) {
 }
 if (-not $NoLaunch) {
     Write-Log "starting Isolated Tech again, as you"
-    Start-Process -FilePath (Join-Path $InstallDir "$AppName.exe") -WorkingDirectory $InstallDir
+    Start-Process -FilePath (Join-Path $InstallDir 'IsolatedTech.exe') -WorkingDirectory $InstallDir
 }

@@ -8,10 +8,6 @@ case "$app_dir" in
         exit 1
         ;;
 esac
-name=IsolatedTech
-if [ ! -x "$app_dir/bin/$name" ]; then
-    name=EVEFarm
-fi
 entries="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 mkdir -p "$entries"
 cat > "$entries/evefarm.desktop.new" <<EOF
@@ -19,8 +15,8 @@ cat > "$entries/evefarm.desktop.new" <<EOF
 Type=Application
 Name=Isolated Tech
 Comment=EVE Online multi-character asset and net-worth tracker
-Exec="$app_dir/bin/$name"
-Icon=$app_dir/lib/$name.png
+Exec="$app_dir/bin/IsolatedTech"
+Icon=$app_dir/lib/IsolatedTech.png
 Terminal=false
 Categories=Game;Utility;
 StartupWMClass=com-evefarm-Main

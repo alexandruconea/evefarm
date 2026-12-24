@@ -3,7 +3,6 @@ package com.evefarm.update;
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.SettingsDao;
-import com.evefarm.util.Platform;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
@@ -26,13 +25,10 @@ class UpdateServiceTest {
               "tag_name": "v1.4.0",
               "name": "Isolated Tech 1.4.0",
               "body": "- Officer drops\\n- Backups",
-              "html_url": "https://github.com/alexandruconea/evefarm/releases/tag/v1.4.0",
+              "html_url": "https://github.com/alexandruconea/isolated-tech/releases/tag/v1.4.0",
               "draft": false,
               "prerelease": false,
               "assets": [
-                {"name": "EVEFarm-1.4.0-win64.zip", "browser_download_url": "https://example/former", "size": 1},
-                {"name": "EVEFarm-1.4.0-win64.zip.sig", "browser_download_url": "https://example/former-sig"},
-                {"name": "EVEFarm-1.4.0-linux-x64.tar.gz", "browser_download_url": "https://example/former-tgz"},
                 {"name": "IsolatedTech-1.4.0-win64.zip.sha256", "browser_download_url": "https://example/sha"},
                 {"name": "IsolatedTech-1.4.0-win64.zip", "browser_download_url": "https://example/zip",
                  "size": 76600000},
@@ -117,16 +113,6 @@ class UpdateServiceTest {
         assertEquals("https://example/tgz", release.assetUrl());
         assertEquals("https://example/tgz-sig", release.signatureUrl());
         assertEquals(71_200_000, release.assetSize());
-    }
-
-    @Test
-    void aCopyInstalledUnderTheFormerNameGetsThePackageWithThatName() throws Exception {
-        ReleaseInfo release = UpdateService.parseRelease(new ObjectMapper().readTree(RELEASE),
-                new AppLayout(Platform.WINDOWS, AppLayout.FORMER_NAME)).orElseThrow();
-
-        assertEquals("EVEFarm-1.4.0-win64.zip", release.assetName());
-        assertEquals("https://example/former", release.assetUrl());
-        assertEquals("https://example/former-sig", release.signatureUrl());
     }
 
     @Test

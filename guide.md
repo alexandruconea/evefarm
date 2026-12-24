@@ -2,7 +2,7 @@
 
 Isolated Tech is an app for Windows and Linux that keeps all your EVE Online characters in one place. It reads your data through EVE's official API, saves it on your computer and keeps it for as long as you keep the app, even after EVE stops showing it.
 
-The app was called EVE Farm until version 1.0.51. If you have that version, just update it: your characters and your data stay as they are. The folder with your data and the files of the copy you already have, such as `EVEFarm.exe`, keep their old names.
+The app was called EVE Farm until version 1.0.51. If you have that version, see [Coming from EVE Farm](#coming-from-eve-farm).
 
 This guide walks through every part of the app. Menu and button names are written exactly as they appear in the app, for example **File > Characters...**.
 
@@ -32,7 +32,7 @@ This guide walks through every part of the app. Menu and button names are writte
 
 ## Getting started
 
-1. Download Isolated Tech from the [latest release](https://github.com/alexandruconea/evefarm/releases/latest):
+1. Download Isolated Tech from the [latest release](https://github.com/alexandruconea/isolated-tech/releases/latest):
    - **Windows:** `IsolatedTech-<version>-win64.zip`. Unzip it anywhere, for example `C:\Games\IsolatedTech`, and run `IsolatedTech.exe`.
    - **Linux:** `IsolatedTech-<version>-linux-x64.tar.gz`. Extract it anywhere and run `IsolatedTech/bin/IsolatedTech`; `IsolatedTech/add-to-menu.sh` adds it to your applications menu. Your EVE logins are protected with a key kept in your desktop keyring, so Isolated Tech needs `libsecret` and a keyring such as GNOME Keyring or KWallet (on Ubuntu, Debian or Mint: `sudo apt install libsecret-1-0 gnome-keyring`).
 
@@ -41,6 +41,16 @@ This guide walks through every part of the app. Menu and button names are writte
 3. Open **Update > Update...** and click **Update** to load everything for the first time.
 
 Only one copy of Isolated Tech runs at a time. Starting it again brings the open window to the front.
+
+### Coming from EVE Farm
+
+EVE Farm (version 1.0.51 and older) can't install Isolated Tech by itself, so download it once:
+
+1. In EVE Farm, make a backup with **Options > Backup Data...**, then close it. If it is in the tray, right-click its icon and choose **Exit**.
+2. Download Isolated Tech and unpack it, as described above.
+3. Run it. Your characters, logins and history are already there, because both use the same data. EVE Farm can't open that data anymore afterwards.
+4. Shortcuts to `EVEFarm.exe` still start the old app, so make new ones. On Linux, run `IsolatedTech/add-to-menu.sh` to replace the entry in your applications menu.
+5. You can now delete the old `EVEFarm` folder. **Don't delete the `.evefarm` folder in your user folder: that is your data**, and it keeps its old name.
 
 ## Characters
 
