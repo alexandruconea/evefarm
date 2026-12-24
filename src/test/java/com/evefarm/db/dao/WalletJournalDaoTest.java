@@ -53,6 +53,23 @@ class WalletJournalDaoTest {
     }
 
     @Test
+    void planetaryTaxesTellThePlanetsTheyWerePaidFor() {
+        dao.saveForCharacter(CHARACTER_ID, List.of(tax(1, "planetary_export_tax", "Export Duty for Perimeter II", ""),
+                tax(2, "planetary_export_tax", "Export Duty for Perimeter II", "exported from Perimeter II"),
+                tax(3, "planetary_import_tax", "", "Planetary Import Tax: imported to Perimeter III"),
+                tax(4, "planetary_import_tax", null, null), tax(5, "planetary_construction", "Jita IV", "")));
+
+        assertEquals(Set.of("Export Duty for Perimeter II", "Planetary Import Tax: imported to Perimeter III"),
+                Set.copyOf(dao.planetaryTaxes(CHARACTER_ID)));
+        assertEquals(List.of(), dao.planetaryTaxes(1L));
+    }
+
+    private static JournalEntry tax(long id, String refType, String reason, String description) {
+        return new JournalEntry(id, "2026-10-28T20:55:10Z", refType, -5400, 0, description, reason, null, null, 0,
+                null);
+    }
+
+    @Test
     void missionIncomeHasTheRewardsAndBountiesWithTheAgentsName() {
         new EntityNameCacheDao(database).upsert(3014399L, "Yasonar Anoh", "character");
         dao.saveForCharacter(CHARACTER_ID, List.of(

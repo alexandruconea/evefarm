@@ -185,6 +185,16 @@ public final class WalletJournalDao {
         }
     }
 
+    public List<String> planetaryTaxes(long characterId) {
+        return Queries.list(database, """
+                SELECT DISTINCT COALESCE(NULLIF(reason, ''), description) AS planet
+                FROM wallet_journal_entry
+                WHERE character_id = ? AND ref_type IN ('planetary_export_tax', 'planetary_import_tax')
+                  AND planet IS NOT NULL
+                """, "the planetary taxes of " + characterId, ps -> ps.setLong(1, characterId),
+                rs -> rs.getString("planet"));
+    }
+
     public record MissionIncomeEntry(long characterId, String characterName, Instant date, String refType,
                                      double amount, String reason, String agentName) {
     }

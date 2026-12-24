@@ -70,11 +70,11 @@ final class DataUpdater {
                 new Category(UpdateCategories.MARKET_PRICES, "Market Prices", Duration.ofHours(1), false,
                         (characters, failures) -> appContext.priceService.refreshPrices()),
                 new Category(UpdateCategories.ASSETS, "Assets", Duration.ofHours(1), true,
-                        perCharacter(appContext.assetService::refreshAssetsForCharacter)),
+                        thenFindPlaceNames(perCharacter(appContext.assetService::refreshAssetsForCharacter))),
                 new Category(UpdateCategories.MARKET_ORDERS, "Market Orders", Duration.ofMinutes(20), true,
                         perCharacter(appContext.marketOrderService::refreshOrdersForCharacter)),
                 new Category(UpdateCategories.JOURNAL, "Journal", Duration.ofHours(1), true,
-                        perCharacter(appContext.journalService::refreshJournalForCharacter)),
+                        thenFindPlaceNames(perCharacter(appContext.journalService::refreshJournalForCharacter))),
                 new Category(UpdateCategories.TRANSACTIONS, "Transactions", Duration.ofHours(1), true,
                         perCharacter(appContext.transactionService::refreshTransactionsForCharacter)),
                 new Category(UpdateCategories.CONTRACTS, "Contracts", Duration.ofHours(1), true,
@@ -84,11 +84,11 @@ final class DataUpdater {
                 new Category(UpdateCategories.BLUEPRINTS, "Blueprints", Duration.ofHours(1), true,
                         perCharacter(appContext.blueprintService::refreshBlueprintsForCharacter)),
                 new Category(UpdateCategories.CORPORATION, "Corporation", Duration.ofHours(1), true,
-                        (characters, failures) -> attempt(failures, "Corporation",
+                        thenFindPlaceNames((characters, failures) -> attempt(failures, "Corporation",
                                 () -> {
                                     appContext.corporationService.refresh(characters, failures);
                                     appContext.corporationTracker.capture();
-                                })),
+                                }))),
                 new Category(UpdateCategories.TRACKER, "Tracker Snapshot", Duration.ofHours(1), true,
                         perCharacter(appContext.trackerSnapshotService::captureSnapshot)),
                 new Category(UpdateCategories.LOYALTY_POINTS, "Loyalty Points", Duration.ofHours(1), true,
@@ -243,6 +243,13 @@ final class DataUpdater {
 
     private void fireChanged() {
         List.copyOf(listeners).forEach(Runnable::run);
+    }
+
+    private Step thenFindPlaceNames(Step step) {
+        return (characters, failures) -> {
+            step.run(characters, failures);
+            appContext.placeNameService.findNames(characters.stream().map(EveCharacter::characterId).toList());
+        };
     }
 
     private static Step perCharacter(CharacterAction action) {

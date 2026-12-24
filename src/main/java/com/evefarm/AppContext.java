@@ -43,6 +43,7 @@ import com.evefarm.db.dao.TypeCacheDao;
 import com.evefarm.db.dao.UpdateCooldownDao;
 import com.evefarm.db.dao.WalletJournalDao;
 import com.evefarm.db.dao.WalletTransactionDao;
+import com.evefarm.esi.Adam4EveApi;
 import com.evefarm.esi.AssetsApi;
 import com.evefarm.esi.ClonesApi;
 import com.evefarm.esi.ContractsApi;
@@ -95,6 +96,7 @@ import com.evefarm.service.NotificationService;
 import com.evefarm.service.NpcCatalogService;
 import com.evefarm.service.OfficerService;
 import com.evefarm.service.OreCatalogService;
+import com.evefarm.service.PlaceNameService;
 import com.evefarm.service.PriceService;
 import com.evefarm.service.SchedulerService;
 import com.evefarm.service.SellingFeesService;
@@ -154,6 +156,7 @@ public final class AppContext {
     public final PriceService priceService;
     public final TypeNameCacheService typeNameCacheService;
     public final LocationNameCacheService locationNameCacheService;
+    public final PlaceNameService placeNameService;
     public final EntityNameCacheService entityNameCacheService;
     public final AssetService assetService;
     public final TrackerSnapshotService trackerSnapshotService;
@@ -251,6 +254,8 @@ public final class AppContext {
                 settingsDao);
         this.typeNameCacheService = new TypeNameCacheService(universeApi, typeCacheDao);
         this.locationNameCacheService = new LocationNameCacheService(universeApi, locationCacheDao);
+        this.placeNameService = new PlaceNameService(authService, locationNameCacheService, locationCacheDao,
+                walletJournalDao, universeApi, new Adam4EveApi());
         this.entityNameCacheService = new EntityNameCacheService(universeApi, entityNameCacheDao);
         this.assetService = new AssetService(authService, assetsApi, typeNameCacheService,
                 locationNameCacheService, priceService, assetDao);
@@ -345,6 +350,7 @@ public final class AppContext {
                 blueprintService, corporationService, marketHistoryService, priceService);
         this.schedulerService = new SchedulerService(authService, characterService, priceService, assetService,
                 trackerSnapshotService, updateCooldownDao, backupRestoreService, killService, skillService,
-                notificationService, loyaltyPointService, corporationService, corporationTracker);
+                notificationService, loyaltyPointService, corporationService, corporationTracker,
+                placeNameService);
     }
 }

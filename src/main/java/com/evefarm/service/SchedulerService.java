@@ -67,6 +67,7 @@ public final class SchedulerService {
     private final LoyaltyPointService loyaltyPointService;
     private final CorporationService corporationService;
     private final CorporationTracker corporationTracker;
+    private final PlaceNameService placeNameService;
     private final List<Runnable> snapshotListeners = new CopyOnWriteArrayList<>();
     private final Map<Long, Instant> loyaltyPointRetries = new HashMap<>();
 
@@ -75,7 +76,9 @@ public final class SchedulerService {
                              UpdateCooldownDao updateCooldownDao, BackupRestoreService backupRestoreService,
                              KillService killService, SkillService skillService,
                              NotificationService notificationService, LoyaltyPointService loyaltyPointService,
-                             CorporationService corporationService, CorporationTracker corporationTracker) {
+                             CorporationService corporationService, CorporationTracker corporationTracker,
+                             PlaceNameService placeNameService) {
+        this.placeNameService = placeNameService;
         this.corporationTracker = corporationTracker;
         this.corporationService = corporationService;
         this.authService = authService;
@@ -231,6 +234,7 @@ public final class SchedulerService {
             updateCooldownDao.markRefreshed(UpdateCategories.SKILLS);
         }
         boolean corporations = round.corporations() && !refreshCorporations();
+        placeNameService.findNames(present);
         for (Runnable listener : snapshotListeners) {
             listener.run();
         }

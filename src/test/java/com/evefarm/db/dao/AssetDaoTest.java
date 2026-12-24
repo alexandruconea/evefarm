@@ -89,6 +89,23 @@ class AssetDaoTest {
     }
 
     @Test
+    void whatIsInAPrivateStructureIsNotInReachInItsSystem() {
+        long hidden = 1_035_466_617_946L;
+        LocationCacheDao locations = new LocationCacheDao(database);
+        locations.saveRefused(hidden, PILOT, "Private Structure #" + hidden);
+        locations.saveFound(List.of(new LocationCacheDao.FoundPlace(hidden, "Jita - Private Structure", 30000142L,
+                null)));
+        assets.replaceForCharacter(PILOT, List.of(new AssetEntry(1, 34, 1_000, hidden, "Hangar", false, false, null,
+                null, 5.0, 5_000.0)));
+
+        assertEquals(Map.of(), assets.usableStock(30000142L));
+        assertEquals(Map.of(34, 1_000L), assets.usableStock(null));
+
+        locations.upsert(hidden, "Jita - Home", "structure", 30000142L);
+        assertEquals(Map.of(34, 1_000L), assets.usableStock(30000142L));
+    }
+
+    @Test
     void anAssetTellsWhereItIsAndWhatKindOfStationThatIs() throws SQLException {
         long citadel = 1_035_466_617_946L;
         long amarr = 60008494L;

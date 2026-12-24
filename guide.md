@@ -202,6 +202,7 @@ Everything your characters own, station by station, with the most valuable one f
 - When you search or filter, only the stations with matching items stay, already open. The line at the bottom says how much ISK was found and in how many places.
 - Click **Total Value** or **Total Volume** in the header to put the stations in that order too. Any other column only sorts the items inside each station.
 - Right-click a station and choose **Copy Location** to copy its name. The **Location** column, hidden at first, writes it on every line.
+- EVE only tells the name of a player structure to characters that can dock there, and never names a customs office. Isolated Tech asks with each of your characters. When none of them may know the name, the place is called after its system, such as **Perimeter - Private Structure**, or **J123456 - Private Structure** in a wormhole. The system comes from your corporations' assets, from Adam4EVE's public list of structures or, for planetary goods, from the taxes you pay for your planets. When nothing tells the system, you see **Private Structure** and its number.
 - **Show:** chooses what you see. **Current assets** is the list from the last update. Isolated Tech also saves your whole asset list as it was at the end of each month, so you can pick a past month to see what you owned then.
 - The total value of everything in the list is at the bottom.
 - Blueprint copies have **(Blueprint Copy)** after their name and count as 0 ISK, as copies can't be sold on the market.
@@ -695,6 +696,7 @@ Isolated Tech has no telemetry and sends nothing to its developer. It only conne
 
 - EVE's official login and API, for the characters you add and for what EVE shows to everyone, such as prices and who holds each system;
 - Fuzzwork, for market prices and EVE's static data (items, NPCs, agents, the map);
+- Adam4EVE, only when EVE doesn't say where one of your places is, for its public list of player structures. The whole list is downloaded, so Adam4EVE doesn't learn which places are yours;
 - Janice, only if you choose it as your price provider;
 - EVE's image server, for the pictures of the items, stations, characters, agents, corporations, alliances and factions you see in the app;
 - GitHub, to check for and download updates;

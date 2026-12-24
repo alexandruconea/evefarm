@@ -9,6 +9,7 @@ import com.evefarm.service.SchedulerService.Batch;
 import com.evefarm.service.SchedulerService.SnapshotRound;
 import com.fasterxml.jackson.core.JsonParseException;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 
 import java.net.ConnectException;
 import java.net.http.HttpTimeoutException;
@@ -26,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
@@ -112,6 +114,28 @@ class SchedulerServiceTest {
     }
 
     @Test
+    void thePlacesOfTheAssetsAreNamedBeforeThePagesAreRead() {
+        CharacterService characters = mock(CharacterService.class);
+        AssetService assets = mock(AssetService.class);
+        PlaceNameService places = mock(PlaceNameService.class);
+        Runnable pages = mock(Runnable.class);
+        when(characters.listCharacters()).thenReturn(List.of(character(42L)));
+        SchedulerService scheduler = new SchedulerService(mock(AuthService.class), characters,
+                mock(PriceService.class), assets, mock(TrackerSnapshotService.class), mock(UpdateCooldownDao.class),
+                mock(BackupRestoreService.class), mock(KillService.class), mock(SkillService.class),
+                mock(NotificationService.class), mock(LoyaltyPointService.class), mock(CorporationService.class),
+                mock(CorporationTracker.class), places);
+        scheduler.addSnapshotListener(pages);
+
+        scheduler.captureAllSnapshots();
+
+        InOrder order = inOrder(assets, places, pages);
+        order.verify(assets).refreshAssetsForCharacter(42L);
+        order.verify(places).findNames(List.of(42L));
+        order.verify(pages).run();
+    }
+
+    @Test
     void onlyTheCharactersEsiCouldntBeReachedForAreTriedAgain() {
         CharacterService characters = mock(CharacterService.class);
         AssetService assets = mock(AssetService.class);
@@ -175,7 +199,7 @@ class SchedulerServiceTest {
                 mock(PriceService.class), mock(AssetService.class), mock(TrackerSnapshotService.class),
                 mock(UpdateCooldownDao.class), mock(BackupRestoreService.class), mock(KillService.class),
                 mock(SkillService.class), mock(NotificationService.class), mock(LoyaltyPointService.class),
-                corporations, mock(CorporationTracker.class));
+                corporations, mock(CorporationTracker.class), mock(PlaceNameService.class));
 
         SnapshotRound left = scheduler.captureSnapshots(SnapshotRound.everyone(List.of()));
 
@@ -305,7 +329,8 @@ class SchedulerServiceTest {
         return new SchedulerService(mock(AuthService.class), mock(CharacterService.class), mock(PriceService.class),
                 mock(AssetService.class), mock(TrackerSnapshotService.class), mock(UpdateCooldownDao.class),
                 mock(BackupRestoreService.class), kills, mock(SkillService.class), mock(NotificationService.class),
-                mock(LoyaltyPointService.class), mock(CorporationService.class), mock(CorporationTracker.class));
+                mock(LoyaltyPointService.class), mock(CorporationService.class), mock(CorporationTracker.class),
+                mock(PlaceNameService.class));
     }
 
     private static SchedulerService scheduler(CharacterService characters, LoyaltyPointService loyalty,
@@ -313,7 +338,8 @@ class SchedulerServiceTest {
         return new SchedulerService(mock(AuthService.class), characters, mock(PriceService.class),
                 mock(AssetService.class), mock(TrackerSnapshotService.class), cooldowns,
                 mock(BackupRestoreService.class), mock(KillService.class), mock(SkillService.class),
-                mock(NotificationService.class), loyalty, mock(CorporationService.class), mock(CorporationTracker.class));
+                mock(NotificationService.class), loyalty, mock(CorporationService.class),
+                mock(CorporationTracker.class), mock(PlaceNameService.class));
     }
 
     private static SchedulerService scheduler(PriceService prices, CharacterService characters,
@@ -321,7 +347,8 @@ class SchedulerServiceTest {
                                                UpdateCooldownDao cooldowns) {
         return new SchedulerService(mock(AuthService.class), characters, prices, assets, snapshots,
                 cooldowns, mock(BackupRestoreService.class), mock(KillService.class), mock(SkillService.class),
-                mock(NotificationService.class), mock(LoyaltyPointService.class), mock(CorporationService.class), mock(CorporationTracker.class));
+                mock(NotificationService.class), mock(LoyaltyPointService.class), mock(CorporationService.class),
+                mock(CorporationTracker.class), mock(PlaceNameService.class));
     }
 
     private static EveCharacter character(long id) {

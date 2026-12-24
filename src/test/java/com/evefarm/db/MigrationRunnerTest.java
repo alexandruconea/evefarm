@@ -92,7 +92,8 @@ class MigrationRunnerTest {
             Map.entry(60, "f04e53e8cc68f50dbe359de09321904c2761e9cac286760f9a2ff36a32330cd8"),
             Map.entry(61, "6477ebd936a617bb89c1d7d241c55200c5eca7f6fd5dae7889e78bb7d02eff0c"),
             Map.entry(62, "52e1ebcac1ecdd83ec80d4d9be278ecca2e3d2cb59fa1af813e3f1118d3da7cc"),
-            Map.entry(63, "05c99b2a9207decaed4c22ef575a5df4a08215a0d627f0315a72035240be1622"));
+            Map.entry(63, "05c99b2a9207decaed4c22ef575a5df4a08215a0d627f0315a72035240be1622"),
+            Map.entry(64, "4914023e4f8be9143e383fe5a4359402fa1b05dd59063a0b9d3616027c320c6a"));
 
     @Test
     void semicolonInsideQuotedStringDoesNotSplit() {
@@ -298,6 +299,27 @@ class MigrationRunnerTest {
                 "SELECT location_id || ' ' || cached_at FROM location_cache ORDER BY location_id"));
         assertEquals(List.of("[\"item\",\"qty\"]", "[\"blueprint\",\"location\"]"), texts(database,
                 "SELECT columns_json FROM table_column_state ORDER BY panel_key"));
+    }
+
+    @Test
+    void aStructureWithoutANameIsNoLongerCalledUnknown() throws SQLException {
+        Database database = new Database(":memory:");
+        MigrationRunner.run(database);
+        try (Statement statement = database.connection().createStatement()) {
+            statement.executeUpdate("ALTER TABLE location_cache DROP COLUMN looked_up_at");
+            statement.executeUpdate("INSERT INTO location_cache(location_id, name, location_type, cached_at) VALUES "
+                    + "(1035466617946, 'Unknown Structure #1035466617946', 'refused', ''), "
+                    + "(1035466617947, 'Unknown Structure #1035466617947', 'unknown', ''), "
+                    + "(1035466617948, 'Unknown Structure #1', 'structure', ''), "
+                    + "(40009082, 'Unknown Location #40009082', 'unknown', '')");
+            statement.executeUpdate("DELETE FROM schema_version WHERE version = 64");
+        }
+
+        MigrationRunner.run(database);
+
+        assertEquals(List.of("Unknown Location #40009082", "Private Structure #1035466617946",
+                "Private Structure #1035466617947", "Unknown Structure #1"), texts(database,
+                "SELECT name FROM location_cache ORDER BY location_id"));
     }
 
     private static List<String> texts(Database database, String sql) throws SQLException {

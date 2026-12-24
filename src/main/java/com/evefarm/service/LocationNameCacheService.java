@@ -100,13 +100,13 @@ public final class LocationNameCacheService {
                     structure.typeId());
             return structure.name();
         } catch (EsiException e) {
-            String unknown = "Unknown Structure #" + locationId;
+            String unnamed = "Private Structure #" + locationId;
             if (e.statusCode() == 403) {
-                locationCacheDao.saveRefused(locationId, characterId, unknown);
-                return unknown;
+                locationCacheDao.saveRefused(locationId, characterId, unnamed);
+                return unnamed;
             }
             if (e.statusCode() == 400 || e.statusCode() == 404) {
-                return cacheUnknown(locationId, unknown);
+                return cacheUnknown(locationId, unnamed);
             }
             return transientFailure("structure", locationId, e);
         } catch (Exception e) {

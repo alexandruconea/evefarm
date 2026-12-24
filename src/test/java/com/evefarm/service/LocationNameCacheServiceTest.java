@@ -118,7 +118,7 @@ class LocationNameCacheServiceTest {
 
         names.resolveLocations(List.of(CITADEL), PILOT, "outsider");
         names.resolveLocations(List.of(CITADEL), PILOT, "outsider");
-        assertEquals(Optional.of("Unknown Structure #" + CITADEL), saved.findName(CITADEL, PILOT));
+        assertEquals(Optional.of("Private Structure #" + CITADEL), saved.findName(CITADEL, PILOT));
         verify(universe, times(1)).getStructure(CITADEL, "outsider");
 
         names.resolveLocations(List.of(CITADEL), ALT, "docked");

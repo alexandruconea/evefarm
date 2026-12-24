@@ -54,6 +54,15 @@ class CsvParsingTest {
     }
 
     @Test
+    void aListMayBeSeparatedBySemicolons() {
+        CsvTable table = CsvTable.parse("id;name\n7;\"Jita; the, \"\"best\"\"\"\n8;\n", ';');
+
+        assertEquals("Jita; the, \"best\"", table.text(table.rows().getFirst(), "name"));
+        assertEquals(8L, table.number(table.rows().getLast(), "id"));
+        assertNull(table.text(table.rows().getLast(), "name"));
+    }
+
+    @Test
     void aTrailingEmptyFieldIsPreserved() {
         assertEquals(List.of("3008416", "22", ""), line("3008416,22,"));
     }

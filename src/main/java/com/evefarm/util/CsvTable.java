@@ -22,7 +22,11 @@ public final class CsvTable {
     }
 
     public static CsvTable parse(String text) {
-        return new CsvTable(CsvParsing.parseRecords(text == null ? "" : text));
+        return parse(text, ',');
+    }
+
+    public static CsvTable parse(String text, char separator) {
+        return new CsvTable(CsvParsing.parseRecords(text == null ? "" : text, separator));
     }
 
     public List<List<String>> rows() {

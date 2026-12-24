@@ -152,7 +152,7 @@ public final class AssetDao {
                 WHERE c.removed_at IS NULL AND a.is_singleton = 0 AND a.quantity > 0
                   AND COALESCE(a.location_flag, '') NOT LIKE '%Slot%'
                   AND COALESCE(a.location_flag, '') NOT IN ('HiddenModifiers', 'AssetSafety')
-                  AND (? IS NULL OR l.system_id = ?)
+                  AND (? IS NULL OR l.system_id = ? AND l.location_type NOT IN ('refused', 'unknown'))
                 GROUP BY a.type_id
                 """;
         synchronized (database) {
