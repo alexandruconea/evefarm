@@ -50,6 +50,10 @@ jobs:
         shell: pwsh
         run: ./mvnw.cmd -B verify
 
+      - name: Name the tests that failed
+        if: failure()
+        run: python .github/scripts/name-failed-tests.py target/surefire-reports
+
       - name: Package IsolatedTech.exe
         shell: pwsh
         run: |

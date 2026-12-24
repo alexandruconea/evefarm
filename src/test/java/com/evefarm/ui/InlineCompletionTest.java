@@ -189,6 +189,7 @@ class InlineCompletionTest {
     void leavingAnyOtherFieldKeepsWhatYouTyped() throws Exception {
         for (Use use : List.of(Use.SEARCH, Use.FREE_TEXT)) {
             Field other = new Field();
+            other.setSize(WIDTH, 26);
             SwingUtilities.invokeAndWait(() -> InlineCompletion.install(other, use,
                     typed -> Completions.ofName(typed, SYSTEMS)));
             Keys.type(other, "peri");
