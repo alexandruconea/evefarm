@@ -44,7 +44,7 @@ final class StarMapFollower {
         next.setRepeats(false);
         combo = new CharacterCombo(characterService, List.of(NOBODY));
         combo.setToolTipText("The map moves along with this character when they jump. Isolated Tech asks EVE every "
-                + ASK_MILLIS / 1000 + " seconds where they are, only while the map is open.");
+                + ASK_MILLIS / 1000 + " seconds where they are, only while the map or its overlay is open.");
         combo.addActionListener(e -> chosen());
         chooser = WrapFlowLayout.group(new JLabel("Follow:"), combo);
         chooser.setVisible(false);
@@ -79,6 +79,13 @@ final class StarMapFollower {
         followed = combo.selectedCharacter();
         if (before != null && (followed == null || followed.characterId() != before.characterId())) {
             startAnew();
+        }
+    }
+
+    void followSomebody() {
+        reload();
+        if (followed == null) {
+            combo.first().ifPresent(main -> combo.setSelectedItem(main.characterName()));
         }
     }
 

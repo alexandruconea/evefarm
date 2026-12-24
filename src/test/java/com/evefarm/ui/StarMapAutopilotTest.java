@@ -66,6 +66,7 @@ class StarMapAutopilotTest {
     private final CharacterService characters = mock(CharacterService.class);
     private final ItemIconService icons = mock(ItemIconService.class);
     private final List<Object> warnings = new CopyOnWriteArrayList<>();
+    private final List<List<?>> sent = new CopyOnWriteArrayList<>();
     private StarMapView view;
     private StarMapAutopilot autopilot;
     private MockedStatic<JOptionPane> dialogs;
@@ -91,7 +92,8 @@ class StarMapAutopilotTest {
     }
 
     private StarMapAutopilot autopilot() {
-        return new StarMapAutopilot(service, characters, icons, view);
+        return new StarMapAutopilot(service, characters, icons, view,
+                (character, places, clearOthers) -> sent.add(List.of(character, places, clearOthers)));
     }
 
     private static void onScreen(Runnable action) throws Exception {
@@ -164,6 +166,7 @@ class StarMapAutopilotTest {
 
         untilSaid("Sent to the game: waypoint Jita IV - Moon 4", "Hauler has to be in the game to get it");
         verify(service).send(1, List.of(JITA_STATION), false);
+        assertEquals(List.of(List.of(1L, List.of(JITA_STATION), false)), sent);
     }
 
     @Test
@@ -231,6 +234,7 @@ class StarMapAutopilotTest {
 
         until(() -> !warnings.isEmpty());
         assertEquals(List.of("Add Hauler again so Isolated Tech may set its destination."), warnings);
+        assertEquals(List.of(), sent);
         onScreen(() -> assertEquals(List.of(), said()));
     }
 
@@ -245,6 +249,7 @@ class StarMapAutopilotTest {
         until(() -> !warnings.isEmpty());
         assertEquals(List.of("Only 1 of the 2 systems of the route reached the game. Try again in a minute."),
                 warnings);
+        assertEquals(List.of(List.of(1L, List.of(PERIMETER), true)), sent);
         onScreen(() -> assertEquals(List.of(), said()));
     }
 

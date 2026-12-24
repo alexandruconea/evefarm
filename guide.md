@@ -408,14 +408,36 @@ The line under the name of a region is its total, or who holds most of it. The *
 
 To make the tabs on the right wider, drag the edge between them and the map. Isolated Tech remembers how wide you leave them.
 
-**My characters** puts the portraits of your characters on the map. While it is ticked and the map is open, Isolated Tech asks EVE once a minute where they are. It is off until you tick it.
+**My characters** puts the portraits of your characters on the map. While it is ticked and the map or its overlay is open, Isolated Tech asks EVE once a minute where they are. It is off until you tick it.
 
 **Follow:** makes the map move along with one character. Choose who, and the map flies to them and shows their portrait; when they go through a stargate, jump or are moved in any other way, the map goes there too. If the system they were in is open in the **System** tab, the new one opens in its place.
 
-- Isolated Tech asks EVE every 5 seconds where that character is, only while the map is open, so the map is at most a few seconds behind the game.
+- Isolated Tech asks EVE every 5 seconds where that character is, only while the map or its overlay is open, so the map is at most a few seconds behind the game.
 - You can still move the map and open other systems; it goes back to the character at their next jump.
 - Wormholes and the Abyss aren't on the map. While the character is there, the line under the map says so, and the map waits.
 - Your choice is remembered for the next time. Choose **(nobody)** to stop.
+
+**Overlay** keeps the map above every other window, so you see it while you play, like the map in Diablo or Path of Exile. It stays around the character you chose under **Follow:** and moves on when they jump. The mouse goes through it, so you click the game behind it as usual.
+
+- **Alt+M** hides the overlay and shows it again. **Alt+Shift+M** switches between the large map in the middle of the screen and a small one at the side. Both work while the game is in front.
+- The text above your character names the system you are in, says how far your destination is and which system comes next, and warns you in red when ships were lost there or on your way in the last hour. The destination is the last one you sent to the game from Isolated Tech, or the end of the route in the **Route** tab. One you set in the game itself isn't shown, because EVE doesn't tell Isolated Tech.
+- Stargates that are very long on the map, mostly those to another region, are short dashed lines here, and the systems behind them stand next to the gate. What has no room there is left out. A line that would still be too long shows only its ends, with the name of the system each one leads to.
+- Isolated Tech can be minimized or in the tray meanwhile. Your other characters are on the overlay too: EVE is asked once a minute where they are, unless you turn them off in its settings.
+- In EVE, choose **Fixed Window** or **Window Mode** as the display mode. In **Full Screen** the game can cover the overlay.
+
+The gear next to **Overlay** opens its settings. The overlay stays visible while they are open, so you see every change at once:
+
+- **Show it:** always, or only while EVE is in front.
+- **Shortcuts:** click a field and press the new keys; **Backspace** leaves it without keys. A warning sign means that another program already uses them.
+- **Map:** choose a place from the list, or use **X** and **Y** to put the middle of the map anywhere, from the left edge of the screen to the right one and from the top to the bottom. What goes over the edge of the screen is cut off. The width, the height, the zoom, the opacity and the dark ground are here too.
+- **Text:** the system, its region, your way and the warnings. **With the map** keeps the text just above your character, where no system is in its way. With any other place, or with its own **X** and **Y**, it stays there wherever the map is. **Size** is only for this text.
+- **Move by Hand:** drag the map and the text with the mouse and click **Done**. The edges of the map resize it. The wheel zooms the map, or changes the size of the text when the mouse is over it.
+- The small and the large overlay each keep their own map and text settings.
+- **What it shows:** how many jumps around you, what the colors mean, which systems are named and what stands under the names: nothing, the numbers behind the colors or the jumps from you. The lines of the text, your other characters, the names of the next regions and the systems your routes avoid can each be turned off. **Clear** forgets your destination if you changed your mind; the route in the game stays as it is.
+- **Danger:** from how many ships lost in the last hour a system glows red and you are warned.
+- **Look:** the size of the names and of the systems, edges that fade out and a thin frame.
+
+The overlay is only a window above the game: it doesn't read or change anything in EVE.
 
 **System** shows the system you clicked: who holds it and when it can be attacked, what happened there in the last hour, what you own there, its stargates and its NPC stations. **Jump range** puts a ring around the systems a capital ship can jump to from there with Jump Drive Calibration V: 6 light-years for a Supercarrier or a Titan, 7 for a Carrier, a Dreadnought or a Force Auxiliary, 7.5 for a Command Carrier, 8 for a Black Ops or a Lancer Dreadnought and 10 for a Jump Freighter or a Rorqual. High-sec, Pochven and Zarzakh are left out, because no cynosural field can be lit there. The colors stay those you chose under **Show:**. While the rings are on, a button above the map says from which system; click it to turn them off.
 
@@ -747,7 +769,9 @@ Isolated Tech has no telemetry and sends nothing to its developer. It only conne
 - GitHub, to check for and download updates;
 - zKillboard and Dotlan, only when you click one of their links.
 
-A character's ship is only read while you track Abyss runs for it. Its location is only read then and, if you tick **My characters** or choose it under **Follow:** in the **Map** tab, while the map is open. Isolated Tech saves the runs it detects, not where the character has been.
+A character's ship is only read while you track Abyss runs for it. Its location is only read then and, if you tick **My characters** or choose it under **Follow:** in the **Map** tab, while the map or its overlay is open. The overlay also reads where your other characters are, unless you turn off **Your other characters** in its settings. Isolated Tech saves the runs it detects, not where the character has been.
+
+While the overlay of the map is on, Isolated Tech hears its shortcuts even when another program is in front, and no other keys. If you show the overlay only while EVE is in front, it also looks at the title of the window in front twice a second, without saving it.
 
 The only thing Isolated Tech changes in the game is the route of your autopilot, and only when you set it from the **Map** tab.
 

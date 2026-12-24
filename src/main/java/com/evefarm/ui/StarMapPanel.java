@@ -4,6 +4,7 @@ import com.evefarm.AppContext;
 import com.evefarm.db.dao.AgentDao;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.AgentRow;
+import com.evefarm.model.EveCharacter;
 import com.evefarm.model.StarMap;
 import com.evefarm.model.StarSystem;
 import com.evefarm.service.AgentImportService;
@@ -16,6 +17,7 @@ import com.evefarm.service.ItemIconService.EveImage;
 import com.evefarm.service.JumpPlanner;
 import com.evefarm.service.JumpPlanner.Way;
 import com.evefarm.service.JumpService;
+import com.evefarm.service.RoutePlanner;
 import com.evefarm.service.RoutePlanner.Preference;
 import com.evefarm.service.StarMapLiveService;
 import com.evefarm.service.StarMapLiveService.Live;
@@ -70,6 +72,7 @@ public final class StarMapPanel extends TabPanel {
     private static final int REFRESH_MILLIS = 60_000;
     private static final int SUGGESTIONS = 12;
     private static final int SIDE_WIDTH = 296;
+    private static final long JITA = 30_000_142L;
     private static final StarMap NOTHING = new StarMap(List.of(), List.of(), List.of());
 
     private final StarMapService mapService;
@@ -93,6 +96,7 @@ public final class StarMapPanel extends TabPanel {
     private final StarMapView view = new StarMapView(this::factsUnderPointer, this::cardOf, new ViewActions());
     private final StarMapAutopilot autopilot;
     private final StarMapFollower follower;
+    private final StarMapOverlay overlay;
     private final JTabbedPane tabs = new JTabbedPane();
     private final JLabel layerLabel = new JLabel(" ");
     private final StarMapList ranking = new StarMapList(this::choose);
@@ -108,6 +112,7 @@ public final class StarMapPanel extends TabPanel {
     private final AtomicInteger agentGeneration = new AtomicInteger();
     private final StarMapHistory history = new StarMapHistory();
     private final StarMapRoute route = new StarMapRoute();
+    private final StarMapGoals goals = new StarMapGoals();
     private final StarMapColors colors = StarMapColors.ofTheme();
     private StarMap map = NOTHING;
     private Live live = Live.NONE;
@@ -143,9 +148,10 @@ public final class StarMapPanel extends TabPanel {
         this.agentDao = agentDao;
         this.agentImportService = agentImportService;
         this.settingsDao = settingsDao;
-        autopilot = new StarMapAutopilot(autopilotService, characterService, icons, view);
-        follower = new StarMapFollower(locationService, characterService, settingsDao, this::isShowing, this::followed,
+        autopilot = new StarMapAutopilot(autopilotService, characterService, icons, view, this::sent);
+        follower = new StarMapFollower(locationService, characterService, settingsDao, this::isWatched, this::followed,
                 this::followAnew);
+        overlay = StarMapOverlay.of(settingsDao, icons, surroundings());
         stations = new StarMapStations(icons, this::agentsAt, showInAgents, autopilot);
         systemPane = new StarMapSystemPane(new SystemActions(), stations);
         jumpPane = new StarMapJumpPane(jumpService, icons, settingsDao, this::facts, this::pilotsIn,
@@ -165,7 +171,7 @@ public final class StarMapPanel extends TabPanel {
         Inputs.search(searchField, "Find a system, constellation or region");
         layerCombo.setMaximumRowCount(StarMapLayer.values().length);
         charactersCheck.setToolTipText("Show where your characters are. Isolated Tech asks EVE once a minute, only "
-                + "while the map is open.");
+                + "while the map or its overlay is open.");
         avoidButton.setToolTipText("See and change the systems your routes avoid");
         avoidButton.setFocusable(false);
         rangeButton.putClientProperty("JButton.buttonType", "roundRect");
@@ -178,6 +184,7 @@ public final class StarMapPanel extends TabPanel {
         toolbar.add(WrapFlowLayout.group(new JLabel("Show:"), layerCombo));
         toolbar.add(charactersCheck);
         toolbar.add(follower.chooser());
+        toolbar.add(overlay.control());
         toolbar.add(avoidButton);
         toolbar.add(rangeButton);
 
@@ -289,6 +296,22 @@ public final class StarMapPanel extends TabPanel {
         loadFleet();
     }
 
+    void startOverlay() {
+        overlay.start();
+    }
+
+    void closeOverlay() {
+        overlay.turn(false);
+    }
+
+    StarMapOverlay.Surroundings surroundings() {
+        return new OverlaySurroundings();
+    }
+
+    private boolean isWatched() {
+        return isShowing() || overlay.isShown();
+    }
+
     private void reloadCharacters() {
         if (autopilot.reload()) {
             stations.rebuild();
@@ -316,7 +339,7 @@ public final class StarMapPanel extends TabPanel {
     @Override
     void refreshCharacterFilter() {
         reloadCharacters();
-        if (isShowing() && !map.isEmpty()) {
+        if (isWatched() && !map.isEmpty()) {
             loadMyData();
             loadPilots();
             follower.ask();
@@ -325,7 +348,7 @@ public final class StarMapPanel extends TabPanel {
 
     @Override
     void onDataUpdated(boolean selectedTab) {
-        if (selectedTab && !map.isEmpty()) {
+        if ((selectedTab || overlay.isShown()) && !map.isEmpty()) {
             loadMyData();
             loadFleet();
         }
@@ -409,7 +432,7 @@ public final class StarMapPanel extends TabPanel {
     }
 
     private void refreshWhileOpen() {
-        if (isShowing()) {
+        if (isWatched()) {
             if (map.isEmpty()) {
                 openMap();
             } else {
@@ -439,7 +462,7 @@ public final class StarMapPanel extends TabPanel {
     }
 
     private void loadPilots() {
-        if (!charactersCheck.isSelected()) {
+        if (!charactersCheck.isSelected() && !overlay.showsOthers()) {
             pilotsGeneration.incrementAndGet();
             located = List.of();
             showPilots();
@@ -462,6 +485,9 @@ public final class StarMapPanel extends TabPanel {
         Long before = followed == null ? null : followed.systemId();
         followed = found.systemId() == null && found.allowed() && before != null ? followed : found;
         notFound = found.systemId() == null && found.allowed();
+        if (before != null && found.systemId() != null && !found.systemId().equals(before)) {
+            goals.reached(found.character().characterId(), found.systemId());
+        }
         showPilots();
         int system = found.systemId() == null ? -1 : map.indexOf(found.systemId());
         if (system < 0 || found.systemId().equals(before)) {
@@ -481,7 +507,8 @@ public final class StarMapPanel extends TabPanel {
     }
 
     private List<Located> everyoneLocated() {
-        return followed == null ? located : Stream.concat(located.stream().filter(found ->
+        List<Located> shown = charactersCheck.isSelected() ? located : List.of();
+        return followed == null ? shown : Stream.concat(shown.stream().filter(found ->
                 found.character().characterId() != followed.character().characterId()), Stream.of(followed)).toList();
     }
 
@@ -503,6 +530,7 @@ public final class StarMapPanel extends TabPanel {
         view.showPilots(pilots);
         showSystem();
         showStatus();
+        overlay.refresh();
     }
 
     private void showStatus() {
@@ -543,6 +571,7 @@ public final class StarMapPanel extends TabPanel {
         if (isJumpTabOpen()) {
             jumpPane.show(live, colors);
         }
+        overlay.refresh();
     }
 
     private List<Fact> facts(int system) {
@@ -683,6 +712,7 @@ public final class StarMapPanel extends TabPanel {
         jumpPane.show(live, colors);
         avoidedPane.show(map, avoided, colors);
         avoidButton.setText(avoided.isEmpty() ? "Avoid" : "Avoid (" + avoided.size() + ")");
+        overlay.refresh();
     }
 
     private void newRoute(Runnable change) {
@@ -691,6 +721,7 @@ public final class StarMapPanel extends TabPanel {
 
     private void changeRoute(Runnable change) {
         change.run();
+        goals.planned(route.to() == null ? null : route.to().id());
         planRoute();
         if (!route.systems().isEmpty()) {
             view.flyTo(route.systems().stream().mapToInt(Integer::intValue).toArray());
@@ -745,6 +776,12 @@ public final class StarMapPanel extends TabPanel {
         showSystem();
     }
 
+    private void sent(long character, List<Long> places, boolean clearOthers) {
+        goals.sent(character, places.stream().map(place -> map.station(place).map(StarMap.Station::systemId)
+                .orElse(place)).toList(), clearOthers);
+        overlay.refresh();
+    }
+
     private void open(String url) {
         try {
             Browser.open(url);
@@ -761,6 +798,91 @@ public final class StarMapPanel extends TabPanel {
 
     private void openDotlan(int system) {
         open("https://evemaps.dotlan.net/system/" + map.system(system).name().replace(' ', '_'));
+    }
+
+    private final class OverlaySurroundings implements StarMapOverlay.Surroundings {
+
+        @Override
+        public StarMap map() {
+            return map;
+        }
+
+        @Override
+        public StarMapLayer layer() {
+            return StarMapPanel.this.layer();
+        }
+
+        @Override
+        public Live live() {
+            return live;
+        }
+
+        @Override
+        public MyData mine() {
+            return mine;
+        }
+
+        @Override
+        public Set<Integer> avoided() {
+            return Set.copyOf(StarMapPanel.this.avoided());
+        }
+
+        @Override
+        public List<Integer> way(int from) {
+            List<Integer> way = new ArrayList<>(List.of(from));
+            for (long goal : goals.of(follower.followed().characterId())) {
+                List<Integer> leg = RoutePlanner.route(map, map.system(way.getLast()).id(), goal,
+                        route.preference(), route.avoided());
+                way.addAll(leg.subList(Math.min(1, leg.size()), leg.size()));
+            }
+            return way.size() > 1 ? way : List.of();
+        }
+
+        @Override
+        public void forgetWay() {
+            goals.forget();
+            overlay.refresh();
+        }
+
+        @Override
+        public int example() {
+            return selected >= 0 ? selected : map.indexOf(JITA);
+        }
+
+        @Override
+        public EveCharacter followed() {
+            return follower.followed();
+        }
+
+        @Override
+        public Located place() {
+            return followed;
+        }
+
+        @Override
+        public boolean notFound() {
+            return notFound;
+        }
+
+        @Override
+        public List<Located> everyone() {
+            return located;
+        }
+
+        @Override
+        public void followSomebody() {
+            follower.followSomebody();
+        }
+
+        @Override
+        public void needed() {
+            onShown();
+        }
+
+        @Override
+        public void warn(String text) {
+            JOptionPane.showMessageDialog(StarMapPanel.this, text, "Map", JOptionPane.WARNING_MESSAGE);
+        }
     }
 
     private final class ViewActions implements StarMapView.Listener {

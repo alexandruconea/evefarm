@@ -176,6 +176,31 @@ class StarMapFollowerTest {
     }
 
     @Test
+    void theMainCharacterIsFollowedWhenSomebodyHasToBe() throws Exception {
+        onScreen(follower::followSomebody);
+        until(() -> found.equals(List.of(new Located(HAULER, JITA, true))));
+
+        onScreen(() -> {
+            choose("Scout");
+            follower.followSomebody();
+            assertEquals(SCOUT, follower.followed());
+        });
+        assertEquals(List.of("Hauler", "Scout"), changes);
+    }
+
+    @Test
+    void withoutCharactersThereIsNobodyToFollow() throws Exception {
+        when(characters.listCharactersMainFirst()).thenReturn(List.of());
+
+        onScreen(() -> {
+            follower.followSomebody();
+            assertNull(follower.followed());
+        });
+
+        verifyNoInteractions(locations);
+    }
+
+    @Test
     void aCharacterYouRemoveIsNoLongerFollowed() throws Exception {
         onScreen(() -> choose("Scout"));
         until(() -> !found.isEmpty());

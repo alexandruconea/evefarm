@@ -50,6 +50,10 @@ final class CharacterCombo extends JComboBox<String> {
         return !characters.isEmpty();
     }
 
+    Optional<EveCharacter> first() {
+        return characters.stream().findFirst();
+    }
+
     Optional<EveCharacter> find(long characterId) {
         return characters.stream().filter(character -> character.characterId() == characterId).findFirst();
     }

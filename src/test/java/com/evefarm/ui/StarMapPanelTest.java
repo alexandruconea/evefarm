@@ -64,6 +64,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Callable;
@@ -72,6 +73,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static com.evefarm.model.JumpShipFixture.PANTHER;
 import static com.evefarm.model.JumpShipFixture.RHEA;
@@ -83,6 +85,7 @@ import static com.evefarm.model.StarMapFixture.JITA;
 import static com.evefarm.model.StarMapFixture.JITA_WAREHOUSE;
 import static com.evefarm.model.StarMapFixture.NIYABAINEN;
 import static com.evefarm.model.StarMapFixture.PERIMETER;
+import static com.evefarm.model.StarMapFixture.URLEN;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -1012,6 +1015,124 @@ class StarMapPanelTest {
         until(() -> shows(page, "Trader, Scout"));
         SwingUtilities.invokeAndWait(() -> find(page, "Amarr"));
         assertFalse(shows(page, "Scout"));
+    }
+
+    @Test
+    void theOverlayKnowsTheOthersWithoutMyCharactersTicked() throws Exception {
+        settings.set(SettingsDao.STAR_MAP_OVERLAY, "ON=true");
+        when(locationService.locate()).thenReturn(List.of(new Located(pilot(1, "Trader"), JITA, true)));
+        StarMapPanel page = following(pilot(2, "Scout"), JITA);
+
+        until(() -> isInTheMiddle(page, JITA) && page.surroundings().everyone().size() == 1);
+
+        assertTrue(shows(page, "Scout"));
+        assertFalse(shows(page, "Trader"));
+    }
+
+    private static List<Integer> wayFrom(StarMapPanel page, long system) {
+        return page.surroundings().way(MAP.indexOf(system));
+    }
+
+    private static List<Integer> systems(Long... systems) {
+        return Stream.of(systems).map(MAP::indexOf).toList();
+    }
+
+    @Test
+    void theOverlayGoesTheWayYouSentToTheGameUntilYouArrive() throws Exception {
+        EveCharacter scout = pilot(2, "Scout");
+        StarMapPanel page = following(scout, JITA);
+        until(() -> isInTheMiddle(page, JITA));
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals(List.of(), wayFrom(page, JITA));
+            entry(page.menu(MAP.indexOf(AHBAZON)), "Set Destination").doClick();
+        });
+        until(() -> wayFrom(page, JITA).equals(systems(JITA, PERIMETER, AHBAZON)));
+
+        SwingUtilities.invokeAndWait(() -> {
+            find(page, "Amarr");
+            all(page, TileLine.class).stream().map(TileLine::getComponentPopupMenu).filter(Objects::nonNull)
+                    .findFirst().map(menu -> entry(menu, "Add Waypoint")).orElseThrow().doClick();
+        });
+        until(() -> wayFrom(page, JITA).equals(systems(JITA, PERIMETER, AHBAZON, AMARR)));
+        assertEquals(systems(NIYABAINEN, JITA, PERIMETER, AHBAZON, AMARR), wayFrom(page, NIYABAINEN));
+
+        isIn(scout, AHBAZON);
+        SwingUtilities.invokeAndWait(page::onShown);
+        until(() -> isInTheMiddle(page, AHBAZON));
+        assertEquals(systems(AHBAZON, AMARR), wayFrom(page, AHBAZON));
+
+        isIn(scout, AMARR);
+        SwingUtilities.invokeAndWait(page::onShown);
+        until(() -> isInTheMiddle(page, AMARR));
+        assertEquals(List.of(), wayFrom(page, AMARR));
+    }
+
+    @Test
+    void theOverlayGoesToTheEndOfTheRouteYouPlannedFromWhereverYouAre() throws Exception {
+        StarMapPanel page = following(pilot(2, "Scout"), JITA);
+        until(() -> isInTheMiddle(page, JITA));
+
+        SwingUtilities.invokeAndWait(() -> {
+            entry(page.menu(MAP.indexOf(AMARR)), "Route To Here").doClick();
+            assertEquals(systems(PERIMETER, AHBAZON, AMARR), wayFrom(page, PERIMETER));
+
+            entry(page.menu(MAP.indexOf(AHBAZON)), "Avoid on Routes").doClick();
+            assertEquals(systems(PERIMETER, JITA, NIYABAINEN, URLEN, ASHAB, AMARR), wayFrom(page, PERIMETER));
+            assertEquals(Set.copyOf(systems(AHBAZON)), page.surroundings().avoided());
+
+            click(page, "Clear");
+            assertEquals(List.of(), wayFrom(page, PERIMETER));
+
+            entry(page.menu(MAP.indexOf(AMARR)), "Route To Here").doClick();
+            assertFalse(wayFrom(page, PERIMETER).isEmpty());
+            page.surroundings().forgetWay();
+            assertEquals(List.of(), wayFrom(page, PERIMETER));
+        });
+    }
+
+    @Test
+    void theOverlayKnowsWhatTheMapKnows() throws Exception {
+        EveCharacter scout = pilot(2, "Scout");
+        StarMapPanel page = following(scout, PERIMETER);
+        StarMapOverlay.Surroundings around = page.surroundings();
+        until(() -> isInTheMiddle(page, PERIMETER));
+
+        assertEquals(scout, around.followed());
+        assertEquals(new Located(scout, PERIMETER, true), around.place());
+        assertFalse(around.notFound());
+        assertEquals(MAP.indexOf(PERIMETER), around.example());
+        assertEquals(StarMapLayer.SECURITY, around.layer());
+        assertEquals(List.of(), around.everyone());
+        assertEquals(2_547, around.live().jumps().get(JITA));
+
+        isIn(scout, null);
+        SwingUtilities.invokeAndWait(around::needed);
+        until(around::notFound);
+        assertEquals(new Located(scout, PERIMETER, true), around.place());
+    }
+
+    @Test
+    void someoneWhoseWhereaboutsAreNoLongerAllowedLeavesTheMap() throws Exception {
+        EveCharacter scout = pilot(2, "Scout");
+        StarMapPanel page = following(scout, JITA);
+        until(() -> isInTheMiddle(page, JITA));
+
+        doReturn(new Located(scout, null, false)).when(locationService).locate(scout);
+        SwingUtilities.invokeAndWait(page::onShown);
+
+        until(() -> shows(page, "To see Scout here, log in again from File > Characters"));
+        SwingUtilities.invokeAndWait(() -> assertEquals(new Located(scout, null, false),
+                page.surroundings().place()));
+    }
+
+    @Test
+    void theOverlayIsTriedOnJitaUntilYouOpenASystem() throws Exception {
+        StarMapPanel page = openPage();
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals(MAP.indexOf(JITA), page.surroundings().example());
+            find(page, "Amarr");
+            assertEquals(MAP.indexOf(AMARR), page.surroundings().example());
+        });
     }
 
     @Test

@@ -20,6 +20,11 @@ import java.util.function.Consumer;
 
 final class StarMapAutopilot {
 
+    interface Sent {
+
+        void sent(long character, List<Long> places, boolean clearOthers);
+    }
+
     private static final String ADD_A_CHARACTER = " (File > Characters... > Add Character...)";
 
     private static final int LONGEST_COLUMN = 20;
@@ -28,14 +33,16 @@ final class StarMapAutopilot {
     private final CharacterService characterService;
     private final ItemIconService icons;
     private final StarMapView view;
+    private final Sent listener;
     private List<EveCharacter> pilots = List.of();
 
     StarMapAutopilot(AutopilotService service, CharacterService characterService, ItemIconService icons,
-                     StarMapView view) {
+                     StarMapView view, Sent listener) {
         this.service = service;
         this.characterService = characterService;
         this.icons = icons;
         this.view = view;
+        this.listener = listener;
     }
 
     boolean reload() {
@@ -122,6 +129,7 @@ final class StarMapAutopilot {
         Icon portrait = portrait(pilot);
         view.notice().say(portrait, "Sending to the game: " + what, "For " + name);
         BackgroundLoader.load(() -> service.send(pilot.characterId(), stops, clearOthers), sent -> {
+            listener.sent(pilot.characterId(), stops.subList(0, sent), clearOthers);
             if (sent < stops.size()) {
                 failed("Only " + sent + " of the " + stops.size() + " systems of the route reached the game. Try "
                         + "again in a minute.");

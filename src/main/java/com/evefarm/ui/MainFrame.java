@@ -174,6 +174,7 @@ public final class MainFrame extends JFrame {
         tab("skills", "Skills", "brain", new SkillsPanel(appContext));
 
         rebuildTabs();
+        SwingUtilities.invokeLater(starMapPanel::startOverlay);
         dataUpdater = new DataUpdater(appContext);
         dataUpdater.addFinishedListener(result -> {
             onDataUpdated();
@@ -533,6 +534,9 @@ public final class MainFrame extends JFrame {
             }
         }
         mainTabs.setTabs(shown);
+        if (hidden.contains(MAP_PAGE)) {
+            starMapPanel.closeOverlay();
+        }
     }
 
     private void showTabMenu(TabPanel panel, MouseEvent e) {
