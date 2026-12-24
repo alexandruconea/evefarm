@@ -1,5 +1,6 @@
 package com.evefarm.update;
 
+import com.evefarm.util.Platform;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.condition.EnabledOnOs;
@@ -28,12 +29,15 @@ class RealLinuxArchiveTest {
     void theReleaseArchiveUnpacksExactlyLikeTar() throws Exception {
         Path archive = Path.of(System.getenv("EVEFARM_LINUX_ARCHIVE"));
         Path unpackedByTar = Path.of(System.getenv("EVEFARM_LINUX_APP_DIR"));
-        Path staged = temp.resolve("EVEFarm.update");
+        String name = archive.getFileName().toString().split("-")[0];
+        AppLayout layout = AppLayout.of(Platform.LINUX, "amd64", name).orElseThrow();
+        Path staged = temp.resolve("app.update");
 
-        AppArchive.extract(archive, staged);
+        AppArchive.extract(archive, name, staged);
 
-        assertTrue(AppLayout.LINUX.isAppFolder(staged));
-        assertTrue(Files.isExecutable(staged.resolve("bin").resolve("EVEFarm")));
+        assertEquals(name, layout.name());
+        assertTrue(layout.isAppFolder(staged));
+        assertTrue(Files.isExecutable(staged.resolve(layout.launcher())));
         assertTrue(Files.isExecutable(staged.resolve("lib").resolve("runtime").resolve("lib").resolve("jspawnhelper")));
         Map<String, String> expected = describe(unpackedByTar);
         assertTrue(expected.size() > 100, "the archive holds the whole app: " + expected.size());

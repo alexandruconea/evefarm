@@ -172,7 +172,7 @@ public final class AbyssTrackerService {
     public void start(EveCharacter character, AbyssTier tier, AbyssWeather weather, AbyssFleet fleet) {
         if (!canTrack(character)) {
             throw new IllegalStateException(character.characterName()
-                    + " has not allowed EVE Farm to read its location yet. Log this character in again from "
+                    + " has not allowed Isolated Tech to read its location yet. Log this character in again from "
                     + "Characters, then start tracking.");
         }
         Status status;
@@ -250,7 +250,7 @@ public final class AbyssTrackerService {
         } catch (LoginExpiredException e) {
             stop(e.getMessage());
         } catch (NoLoginException e) {
-            stop("Tracking stopped - " + current.characterName + " was removed from EVE Farm");
+            stop("Tracking stopped - " + current.characterName + " was removed from Isolated Tech");
         } catch (EsiException e) {
             if (e.statusCode() == 401 || e.statusCode() == 403) {
                 stop("EVE refused to share the location of " + current.characterName

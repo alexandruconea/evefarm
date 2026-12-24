@@ -97,6 +97,11 @@ final class ConditionMatcher {
         return cell == null || cell instanceof Icon ? "" : cell.toString();
     }
 
+    static String name(Object cell) {
+        String text = text(cell);
+        return CellNumber.of(cell) != null || DATE.matcher(text).lookingAt() ? "" : text;
+    }
+
     private static Double onlyNumberIn(String typed) {
         Matcher number = ONE_NUMBER.matcher(typed);
         return number.matches() ? TypedNumber.amount(number.group(1)) : null;

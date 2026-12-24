@@ -28,7 +28,7 @@ class ReleaseSignatureTest {
 
     @Test
     void aSignedReleaseVerifies(@TempDir Path dir) throws Exception {
-        Path zip = Files.writeString(dir.resolve("EVEFarm-1.4.0-win64.zip"), "release bytes");
+        Path zip = Files.writeString(dir.resolve("IsolatedTech-1.4.0-win64.zip"), "release bytes");
         String signature = ReleaseSignature.sign(privateKey, "1.4.0", zip);
 
         assertTrue(ReleaseSignature.verify(publicKey, "1.4.0", zip.getFileName().toString(),
@@ -37,7 +37,7 @@ class ReleaseSignatureTest {
 
     @Test
     void aTamperedFileAnotherVersionOrAnotherKeyIsRejected(@TempDir Path dir) throws Exception {
-        Path zip = Files.writeString(dir.resolve("EVEFarm-1.4.0-win64.zip"), "release bytes");
+        Path zip = Files.writeString(dir.resolve("IsolatedTech-1.4.0-win64.zip"), "release bytes");
         String signature = ReleaseSignature.sign(privateKey, "1.4.0", zip);
         String name = zip.getFileName().toString();
         String hash = ReleaseSignature.sha256Hex(zip);

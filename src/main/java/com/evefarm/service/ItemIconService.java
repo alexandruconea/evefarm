@@ -1,19 +1,20 @@
 package com.evefarm.service;
 
 import com.evefarm.esi.EsiConfig;
-import com.evefarm.util.AppPaths;
 import com.evefarm.util.Http;
 
+import javax.imageio.ImageIO;
+import javax.imageio.stream.MemoryCacheImageInputStream;
+import javax.swing.CellRendererPane;
 import javax.swing.Icon;
-import javax.swing.ImageIcon;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.Image;
 import java.awt.RenderingHints;
-import java.awt.image.BaseMultiResolutionImage;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.ConnectException;
 import java.net.URI;
@@ -23,31 +24,30 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.function.Consumer;
+import java.util.concurrent.Executor;
+import java.util.concurrent.LinkedBlockingDeque;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.stream.Stream;
 
 public final class ItemIconService {
 
     private static final Logger LOG = Logger.getLogger(ItemIconService.class.getName());
-    private static final String ICON_URL = "https://images.evetech.net/types/%d/icon?size=32";
-    private static final String BLUEPRINT_COPY_URL = "https://images.evetech.net/types/%d/bpc?size=32";
-    private static final String BLUEPRINT_URL = "https://images.evetech.net/types/%d/bp?size=64";
-    private static final String LARGE_ICON_URL = "https://images.evetech.net/types/%d/icon?size=64";
-    public static final int BLUEPRINT_SIZE = 40;
+    public static final int RENDER_SIZE = 20;
     private static final int CONCURRENCY = 6;
+    private static final int KEPT_IN_MEMORY = 3_000;
     private static final Duration SILENCE_LIMIT = Duration.ofSeconds(15);
     private static final Duration OFFLINE_PAUSE = Duration.ofSeconds(30);
     private static final Duration FAILED_IMAGE_PAUSE = Duration.ofMinutes(10);
-    public static final int RENDER_SIZE = 20;
-
-    private static final ImageIcon BLANK_PLACEHOLDER =
-            new ImageIcon(new BufferedImage(RENDER_SIZE, RENDER_SIZE, BufferedImage.TYPE_INT_ARGB));
 
     public record EveImage(String category, long id, String variation) {
 
@@ -63,8 +63,25 @@ public final class ItemIconService {
             return new EveImage("alliances", allianceId, "logo");
         }
 
-        String url() {
-            return "https://images.evetech.net/" + category + "/" + id + "/" + variation + "?size=64";
+        public static EveImage item(long typeId) {
+            return new EveImage("types", typeId, "icon");
+        }
+
+        public static EveImage blueprint(long typeId, boolean copy) {
+            return new EveImage("types", typeId, copy ? "bpc" : "bp");
+        }
+
+        List<String> urls() {
+            return variations().map(name -> "https://images.evetech.net/" + category + "/" + id + "/" + name
+                    + "?size=64").toList();
+        }
+
+        private Stream<String> variations() {
+            return switch (variation) {
+                case "icon" -> Stream.of("icon", "bpc", "relic");
+                case "bp", "bpc" -> Stream.of(variation, "icon");
+                default -> Stream.of(variation);
+            };
         }
 
         String cacheFileName() {
@@ -72,46 +89,54 @@ public final class ItemIconService {
         }
     }
 
-    private final ExecutorService executor = Executors.newFixedThreadPool(CONCURRENCY, r -> {
-        Thread t = new Thread(r, "item-icon-fetch");
-        t.setDaemon(true);
-        return t;
-    });
-    private final Map<Integer, ImageIcon> memoryCache = new ConcurrentHashMap<>();
-    private final Map<Integer, Boolean> inFlight = new ConcurrentHashMap<>();
-    private final Map<Integer, ImageIcon> blueprintCache = new ConcurrentHashMap<>();
-    private final Map<EveImage, Image> rawImages = new ConcurrentHashMap<>();
-    private final Map<SizedImage, ImageIcon> sizedImages = new ConcurrentHashMap<>();
-    private final Map<Integer, ImageIcon> blanks = new ConcurrentHashMap<>();
-    private final Map<EveImage, Boolean> imagesInFlight = new ConcurrentHashMap<>();
-    private final Map<EveImage, Instant> imagesFailedAt = new ConcurrentHashMap<>();
+    private record Picture(EveImage image, int pixels) {
+    }
+
+    private final Executor executor = newestFirst();
+    private final Map<Picture, BufferedImage> pictures = new LinkedHashMap<>(256, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Picture, BufferedImage> eldest) {
+            return size() > KEPT_IN_MEMORY;
+        }
+    };
+    private final Map<Picture, Set<Component>> waiting = new HashMap<>();
+    private final Map<EveImage, Instant> retryAt = new HashMap<>();
+    private final Path cacheFolder;
     private volatile Instant offlineUntil = Instant.EPOCH;
 
-    private record SizedImage(EveImage image, int size) {
+    public ItemIconService(Path cacheFolder) {
+        this.cacheFolder = cacheFolder;
     }
 
-    public ImageIcon iconOrPlaceholder(int typeId) {
-        return memoryCache.getOrDefault(typeId, BLANK_PLACEHOLDER);
-    }
-
-    public ImageIcon imageOrPlaceholder(EveImage image) {
-        return imageOrPlaceholder(image, RENDER_SIZE);
-    }
-
-    public ImageIcon imageOrPlaceholder(EveImage image, int size) {
-        Image raw = image == null ? null : rawImages.get(image);
-        if (raw == null) {
-            return blanks.computeIfAbsent(size,
-                    blank -> new ImageIcon(new BufferedImage(blank, blank, BufferedImage.TYPE_INT_ARGB)));
-        }
-        return sizedImages.computeIfAbsent(new SizedImage(image, size), sized -> sharpIcon(raw, size));
+    private static Executor newestFirst() {
+        LinkedBlockingDeque<Runnable> tasks = new LinkedBlockingDeque<>() {
+            @Override
+            public boolean offer(Runnable task) {
+                return offerFirst(task);
+            }
+        };
+        return new ThreadPoolExecutor(CONCURRENCY, CONCURRENCY, 0, TimeUnit.SECONDS, tasks, task -> {
+            Thread thread = new Thread(task, "item-icon-fetch");
+            thread.setDaemon(true);
+            return thread;
+        });
     }
 
     public Icon liveImage(EveImage image, int size) {
         return new Icon() {
             @Override
             public void paintIcon(Component component, Graphics graphics, int x, int y) {
-                imageOrPlaceholder(image, size).paintIcon(component, graphics, x, y);
+                if (image == null) {
+                    return;
+                }
+                double scale = graphics instanceof Graphics2D g2 ? g2.getTransform().getScaleX() : 1;
+                Picture picture = new Picture(image, Math.max(size, (int) Math.round(size * scale)));
+                BufferedImage ready = pictures.get(picture);
+                if (ready == null) {
+                    request(picture, shownIn(component));
+                } else {
+                    graphics.drawImage(ready, x, y, size, size, null);
+                }
             }
 
             @Override
@@ -126,127 +151,82 @@ public final class ItemIconService {
         };
     }
 
-    public void loadImageAsync(EveImage image, Runnable onLoaded) {
-        Instant failed = imagesFailedAt.get(image);
-        if (rawImages.containsKey(image) || failed != null && Instant.now().isBefore(failed.plus(FAILED_IMAGE_PAUSE))
-                || imagesInFlight.putIfAbsent(image, Boolean.TRUE) != null) {
-            return;
-        }
-        executor.submit(() -> {
-            try {
-                Image raw = fetchImage(image);
-                if (raw == null) {
-                    imagesFailedAt.put(image, Instant.now());
-                } else {
-                    rawImages.put(image, raw);
-                    SwingUtilities.invokeLater(onLoaded);
-                }
-            } finally {
-                imagesInFlight.remove(image);
-            }
-        });
+    private static Component shownIn(Component painted) {
+        Container cells = painted == null ? null : SwingUtilities.getAncestorOfClass(CellRendererPane.class, painted);
+        return cells == null ? painted : cells.getParent();
     }
 
-    private Image fetchImage(EveImage image) {
-        Path cacheFile = AppPaths.iconCacheDir().resolve(image.cacheFileName());
+    private void request(Picture picture, Component shownIn) {
+        Instant retry = retryAt.get(picture.image());
+        if (retry != null && Instant.now().isBefore(retry)) {
+            return;
+        }
+        Set<Component> components = waiting.get(picture);
+        if (components == null) {
+            components = new HashSet<>();
+            waiting.put(picture, components);
+            executor.execute(() -> load(picture));
+        }
+        if (shownIn != null) {
+            components.add(shownIn);
+        }
+    }
+
+    private void load(Picture picture) {
+        BufferedImage ready = null;
         try {
-            if (Files.exists(cacheFile)) {
-                return new ImageIcon(Files.readAllBytes(cacheFile)).getImage();
+            BufferedImage raw = read(picture.image());
+            ready = raw == null ? null : scaled(raw, picture.pixels());
+        } finally {
+            BufferedImage loaded = ready;
+            SwingUtilities.invokeLater(() -> loaded(picture, loaded));
+        }
+    }
+
+    private void loaded(Picture picture, BufferedImage ready) {
+        Set<Component> components = waiting.remove(picture);
+        if (ready == null) {
+            Instant now = Instant.now();
+            retryAt.put(picture.image(), now.isBefore(offlineUntil) ? offlineUntil : now.plus(FAILED_IMAGE_PAUSE));
+            return;
+        }
+        retryAt.remove(picture.image());
+        pictures.put(picture, ready);
+        components.forEach(Component::repaint);
+    }
+
+    private BufferedImage read(EveImage image) {
+        Path cacheFile = cacheFolder.resolve(image.cacheFileName());
+        try {
+            BufferedImage cached = Files.exists(cacheFile) ? decoded(Files.readAllBytes(cacheFile)) : null;
+            if (cached != null) {
+                return cached;
             }
-        } catch (Exception e) {
+        } catch (IOException e) {
             LOG.log(Level.WARNING, "Failed to read the cached image " + cacheFile.getFileName(), e);
         }
-        byte[] bytes = download(image.url());
-        if (bytes == null) {
-            return null;
-        }
-        try {
-            writeCache(cacheFile, bytes);
-        } catch (Exception e) {
-            LOG.log(Level.WARNING, "Failed to cache the image " + cacheFile.getFileName(), e);
-        }
-        return new ImageIcon(bytes).getImage();
-    }
-
-    public void loadAsync(int typeId, Runnable onLoaded) {
-        if (memoryCache.containsKey(typeId) || inFlight.putIfAbsent(typeId, Boolean.TRUE) != null) {
-            return;
-        }
-        executor.submit(() -> {
-            try {
-                ImageIcon icon = fetch(typeId);
-                if (icon != null) {
-                    memoryCache.put(typeId, icon);
-                    SwingUtilities.invokeLater(onLoaded);
+        for (String url : image.urls()) {
+            byte[] bytes = download(url);
+            BufferedImage downloaded = bytes == null ? null : decoded(bytes);
+            if (downloaded != null) {
+                try {
+                    writeCache(cacheFile, bytes);
+                } catch (IOException e) {
+                    LOG.log(Level.WARNING, "Failed to cache the image " + cacheFile.getFileName(), e);
                 }
-            } finally {
-                inFlight.remove(typeId);
+                return downloaded;
             }
-        });
-    }
-
-    public void loadBlueprintAsync(int blueprintTypeId, Consumer<ImageIcon> onLoaded) {
-        ImageIcon cached = blueprintCache.get(blueprintTypeId);
-        if (cached != null) {
-            onLoaded.accept(cached);
-            return;
         }
-        executor.submit(() -> {
-            ImageIcon icon = fetchBlueprint(blueprintTypeId);
-            if (icon != null) {
-                blueprintCache.put(blueprintTypeId, icon);
-                SwingUtilities.invokeLater(() -> onLoaded.accept(icon));
-            }
-        });
+        return null;
     }
 
-    private ImageIcon fetchBlueprint(int typeId) {
-        Path cacheFile = AppPaths.iconCacheDir().resolve(typeId + "-bp.png");
+    private static BufferedImage decoded(byte[] bytes) {
         try {
-            if (Files.exists(cacheFile)) {
-                return toSharpIcon(Files.readAllBytes(cacheFile), BLUEPRINT_SIZE);
-            }
-        } catch (Exception e) {
-            LOG.log(Level.WARNING, "Failed to read cached blueprint image for type " + typeId, e);
-        }
-        byte[] bytes = download(String.format(BLUEPRINT_URL, typeId));
-        if (bytes == null) {
-            bytes = download(String.format(LARGE_ICON_URL, typeId));
-        }
-        if (bytes == null) {
+            return ImageIO.read(new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes)));
+        } catch (IOException | RuntimeException e) {
+            LOG.log(Level.WARNING, "An image couldn't be read", e);
             return null;
         }
-        try {
-            writeCache(cacheFile, bytes);
-        } catch (Exception e) {
-            LOG.log(Level.WARNING, "Failed to cache blueprint image for type " + typeId, e);
-        }
-        return toSharpIcon(bytes, BLUEPRINT_SIZE);
-    }
-
-    private ImageIcon fetch(int typeId) {
-        Path cacheFile = AppPaths.iconCacheDir().resolve(typeId + ".png");
-        try {
-            if (Files.exists(cacheFile)) {
-                return toScaledIcon(Files.readAllBytes(cacheFile));
-            }
-        } catch (Exception e) {
-            LOG.log(Level.WARNING, "Failed to read cached icon for type " + typeId, e);
-        }
-
-        byte[] bytes = download(String.format(ICON_URL, typeId));
-        if (bytes == null) {
-            bytes = download(String.format(BLUEPRINT_COPY_URL, typeId));
-        }
-        if (bytes == null) {
-            return null;
-        }
-        try {
-            writeCache(cacheFile, bytes);
-        } catch (Exception e) {
-            LOG.log(Level.WARNING, "Failed to cache icon for type " + typeId, e);
-        }
-        return toScaledIcon(bytes);
     }
 
     static void writeCache(Path cacheFile, byte[] bytes) throws IOException {
@@ -287,25 +267,19 @@ public final class ItemIconService {
         }
     }
 
-    private ImageIcon toScaledIcon(byte[] bytes) {
-        return new ImageIcon(scaled(new ImageIcon(bytes).getImage(), RENDER_SIZE));
+    static BufferedImage scaled(BufferedImage raw, int size) {
+        BufferedImage current = raw;
+        for (int step = raw.getWidth() / 2; step > size; step /= 2) {
+            current = drawn(current, step);
+        }
+        return drawn(current, size);
     }
 
-    private static ImageIcon toSharpIcon(byte[] bytes, int size) {
-        return sharpIcon(new ImageIcon(bytes).getImage(), size);
-    }
-
-    private static ImageIcon sharpIcon(Image raw, int size) {
-        int rawSize = Math.max(size, raw.getWidth(null));
-        return new ImageIcon(new BaseMultiResolutionImage(scaled(raw, size), scaled(raw, rawSize)));
-    }
-
-    private static BufferedImage scaled(Image raw, int size) {
+    private static BufferedImage drawn(BufferedImage image, int size) {
         BufferedImage buffered = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g2 = buffered.createGraphics();
         g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-        g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-        g2.drawImage(raw, 0, 0, size, size, null);
+        g2.drawImage(image, 0, 0, size, size, null);
         g2.dispose();
         return buffered;
     }

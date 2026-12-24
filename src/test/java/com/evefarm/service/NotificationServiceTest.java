@@ -80,7 +80,7 @@ class NotificationServiceTest {
     }
 
     private static IndustryJobRow job(long jobId, String status, Instant end) {
-        return new IndustryJobRow(PILOT, "Pilot", jobId, 1, status, "Rifter Blueprint", "Rifter", 10, 1_000.0,
+        return new IndustryJobRow(PILOT, "Pilot", jobId, 1, status, 691, "Rifter Blueprint", 587, "Rifter", 10, 1_000.0,
                 "Jita", NOW.minus(Duration.ofDays(1)).toString(), end.toString(), false);
     }
 

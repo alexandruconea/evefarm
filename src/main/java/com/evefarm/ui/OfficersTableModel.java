@@ -4,6 +4,7 @@ import com.evefarm.model.KillDayTypeRow;
 import com.evefarm.model.OfficerSighting;
 import com.evefarm.ui.column.ColumnDef;
 import com.evefarm.ui.column.ColumnTableModel;
+import com.evefarm.ui.column.Count;
 import com.evefarm.ui.column.Isk;
 import com.evefarm.util.DateUtil;
 
@@ -28,7 +29,7 @@ public final class OfficersTableModel extends ColumnTableModel<OfficerSighting> 
                     "The solar system it was seen in"),
             new ColumnDef<>("belt", "Belt", String.class, r -> r.belt() == null ? "" : r.belt(),
                     "The asteroid belt it was in"),
-            new ColumnDef<>("escort", "Escort Kills", Integer.class, OfficerSighting::escortKills,
+            new ColumnDef<>("escort", "Escort Kills", Count.class, r -> new Count(r.escortKills()),
                     "How many of its escorts your characters killed"),
             new ColumnDef<>("bounty", "Officer Bounty", Isk.class,
                     r -> r.officerBounty() > 0 ? Isk.of(r.officerBounty()) : Isk.NONE,

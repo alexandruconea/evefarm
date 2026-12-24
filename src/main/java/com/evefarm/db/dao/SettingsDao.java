@@ -76,6 +76,12 @@ public final class SettingsDao {
     public static final String INDUSTRY_COMPONENT_TE = "industry_component_te";
     public static final String INDUSTRY_SURPLUS = "industry_surplus";
     public static final String INDUSTRY_STOCK = "industry_stock";
+    public static final String STAR_MAP_IMPORTED_AT = "star_map_imported_at";
+    public static final String STAR_MAP_LAYER = "star_map_layer";
+    public static final String STAR_MAP_ROUTE = "star_map_route";
+    public static final String STAR_MAP_AVOIDED = "star_map_avoided";
+    public static final String STAR_MAP_CHARACTERS = "star_map_characters";
+    public static final String STAR_MAP_SIDE_WIDTH = "star_map_side_width";
     public static final String SKILLS_DIVIDER = "skills_divider";
     public static final String MISSION_REPORT_PERIOD = "mission_report_period";
     public static final String MISSION_REPORT_DIVIDER = "mission_report_stacked_split";

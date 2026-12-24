@@ -20,40 +20,37 @@ record ChartStyle(boolean dark, Color background, Color gridline, Color secondar
 
     static ChartStyle current(String backgroundKey) {
         boolean dark = FlatLaf.isLafDark();
-        Color background = UIManager.getColor(backgroundKey);
-        if (background == null) {
-            background = dark ? new Color(43, 43, 43) : Color.WHITE;
-        }
+        Color background = UiColors.themed(backgroundKey, dark ? new Color(43, 43, 43) : Color.WHITE);
         Font uiFont = UIManager.getFont("Label.font");
         if (uiFont == null) {
             uiFont = new Font(Font.SANS_SERIF, Font.PLAIN, 12);
         }
         return new ChartStyle(dark, background,
-                dark ? new Color(60, 60, 58) : new Color(0xe1, 0xe0, 0xd9),
+                dark ? UiColors.blend(Color.WHITE, background, 0.14) : new Color(0xe1, 0xe0, 0xd9),
                 dark ? new Color(0xc3, 0xc2, 0xb7) : new Color(0x52, 0x51, 0x4e),
                 new Color(0x89, 0x87, 0x81),
-                dark ? new Color(0x38, 0x38, 0x35) : new Color(0xc3, 0xc2, 0xb7),
+                dark ? UiColors.blend(Color.WHITE, background, 0.24) : new Color(0xc3, 0xc2, 0xb7),
                 uiFont, uiFont.deriveFont(Font.PLAIN, uiFont.getSize2D() - 1f));
     }
 
-    void apply(JFreeChart chart, XYPlot plot, ValueAxis domainAxis, ValueAxis rangeAxis) {
-        chart.setBackgroundPaint(background);
+    void apply(JFreeChart chart, XYPlot plot) {
+        chart.setBackgroundPaint(null);
         chart.setAntiAlias(true);
         chart.setTextAntiAlias(true);
-        plot.setBackgroundPaint(background);
+        plot.setBackgroundPaint(null);
         plot.setOutlineVisible(false);
         plot.setDomainGridlinePaint(gridline);
         plot.setRangeGridlinePaint(gridline);
         plot.setDomainGridlineStroke(GRIDLINE_STROKE);
         plot.setRangeGridlineStroke(GRIDLINE_STROKE);
-        for (ValueAxis axis : List.of(domainAxis, rangeAxis)) {
+        for (ValueAxis axis : List.of(plot.getDomainAxis(), plot.getRangeAxis())) {
             axis.setTickLabelFont(axisFont);
             axis.setTickLabelPaint(secondaryInk);
             axis.setLabelFont(axisFont);
             axis.setLabelPaint(mutedInk);
             axis.setTickMarksVisible(false);
         }
-        domainAxis.setAxisLinePaint(baseline);
-        rangeAxis.setAxisLineVisible(false);
+        plot.getDomainAxis().setAxisLinePaint(baseline);
+        plot.getRangeAxis().setAxisLineVisible(false);
     }
 }

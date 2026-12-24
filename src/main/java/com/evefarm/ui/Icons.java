@@ -1,7 +1,6 @@
 package com.evefarm.ui;
 
 import javax.swing.Icon;
-import javax.swing.UIManager;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Graphics;
@@ -27,8 +26,7 @@ public final class Icons {
         }
 
         Color color() {
-            Color themed = UIManager.getColor(key);
-            return themed != null ? themed : fallback;
+            return UiColors.themed(key, fallback);
         }
     }
 
@@ -38,6 +36,7 @@ public final class Icons {
 
     public static final Icon ADD = icon("plus", Tone.SUCCESS);
     public static final Icon REMOVE = icon("trash-can", Tone.DANGER);
+    public static final Icon EDIT = icon("pen", Tone.NEUTRAL);
     public static final Icon CLEAR = icon("eraser", Tone.NEUTRAL);
     public static final Icon SAVE = icon("floppy-disk", Tone.NEUTRAL);
     public static final Icon LOAD = icon("folder-open", Tone.NEUTRAL);
@@ -45,7 +44,6 @@ public final class Icons {
     public static final Icon CANCEL = icon("xmark", Tone.DANGER);
     public static final Icon PLAY = icon("play", Tone.SUCCESS);
     public static final Icon EYE = icon("eye", Tone.NEUTRAL);
-    public static final Icon GEAR = icon("gear", Tone.NEUTRAL);
     public static final Icon TARGET = icon("bullseye", Tone.NEUTRAL);
     public static final Icon ARCHIVE = icon("box-archive", Tone.NEUTRAL);
     public static final Icon DROPDOWN = FontAwesome.icon("chevron-down", Tone.NEUTRAL::color, DROPDOWN_SIZE,
@@ -61,6 +59,7 @@ public final class Icons {
     public static final Icon MAIN = icon("star", Tone.FAVORITE);
     public static final Icon BLANK = new Blank();
     public static final Icon KILLBOARD = icon("skull-crossbones", Tone.DANGER);
+    public static final Icon ON_MAP = icon("location-dot", Tone.ACCENT);
     public static final Icon INFO = icon("circle-info", Tone.ACCENT);
     public static final Icon WARNING = icon("triangle-exclamation", Tone.FAVORITE);
     public static final Icon CALCULATOR = icon("calculator", Tone.NEUTRAL);

@@ -8,7 +8,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Types;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
@@ -21,9 +20,9 @@ public final class LocationCacheDao {
 
     static final Duration UNKNOWN_RETRY = Duration.ofDays(1);
     private static final String STILL_VALID = """
-             AND CASE location_type
-               WHEN 'unknown' THEN cached_at >= ?
-               WHEN 'refused' THEN EXISTS (
+             AND CASE
+               WHEN location_type = 'unknown' THEN cached_at >= ?
+               WHEN location_type = 'refused' OR cached_at = '' THEN EXISTS (
                  SELECT 1 FROM location_refusal r
                  WHERE r.location_id = location_cache.location_id AND r.character_id = ? AND r.refused_at >= ?)
                ELSE 1
@@ -92,13 +91,18 @@ public final class LocationCacheDao {
     }
 
     public void upsert(long locationId, String name, String locationType, Long systemId) {
+        upsert(locationId, name, locationType, systemId, null);
+    }
+
+    public void upsert(long locationId, String name, String locationType, Long systemId, Long typeId) {
         String sql = """
-                INSERT INTO location_cache(location_id, name, location_type, system_id, cached_at)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO location_cache(location_id, name, location_type, system_id, type_id, cached_at)
+                VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT(location_id) DO UPDATE SET
                   name = excluded.name,
                   location_type = excluded.location_type,
                   system_id = excluded.system_id,
+                  type_id = excluded.type_id,
                   cached_at = excluded.cached_at
                 """;
         synchronized (database) {
@@ -107,15 +111,32 @@ public final class LocationCacheDao {
                 ps.setLong(1, locationId);
                 ps.setString(2, name);
                 ps.setString(3, locationType);
-                if (systemId != null) {
-                    ps.setLong(4, systemId);
-                } else {
-                    ps.setNull(4, Types.INTEGER);
-                }
-                ps.setString(5, Instant.now().toString());
+                JdbcUtil.setNullable(ps, 4, systemId);
+                JdbcUtil.setNullable(ps, 5, typeId);
+                ps.setString(6, Instant.now().toString());
                 ps.executeUpdate();
             } catch (SQLException e) {
                 throw new IllegalStateException("Failed to upsert location_cache for " + locationId, e);
+            }
+        }
+    }
+
+    public void saveUnknown(long locationId, String name) {
+        String sql = """
+                INSERT INTO location_cache(location_id, name, location_type, cached_at)
+                VALUES (?, ?, 'unknown', ?)
+                ON CONFLICT(location_id) DO UPDATE SET
+                  location_type = CASE location_type WHEN 'refused' THEN 'unknown' ELSE location_type END,
+                  cached_at = excluded.cached_at
+                """;
+        synchronized (database) {
+            try (PreparedStatement ps = database.connection().prepareStatement(sql)) {
+                ps.setLong(1, locationId);
+                ps.setString(2, name);
+                ps.setString(3, Instant.now().toString());
+                ps.executeUpdate();
+            } catch (SQLException e) {
+                throw new IllegalStateException("Failed to save the unknown location " + locationId, e);
             }
         }
     }

@@ -26,7 +26,6 @@ import javax.swing.SwingWorker;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.GridBagConstraints;
@@ -131,9 +130,8 @@ public final class EveSettingsCopyDialog extends JDialog {
         directoryField.setEditable(false);
 
         JPanel form = new JPanel(new GridBagLayout());
-        form.setBorder(BorderFactory.createEmptyBorder(10, 10, 6, 10));
         GridBagConstraints constraints = new GridBagConstraints();
-        constraints.insets = new Insets(4, 4, 4, 4);
+        constraints.insets = new Insets(4, 0, 4, 8);
         constraints.fill = GridBagConstraints.HORIZONTAL;
         constraints.anchor = GridBagConstraints.WEST;
 
@@ -164,20 +162,15 @@ public final class EveSettingsCopyDialog extends JDialog {
 
         TextAreaStyler.informational(status);
         status.setRows(5);
-        status.setBorder(BorderFactory.createEmptyBorder(4, 14, 8, 14));
+        status.setBorder(BorderFactory.createEmptyBorder());
         JScrollPane statusScroll = new JScrollPane(status);
         statusScroll.setBorder(null);
         statusScroll.setPreferredSize(new Dimension(650, 100));
 
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        buttons.add(ButtonSizing.row(4, copyButton, closeButton));
-
-        setLayout(new BorderLayout());
-        add(form, BorderLayout.CENTER);
-        JPanel footer = new JPanel(new BorderLayout());
-        footer.add(statusScroll, BorderLayout.CENTER);
-        footer.add(buttons, BorderLayout.SOUTH);
-        add(footer, BorderLayout.SOUTH);
+        JPanel content = new JPanel(new BorderLayout(0, 8));
+        content.add(form, BorderLayout.CENTER);
+        content.add(statusScroll, BorderLayout.SOUTH);
+        Dialogs.fill(this, content, Dialogs.confirming(this, copyButton, closeButton));
 
         browseButton.addActionListener(e -> browse());
         rescanButton.addActionListener(e -> loadProfiles());
@@ -215,7 +208,9 @@ public final class EveSettingsCopyDialog extends JDialog {
         if (trailing != null) {
             constraints.gridx = 2;
             constraints.weightx = 0;
+            constraints.insets = new Insets(4, 0, 4, 0);
             panel.add(trailing, constraints);
+            constraints.insets = new Insets(4, 0, 4, 8);
         }
     }
 
@@ -256,7 +251,7 @@ public final class EveSettingsCopyDialog extends JDialog {
             }
             updating = false;
             profilesChanged();
-            status.setText("Select a source and a target. EVE Farm creates a verified backup before replacing "
+            status.setText("Select a source and a target. Isolated Tech creates a verified backup before replacing "
                     + "an existing file. Keep EVE Online closed during the operation.");
             resolveMetadata();
         } catch (Exception e) {

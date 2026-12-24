@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-record ZkillboardLink(String name, String kind, Long id) implements Comparable<ZkillboardLink> {
+record ZkillboardLink(String name, String kind, Long id) implements LinkCells.Link, Comparable<ZkillboardLink> {
 
     static ZkillboardLink system(String name, Long id) {
         return new ZkillboardLink(name, "system", id);
@@ -14,8 +14,14 @@ record ZkillboardLink(String name, String kind, Long id) implements Comparable<Z
         return new ZkillboardLink(name, "region", id);
     }
 
-    boolean linked() {
+    @Override
+    public boolean linked() {
         return id != null && name != null && !name.isBlank();
+    }
+
+    @Override
+    public String hint() {
+        return "Open " + name + " on zKillboard";
     }
 
     String url() {

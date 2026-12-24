@@ -10,21 +10,32 @@ public final class NumericAwareComparator implements Comparator<Object> {
     private static final int NUMBER = 1;
     private static final int TEXT = 2;
 
-    @Override
-    public int compare(Object a, Object b) {
-        CellNumber numberA = CellNumber.of(a);
-        CellNumber numberB = CellNumber.of(b);
-        if (numberA != null && numberB != null) {
-            return Double.compare(numberA.value(), numberB.value());
+    record Cell(String text, CellNumber number) {
+
+        static Cell of(Object value) {
+            return value instanceof Cell cell ? cell
+                    : new Cell(value == null ? "" : value.toString(), CellNumber.of(value));
         }
-        String textA = a == null ? "" : a.toString();
-        String textB = b == null ? "" : b.toString();
-        int byKind = Integer.compare(kind(numberA, textA), kind(numberB, textB));
-        return byKind != 0 ? byKind : textA.compareToIgnoreCase(textB);
+
+        private int kind() {
+            return number != null ? NUMBER : text.isBlank() ? BLANK : TEXT;
+        }
+
+        @Override
+        public String toString() {
+            return text;
+        }
     }
 
-    private static int kind(CellNumber number, String text) {
-        return number != null ? NUMBER : text.isBlank() ? BLANK : TEXT;
+    @Override
+    public int compare(Object a, Object b) {
+        Cell first = Cell.of(a);
+        Cell second = Cell.of(b);
+        if (first.number() != null && second.number() != null) {
+            return Double.compare(first.number().value(), second.number().value());
+        }
+        int byKind = Integer.compare(first.kind(), second.kind());
+        return byKind != 0 ? byKind : first.text().compareToIgnoreCase(second.text());
     }
 
     private NumericAwareComparator() {

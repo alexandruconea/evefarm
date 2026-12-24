@@ -21,6 +21,8 @@ public final class DateUtil {
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneOffset.UTC);
     private static final DateTimeFormatter EVE_CLOCK_FORMAT =
             DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneOffset.UTC);
+    private static final DateTimeFormatter EVE_HOUR_FORMAT =
+            DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneOffset.UTC);
 
     public static String format(Instant instant) {
         return instant == null ? "" : DISPLAY_FORMAT.format(instant);
@@ -40,6 +42,10 @@ public final class DateUtil {
 
     public static String formatEveClock(Instant instant) {
         return instant == null ? "" : EVE_CLOCK_FORMAT.format(instant);
+    }
+
+    public static String formatEveHour(Instant instant) {
+        return instant == null ? "" : EVE_HOUR_FORMAT.format(instant);
     }
 
     public static String formatIsoInstant(String isoInstant) {

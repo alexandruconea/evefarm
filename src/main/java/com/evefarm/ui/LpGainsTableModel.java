@@ -12,16 +12,17 @@ public final class LpGainsTableModel extends ColumnTableModel<LpGain> {
 
     private static final List<ColumnDef<LpGain>> COLUMNS = List.of(
             new ColumnDef<>("seenAt", "Seen At", String.class, r -> DateUtil.format(r.seenAt()),
-                    "When EVE Farm read the LP and saw that it had gone up, in your local time"),
+                    "When Isolated Tech read the LP and saw that it had gone up, in your local time"),
             new ColumnDef<>("character", "Character", EveEntity.class,
                     r -> EveEntity.character(r.characterName(), r.characterId()),
                     "The character who earned the LP"),
-            new ColumnDef<>("corporation", "Corporation", String.class, LpGain::corporationName,
+            new ColumnDef<>("corporation", "Corporation", EveEntity.class,
+                    r -> EveEntity.corporation(r.corporationName(), r.corporationId()),
                     "The corporation the LP is with"),
             new ColumnDef<>("lp", "LP Earned", String.class, r -> Text.count(r.points()),
-                    "How much the LP went up since EVE Farm read it before"),
+                    "How much the LP went up since Isolated Tech read it before"),
             new ColumnDef<>("since", "Since", String.class, r -> DateUtil.format(r.since()),
-                    "When EVE Farm read the LP before: it was earned between this time and Seen At. Empty when "
+                    "When Isolated Tech read the LP before: it was earned between this time and Seen At. Empty when "
                             + "that isn't known")
     );
 

@@ -21,7 +21,7 @@ public final class ShoppingListTableModel extends ColumnTableModel<ShoppingListT
     }
 
     private static final List<ColumnDef<Row>> COLUMNS = List.of(
-            new ColumnDef<>("item", "Item", String.class, Row::name,
+            new ColumnDef<>("item", "Item", EveEntity.class, r -> EveEntity.item(r.name(), r.typeId()),
                     "What to buy"),
             new ColumnDef<>("needed", "Needed", String.class, r -> Text.count(r.needed()),
                     "How many the build needs"),

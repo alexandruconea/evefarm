@@ -3,8 +3,6 @@ package com.evefarm.ui;
 import com.evefarm.util.DateUtil;
 import org.junit.jupiter.api.Test;
 
-import javax.swing.JComboBox;
-import javax.swing.JSpinner;
 import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -24,13 +22,10 @@ class DateRangeControlsTest {
 
     @Test
     void choosingAQuickDateSetsTheRangeAndShowsIt() {
-        JComboBox<String> quickDate = new JComboBox<>();
-        JSpinner from = new JSpinner();
-        JSpinner to = new JSpinner();
         int[] shown = {0};
-        DateRangeControls dates = new DateRangeControls(quickDate, from, to, () -> shown[0]++);
+        DateRangeControls dates = new DateRangeControls(() -> shown[0]++);
 
-        quickDate.setSelectedItem("1 Week");
+        dates.choose("1 Week");
 
         LocalDate today = LocalDate.now();
         assertEquals(today.minusWeeks(1), dates.fromDate());

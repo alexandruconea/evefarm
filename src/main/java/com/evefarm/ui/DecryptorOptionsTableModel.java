@@ -1,6 +1,9 @@
 package com.evefarm.ui;
 
+import com.evefarm.model.Decryptor;
+import com.evefarm.model.InventionSource;
 import com.evefarm.service.IndustryService;
+import com.evefarm.ui.EveEntity.Kind;
 import com.evefarm.ui.column.ColumnDef;
 import com.evefarm.ui.column.ColumnTableModel;
 import com.evefarm.ui.column.Isk;
@@ -11,7 +14,8 @@ import java.util.Locale;
 public final class DecryptorOptionsTableModel extends ColumnTableModel<IndustryService.Option> {
 
     private static final List<ColumnDef<IndustryService.Option>> COLUMNS = List.of(
-            new ColumnDef<>("decryptor", "Invented With", String.class, DecryptorOptionsTableModel::inventedWith,
+            new ColumnDef<>("decryptor", "Invented With", EveEntity.class,
+                    DecryptorOptionsTableModel::inventedWith,
                     "The decryptor used in the invention, and for Tech III the relic the copy is invented from"),
             new ColumnDef<>("chance", "Chance", String.class,
                     o -> String.format(Locale.US, "%.1f%%", o.invention().chance() * 100),
@@ -40,11 +44,13 @@ public final class DecryptorOptionsTableModel extends ColumnTableModel<IndustryS
         super(COLUMNS);
     }
 
-    static String inventedWith(IndustryService.Option option) {
-        String decryptor = option.decryptor() == null ? null : option.decryptor().name();
-        if (option.relic() == null) {
-            return decryptor == null ? "No decryptor" : decryptor;
+    static EveEntity inventedWith(IndustryService.Option option) {
+        InventionSource relic = option.relic();
+        Decryptor decryptor = option.decryptor();
+        if (relic != null) {
+            return EveEntity.item(relic.name() + (decryptor == null ? "" : " + " + decryptor.name()), relic.typeId());
         }
-        return option.relic().name() + (decryptor == null ? "" : " + " + decryptor);
+        return decryptor == null ? new EveEntity("No decryptor", Kind.OTHER, null)
+                : EveEntity.item(decryptor.name(), decryptor.typeId());
     }
 }

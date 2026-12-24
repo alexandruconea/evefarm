@@ -12,6 +12,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.logging.Handler;
@@ -87,7 +88,11 @@ class MigrationRunnerTest {
             Map.entry(56, "db95f4b120d06a7db953d8ddd8d7a04afdbd9ea32683734e8c0af8ed477e4e7e"),
             Map.entry(57, "083dc45df45cd3df126c075e1c74631139c3fe7978717f63360c6a88200530f8"),
             Map.entry(58, "f18fcd77c308ad4f178141bc94f1a6ea1e173782618daa2fa8ed87b7eef0a678"),
-            Map.entry(59, "3f2f0c7d7423fd5e32e7b14457c6db5c0185024230ec0fa305b5a5baeb1ddbce"));
+            Map.entry(59, "3f2f0c7d7423fd5e32e7b14457c6db5c0185024230ec0fa305b5a5baeb1ddbce"),
+            Map.entry(60, "f04e53e8cc68f50dbe359de09321904c2761e9cac286760f9a2ff36a32330cd8"),
+            Map.entry(61, "6477ebd936a617bb89c1d7d241c55200c5eca7f6fd5dae7889e78bb7d02eff0c"),
+            Map.entry(62, "52e1ebcac1ecdd83ec80d4d9be278ecca2e3d2cb59fa1af813e3f1118d3da7cc"),
+            Map.entry(63, "05c99b2a9207decaed4c22ef575a5df4a08215a0d627f0315a72035240be1622"));
 
     @Test
     void semicolonInsideQuotedStringDoesNotSplit() {
@@ -245,6 +250,68 @@ class MigrationRunnerTest {
     }
 
     @Test
+    void theStationsOfSavedAgentsAreNamedTheWayEveNamesThem() throws SQLException {
+        Database database = new Database(":memory:");
+        MigrationRunner.run(database);
+        try (Statement statement = database.connection().createStatement()) {
+            statement.executeUpdate("INSERT INTO sde_agent(agent_id, agent_name, level, is_locator, station_name, "
+                    + "solar_system_name) VALUES "
+                    + "(1, 'A', 1, 0, 'New Caldari 4 - Moon 9 - Prompt Delivery Storage', 'New Caldari'), "
+                    + "(2, 'B', 1, 0, '1DQ1-A 14 - Moon 1 - Sanctuary', '1DQ1-A'), "
+                    + "(3, 'C', 1, 0, 'Amarr VIII (Oris) - Moon 3 - Academy', 'Amarr'), "
+                    + "(4, 'D', 1, 0, NULL, NULL)");
+            statement.executeUpdate("DELETE FROM schema_version WHERE version = 62");
+        }
+
+        MigrationRunner.run(database);
+
+        List<String> names = new ArrayList<>();
+        try (Statement statement = database.connection().createStatement();
+             ResultSet rs = statement.executeQuery("SELECT station_name FROM sde_agent ORDER BY agent_id")) {
+            while (rs.next()) {
+                names.add(rs.getString(1));
+            }
+        }
+        assertEquals(Arrays.asList("New Caldari IV - Moon 9 - Prompt Delivery Storage",
+                "1DQ1-A XIV - Moon 1 - Sanctuary", "Amarr VIII (Oris) - Moon 3 - Academy", null), names);
+    }
+
+    @Test
+    void theTypeOfASavedStationIsAskedForAndTheAssetsHideTheLocationTheyAreGroupedBy() throws SQLException {
+        Database database = new Database(":memory:");
+        MigrationRunner.run(database);
+        try (Statement statement = database.connection().createStatement()) {
+            statement.executeUpdate("INSERT INTO location_cache(location_id, name, location_type, cached_at) VALUES "
+                    + "(1, 'Jita IV', 'station', '2026-12-01T00:00:00Z'), "
+                    + "(2, 'Keepstar', 'structure', '2026-12-01T00:00:00Z'), "
+                    + "(3, 'Jita', 'solar_system', '2026-12-01T00:00:00Z')");
+            statement.executeUpdate("INSERT INTO table_column_state(panel_key, columns_json) VALUES "
+                    + "('assets', '[\"item\",\"location\",\"qty\"]'), "
+                    + "('blueprints', '[\"blueprint\",\"location\"]')");
+            statement.executeUpdate("ALTER TABLE location_cache DROP COLUMN type_id");
+            statement.executeUpdate("DELETE FROM schema_version WHERE version = 63");
+        }
+
+        MigrationRunner.run(database);
+
+        assertEquals(List.of("1 ", "2 ", "3 2026-12-01T00:00:00Z"), texts(database,
+                "SELECT location_id || ' ' || cached_at FROM location_cache ORDER BY location_id"));
+        assertEquals(List.of("[\"item\",\"qty\"]", "[\"blueprint\",\"location\"]"), texts(database,
+                "SELECT columns_json FROM table_column_state ORDER BY panel_key"));
+    }
+
+    private static List<String> texts(Database database, String sql) throws SQLException {
+        List<String> texts = new ArrayList<>();
+        try (Statement statement = database.connection().createStatement();
+             ResultSet rs = statement.executeQuery(sql)) {
+            while (rs.next()) {
+                texts.add(rs.getString(1));
+            }
+        }
+        return texts;
+    }
+
+    @Test
     void checksumIgnoresLineEndingsAndByteOrderMark() {
         String unix = "CREATE TABLE t (id INTEGER);\nSELECT 1;\n";
 
@@ -298,7 +365,7 @@ class MigrationRunnerTest {
 
         IllegalStateException error = assertThrows(IllegalStateException.class, () -> MigrationRunner.run(database));
 
-        assertTrue(error.getMessage().contains("newer version of EVE Farm"), error.getMessage());
+        assertTrue(error.getMessage().contains("newer version of Isolated Tech"), error.getMessage());
         assertTrue(error.getMessage().contains("V" + newer), error.getMessage());
     }
 

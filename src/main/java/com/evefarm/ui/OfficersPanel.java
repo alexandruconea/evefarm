@@ -4,8 +4,8 @@ import com.evefarm.AppContext;
 import com.evefarm.model.KillDayTypeRow;
 import com.evefarm.model.OfficerDrop;
 import com.evefarm.model.OfficerSighting;
-import com.evefarm.service.NpcCatalog;
 import com.evefarm.ui.column.ColumnWidthMemory;
+import com.evefarm.util.Completions;
 import com.evefarm.util.DateUtil;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
@@ -31,7 +31,6 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -41,10 +40,12 @@ import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.stream.IntStream;
 
 public final class OfficersPanel extends TabPanel {
 
     private static final Logger LOG = Logger.getLogger(OfficersPanel.class.getName());
+    private static final String NONE_SELECTED = "Select an officer above to see its spawn.";
 
     private final AppContext appContext;
     private final OfficersTableModel officersModel = new OfficersTableModel();
@@ -54,7 +55,10 @@ public final class OfficersPanel extends TabPanel {
     private final DropsTableModel dropsModel = new DropsTableModel();
     private final JTable dropsTable = new JTable(dropsModel);
     private final JButton scanButton = new JButton("Scan Gamelogs", Icons.REFRESH);
-    private final JLabel summaryLabel = new JLabel(" ");
+    private final EmptyHint officersHint = EmptyHint.in(officersTable);
+    private final EmptyHint spawnHint = EmptyHint.in(spawnTable, NONE_SELECTED);
+    private final EmptyHint dropsHint = EmptyHint.in(dropsTable);
+    private final JLabel summaryLabel = UiColors.mutedLabel(" ");
     private final JLabel headerLabel = new JLabel(" ");
     private final JTextArea timingText = wrappingText();
     private final JTextArea payoutText = wrappingText();
@@ -99,9 +103,7 @@ public final class OfficersPanel extends TabPanel {
         officersTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         officersTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting() && !applyingRows) {
-                int viewRow = officersTable.getSelectedRow();
-                showDetail(viewRow < 0 ? null
-                        : officersModel.rowAt(officersTable.convertRowIndexToModel(viewRow)));
+                showDetail(officersModel.shownAt(officersTable, officersTable.getSelectedRow()));
             }
         });
         SortableTables.withWidths(officersTable, officersModel, "officers", appContext.tableColumnStateDao);
@@ -110,6 +112,7 @@ public final class OfficersPanel extends TabPanel {
         dropsTable.getSelectionModel().addListSelectionListener(e ->
                 removeDropButton.setEnabled(selected != null && dropsTable.getSelectedRow() >= 0));
         TableStyler.style(dropsTable);
+        EveEntityCells.install(dropsTable, appContext.itemIconService);
         ColumnWidthMemory.install(dropsTable, "officerDrops", appContext.tableColumnStateDao);
 
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT,
@@ -120,7 +123,7 @@ public final class OfficersPanel extends TabPanel {
     }
 
     private JPanel buildDetailPanel() {
-        headerLabel.setFont(headerLabel.getFont().deriveFont(Font.BOLD, headerLabel.getFont().getSize2D() + 2f));
+        Titles.headline(headerLabel);
 
         JPanel header = new JPanel();
         header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
@@ -131,6 +134,8 @@ public final class OfficersPanel extends TabPanel {
         addLeftAligned(header, payoutText);
 
         beltCombo.setEditable(true);
+        InlineCompletion.install((JTextField) beltCombo.getEditor().getEditorComponent(),
+                InlineCompletion.Use.FREE_TEXT, typed -> Completions.ofName(typed, belts()));
         ComboSizing.fix(beltCombo, 280);
         ComboSizing.fix(notesField, notesField.getPreferredSize().width);
         saveButton.addActionListener(e -> saveDetails());
@@ -174,8 +179,7 @@ public final class OfficersPanel extends TabPanel {
     }
 
     private static JPanel sectionHeader(String title, JComponent... trailing) {
-        JLabel label = new JLabel(title);
-        label.setFont(label.getFont().deriveFont(Font.BOLD));
+        JLabel label = Titles.section(title);
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
         for (JComponent component : trailing) {
             right.add(component);
@@ -239,23 +243,22 @@ public final class OfficersPanel extends TabPanel {
     }
 
     private void updateSummary(List<OfficerSighting> sightings) {
-        NpcCatalog catalog = appContext.officerService.catalog();
-        if (catalog.isEmpty()) {
-            summaryLabel.setText("The NPC catalog isn't downloaded yet, so officers can't be recognized. "
-                    + "Scan Gamelogs downloads it (needs internet).");
-            return;
-        }
+        officersHint.say(appContext.officerService.catalog().isEmpty()
+                ? "The NPC catalog isn't downloaded yet, so officers can't be recognized.\nClick Scan Gamelogs to "
+                + "download it."
+                : "No officers in your Gamelogs yet.\nNew kills show up here within 10 minutes. Click Scan Gamelogs "
+                + "to check right away.");
         if (sightings.isEmpty()) {
-            summaryLabel.setText("No officers in your Gamelogs yet. New kills show up here within 10 minutes; "
-                    + "Scan Gamelogs checks right away.");
+            summaryLabel.setText(" ");
             return;
         }
         long killed = sightings.stream().filter(OfficerSighting::killed).count();
         double total = sightings.stream().mapToDouble(OfficerSighting::totalValue).sum();
         OfficerSighting latest = sightings.get(0);
         summaryLabel.setText(sightings.size() + (sightings.size() == 1 ? " sighting" : " sightings")
-                + " · " + killed + " killed · bounties + drops: " + IskFormatter.format(total)
-                + " · latest: " + latest.officerName() + ", " + DateUtil.formatEveTime(latest.firstSeenAt()) + " EVE");
+                + "  ·  " + killed + " killed  ·  bounties + drops: " + IskFormatter.format(total)
+                + "  ·  latest: " + latest.officerName() + ", " + DateUtil.formatEveTime(latest.firstSeenAt())
+                + " EVE");
     }
 
     private void showDetail(OfficerSighting sighting) {
@@ -271,9 +274,11 @@ public final class OfficersPanel extends TabPanel {
         dropsModel.setRows(List.of());
         dropsTotalLabel.setText("");
         beltModel.removeAllElements();
+        headerLabel.setVisible(present);
+        spawnHint.say(present ? "" : NONE_SELECTED);
+        dropsHint.say(present ? "No drops noted yet.\nClick Add... to note what it dropped." : "");
 
         if (!present) {
-            headerLabel.setText("Select an officer above to see its spawn.");
             setDetailText(timingText, "");
             setDetailText(payoutText, "");
             notesField.setText("");
@@ -295,6 +300,10 @@ public final class OfficersPanel extends TabPanel {
                     belts.forEach(beltModel::addElement);
                     beltCombo.getEditor().setItem(typed);
                 }, "the belts of " + sighting.solarSystem());
+    }
+
+    private List<String> belts() {
+        return IntStream.range(0, beltModel.getSize()).mapToObj(beltModel::getElementAt).toList();
     }
 
     private void refreshDetail(OfficerSighting sighting) {
@@ -336,7 +345,7 @@ public final class OfficersPanel extends TabPanel {
         return "First seen " + DateUtil.formatEveTime(firstSeen) + " EVE, killed "
                 + DateUtil.formatEveClock(sighting.killedAt()) + " ("
                 + formatDuration(Duration.between(firstSeen, sighting.killedAt()))
-                + " later) in " + system + " · " + fight + " · " + escort + "."
+                + " later) in " + system + "  ·  " + fight + "  ·  " + escort + "."
                 + fightersDescription(sighting);
     }
 
@@ -411,11 +420,10 @@ public final class OfficersPanel extends TabPanel {
     }
 
     private void removeDrop() {
-        int viewRow = dropsTable.getSelectedRow();
-        if (viewRow < 0) {
+        OfficerDrop drop = dropsModel.shownAt(dropsTable, dropsTable.getSelectedRow());
+        if (drop == null) {
             return;
         }
-        OfficerDrop drop = dropsModel.rowAt(dropsTable.convertRowIndexToModel(viewRow));
         removeDropButton.setEnabled(false);
         runThenReload(() -> appContext.officerService.removeDrop(drop), "Failed to remove a drop", () -> { });
     }

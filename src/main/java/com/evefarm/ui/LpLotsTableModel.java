@@ -1,13 +1,12 @@
 package com.evefarm.ui;
 
-import com.evefarm.service.ItemIconService;
 import com.evefarm.service.LpPurchaseService.Lot;
 import com.evefarm.ui.column.ColumnDef;
 import com.evefarm.ui.column.ColumnTableModel;
+import com.evefarm.ui.column.Count;
 import com.evefarm.ui.column.Isk;
 import com.evefarm.util.DateUtil;
 
-import javax.swing.ImageIcon;
 import java.util.List;
 import java.util.Locale;
 
@@ -15,20 +14,20 @@ import static com.evefarm.util.Text.count;
 
 public final class LpLotsTableModel extends ColumnTableModel<Lot> {
 
-    private static List<ColumnDef<Lot>> columns(ItemIconService iconService) {
-        return List.of(
+    private static final List<ColumnDef<Lot>> COLUMNS = List.of(
             new ColumnDef<>("date", "Bought On", String.class, r -> DateUtil.format(r.purchase().purchasedAt()),
                     "When you bought it, in your local time"),
-            new ColumnDef<>("icon", "", ImageIcon.class,
-                    r -> iconService.iconOrPlaceholder(r.purchase().typeId()), "The item's icon"),
-            new ColumnDef<>("item", "Item", String.class, r -> r.purchase().typeName(),
+            new ColumnDef<>("item", "Item", EveEntity.class,
+                    r -> EveEntity.item(r.purchase().typeName(), r.purchase().typeId()),
                     "The item you bought"),
             new ColumnDef<>("character", "Character", EveEntity.class,
                     r -> EveEntity.character(r.purchase().characterName(), r.purchase().characterId()),
                     "The character who bought it"),
-            new ColumnDef<>("corporation", "Corporation", String.class, false, r -> r.purchase().corporationName(),
+            new ColumnDef<>("corporation", "Corporation", EveEntity.class, false,
+                    r -> EveEntity.corporation(r.purchase().corporationName(), r.purchase().corporationId()),
                     "The corporation whose LP store sold it"),
-            new ColumnDef<>("offers", "Offers", Integer.class, false, r -> r.purchase().offers(),
+            new ColumnDef<>("offers", "Offers", Count.class, false,
+                    r -> new Count(r.purchase().offers()),
                     "How many times you bought the offer"),
             new ColumnDef<>("units", "Units", String.class, r -> count(r.purchase().units()),
                     "How many units the purchase gave you"),
@@ -69,11 +68,10 @@ public final class LpLotsTableModel extends ColumnTableModel<Lot> {
             new ColumnDef<>("notes", "Notes", String.class, r -> nullToEmpty(r.purchase().notes()),
                     "Your notes on the purchase"),
             new ColumnDef<>("purchaseId", "Purchase ID", Long.class, false, r -> r.purchase().purchaseId(),
-                    "EVE Farm's number for the purchase")
-        );
-    }
+                    "Isolated Tech's number for the purchase")
+    );
 
-    public LpLotsTableModel(ItemIconService iconService) {
-        super(columns(iconService));
+    public LpLotsTableModel() {
+        super(COLUMNS);
     }
 }

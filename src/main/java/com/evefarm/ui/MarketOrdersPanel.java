@@ -55,6 +55,9 @@ public final class MarketOrdersPanel extends TabPanel {
 
     private void loadRowsFromDatabase() {
         boolean includeClosed = showClosedCheckBox.isSelected();
+        filteredTable.setEmptyText(includeClosed ? "No market orders yet.\nRun Update > Market Orders to read them "
+                + "from EVE." : "No open market orders.\nRun Update > Market Orders to read them from EVE, or tick "
+                + "Show closed orders to see the old ones.");
         BackgroundLoader.load(loadGeneration, () -> appContext.marketOrderService.getOrderRows(includeClosed,
                         appContext.corporationService.orderRows(includeClosed)),
                 this::applyRows, "market orders",
@@ -74,9 +77,9 @@ public final class MarketOrdersPanel extends TabPanel {
                 .sum();
         int closed = rows.size() - active.size();
         String summary = count(active.size(), closed == 0 ? "order" : "active order")
-                + " · Total value: " + totalValue(active)
-                + " · Total broker's fees: " + IskFormatter.format(totalBrokerFees);
-        return closed == 0 ? summary : summary + " · " + count(closed, "closed order");
+                + "  ·  Total value: " + totalValue(active)
+                + "  ·  Total broker's fees: " + IskFormatter.format(totalBrokerFees);
+        return closed == 0 ? summary : summary + "  ·  " + count(closed, "closed order");
     }
 
     private static String count(int number, String noun) {
@@ -113,15 +116,13 @@ public final class MarketOrdersPanel extends TabPanel {
         filterBarContainer = new JPanel();
         jScrollPane2 = new JScrollPane();
         table = new JTable();
-        orderCountLabel = new JLabel();
+        orderCountLabel = UiColors.mutedLabel("0 orders");
         showClosedCheckBox = new JCheckBox("Show closed orders");
         bottomBar = new JPanel(new BorderLayout(12, 0));
         bottomBar.add(orderCountLabel, BorderLayout.CENTER);
         bottomBar.add(showClosedCheckBox, BorderLayout.EAST);
 
         jScrollPane2.setViewportView(table);
-
-        orderCountLabel.setText("0 orders");
 
         FilteredTable.layOut(this, filterBarContainer, jScrollPane2, bottomBar);
     }

@@ -17,6 +17,7 @@ import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.Shape;
+import java.awt.Toolkit;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Rectangle2D;
@@ -62,6 +63,7 @@ final class TrackerHoverOverlay extends AbstractOverlay implements Overlay {
         long start = System.nanoTime();
         reveal = 0;
         revealTimer = new Timer(15, e -> {
+            Toolkit.getDefaultToolkit().sync();
             double progress = Math.min(1, (System.nanoTime() - start) / 1_000_000.0 / REVEAL_MILLIS);
             reveal = 1 - Math.pow(1 - progress, 3);
             if (progress >= 1) {
@@ -86,19 +88,19 @@ final class TrackerHoverOverlay extends AbstractOverlay implements Overlay {
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             if (reveal < 1) {
                 double revealed = area.getWidth() * reveal;
-                g.setPaint(plot.getBackgroundPaint());
+                g.setPaint(chartPanel.getBackground());
                 g.fill(new Rectangle2D.Double(area.getX() + revealed, area.getY(),
                         area.getWidth() - revealed + 1, area.getHeight()));
             } else if (item >= 0) {
-                paintHover(g, plot, area);
+                paintHover(g, plot, area, chartPanel.getBackground());
             }
         } finally {
             g.dispose();
         }
     }
 
-    private void paintHover(Graphics2D g, XYPlot plot, Rectangle2D area) {
-        if (!(plot.getDataset(1) instanceof TimeSeriesCollection dataset) || dataset.getSeriesCount() == 0
+    private void paintHover(Graphics2D g, XYPlot plot, Rectangle2D area, Color background) {
+        if (!(plot.getDataset() instanceof TimeSeriesCollection dataset) || dataset.getSeriesCount() == 0
                 || item >= dataset.getItemCount(0)) {
             return;
         }
@@ -107,12 +109,11 @@ final class TrackerHoverOverlay extends AbstractOverlay implements Overlay {
             return;
         }
         boolean dark = FlatLaf.isLafDark();
-        Color background = plot.getBackgroundPaint() instanceof Color color ? color : Color.WHITE;
-        Color foreground = uiColor("Label.foreground", dark ? Color.LIGHT_GRAY : Color.BLACK);
+        Color foreground = UiColors.themed("Label.foreground", dark ? Color.LIGHT_GRAY : Color.BLACK);
 
         Shape clip = g.getClip();
         g.clip(area);
-        g.setColor(withAlpha(foreground, 90));
+        g.setColor(UiColors.withAlpha(foreground, 90));
         g.setStroke(new BasicStroke(1f));
         g.draw(new Line2D.Double(x, area.getMinY(), x, area.getMaxY()));
         List<Row> rows = new ArrayList<>();
@@ -165,9 +166,9 @@ final class TrackerHoverOverlay extends AbstractOverlay implements Overlay {
         g.setColor(new Color(0, 0, 0, dark ? 90 : 28));
         g.fill(new RoundRectangle2D.Double(boxX + 1, boxY + 2, width, height, ARC, ARC));
         RoundRectangle2D box = new RoundRectangle2D.Double(boxX, boxY, width, height, ARC, ARC);
-        g.setColor(dark ? blend(background, Color.WHITE, 0.08) : Color.WHITE);
+        g.setColor(dark ? UiColors.blend(Color.WHITE, background, 0.08) : Color.WHITE);
         g.fill(box);
-        g.setColor(withAlpha(foreground, dark ? 70 : 45));
+        g.setColor(UiColors.withAlpha(foreground, dark ? 70 : 45));
         g.setStroke(new BasicStroke(1f));
         g.draw(box);
 
@@ -188,19 +189,4 @@ final class TrackerHoverOverlay extends AbstractOverlay implements Overlay {
         }
     }
 
-    private static Color uiColor(String key, Color fallback) {
-        Color color = UIManager.getColor(key);
-        return color == null ? fallback : color;
-    }
-
-    private static Color withAlpha(Color color, int alpha) {
-        return new Color(color.getRed(), color.getGreen(), color.getBlue(), alpha);
-    }
-
-    private static Color blend(Color base, Color over, double amount) {
-        return new Color(
-                (int) Math.round(base.getRed() + (over.getRed() - base.getRed()) * amount),
-                (int) Math.round(base.getGreen() + (over.getGreen() - base.getGreen()) * amount),
-                (int) Math.round(base.getBlue() + (over.getBlue() - base.getBlue()) * amount));
-    }
 }

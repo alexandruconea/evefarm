@@ -4,6 +4,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -38,7 +40,8 @@ class ApplyUpdateShellScriptTest {
 
     private void run(Path install, Path staged, Path log, long processId, int waitSeconds) throws Exception {
         Process process = new ProcessBuilder("/bin/sh", script().toString(), String.valueOf(processId),
-                install.toString(), staged.toString(), log.toString(), "nolaunch", String.valueOf(waitSeconds))
+                install.toString(), staged.toString(), log.toString(), "IsolatedTech", "nolaunch",
+                String.valueOf(waitSeconds))
                 .redirectErrorStream(true)
                 .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                 .start();
@@ -46,14 +49,14 @@ class ApplyUpdateShellScriptTest {
     }
 
     private Path oldVersion(Path parent) throws IOException {
-        Path install = Files.createDirectories(parent.resolve("EVEFarm"));
+        Path install = Files.createDirectories(parent.resolve("IsolatedTech"));
         Files.createDirectories(install.resolve("bin"));
         Files.writeString(install.resolve("version.txt"), "old");
         return install;
     }
 
     private Path newVersion(Path parent) throws IOException {
-        Path staged = Files.createDirectories(parent.resolve("EVEFarm.update"));
+        Path staged = Files.createDirectories(parent.resolve("IsolatedTech.update"));
         Files.writeString(staged.resolve("version.txt"), "new");
         return staged;
     }
@@ -67,10 +70,31 @@ class ApplyUpdateShellScriptTest {
         run(install, staged, log, finishedProcess(), 120);
 
         assertEquals("new", Files.readString(install.resolve("version.txt")));
-        assertEquals("old", Files.readString(temp.resolve("EVEFarm.old").resolve("version.txt")));
+        assertEquals("old", Files.readString(temp.resolve("IsolatedTech.old").resolve("version.txt")));
         assertFalse(Files.exists(staged));
         assertTrue(Files.readString(log).contains("installed the new version"));
         assertFalse(Files.exists(temp.resolve("update-failed.txt")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"IsolatedTech", "EVEFarm"})
+    void theNewVersionIsStartedUnderTheNameTheCopyWasInstalledWith(String name) throws Exception {
+        Path install = oldVersion(temp);
+        Path launcher = Files.createDirectories(newVersion(temp).resolve("bin")).resolve(name);
+        Path started = temp.resolve("started.txt");
+        Files.writeString(launcher, "#!/bin/sh\necho \"$0\" > '" + started + "'\n");
+        assertTrue(launcher.toFile().setExecutable(true));
+
+        Process process = new ProcessBuilder("/bin/sh", script().toString(), String.valueOf(finishedProcess()),
+                install.toString(), temp.resolve("IsolatedTech.update").toString(),
+                temp.resolve("updater.log").toString(), name).start();
+        assertTrue(process.waitFor(30, TimeUnit.SECONDS), "the script finished");
+
+        for (int i = 0; i < 100 && !Files.isRegularFile(started); i++) {
+            Thread.sleep(50);
+        }
+        Thread.sleep(100);
+        assertEquals(install.resolve("bin").resolve(name).toString(), Files.readString(started).strip());
     }
 
     @Test
@@ -97,7 +121,7 @@ class ApplyUpdateShellScriptTest {
         assertEquals("new", Files.readString(install.resolve("version.txt")));
         assertEquals("mine", Files.readString(install.resolve("notes.txt")));
         assertEquals("hidden", Files.readString(install.resolve(".hidden")));
-        assertFalse(Files.exists(temp.resolve("EVEFarm.old").resolve("notes.txt")));
+        assertFalse(Files.exists(temp.resolve("IsolatedTech.old").resolve("notes.txt")));
     }
 
     @Test

@@ -131,7 +131,7 @@ public final class BackupRestoreService {
             if (normalizedTarget.equals(path)
                     || (Files.exists(normalizedTarget) && Files.exists(path)
                     && Files.isSameFile(normalizedTarget, path))) {
-                throw new IOException("Refusing to overwrite an EVE Farm working database file: " + target);
+                throw new IOException("Refusing to overwrite an Isolated Tech working database file: " + target);
             }
         }
     }
@@ -242,12 +242,12 @@ public final class BackupRestoreService {
             try (ResultSet rs = statement.executeQuery(
                     "SELECT name FROM sqlite_master WHERE type='table' AND name='schema_version'")) {
                 if (!rs.next()) {
-                    return "This doesn't look like an EVE Farm database (no schema_version table).";
+                    return "This doesn't look like an Isolated Tech database (no schema_version table).";
                 }
             }
             try (ResultSet rs = statement.executeQuery("SELECT COALESCE(MAX(version), 0) FROM schema_version")) {
                 if (rs.next() && rs.getInt(1) > MigrationRunner.latestVersion()) {
-                    return "This backup was made by a newer version of EVE Farm. Update EVE Farm first, "
+                    return "This backup was made by a newer version of Isolated Tech. Update Isolated Tech first, "
                             + "then restore it.";
                 }
             }
@@ -274,7 +274,7 @@ public final class BackupRestoreService {
                 reference.close();
             }
         } catch (Exception e) {
-            return "The backup can't be upgraded to this version of EVE Farm: " + e.getMessage();
+            return "The backup can't be upgraded to this version of Isolated Tech: " + e.getMessage();
         } finally {
             if (copy != null) {
                 deleteIfExists(copy);

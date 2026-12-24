@@ -19,7 +19,6 @@ import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
 import java.awt.BorderLayout;
 import java.awt.Component;
-import java.awt.Font;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -29,6 +28,7 @@ public final class SpawnsPanel extends TabPanel {
 
     private static final String PANEL_KEY = "spawns";
     private static final String SAVE_TITLE = "Save Spawns Report";
+    private static final String NONE_SELECTED = "Select a spawn above to see its NPCs.";
 
     private final AppContext appContext;
     private final SpawnsTableModel tableModel = new SpawnsTableModel();
@@ -38,7 +38,8 @@ public final class SpawnsPanel extends TabPanel {
     private final JButton saveButton = new JButton("Save as .txt...", Icons.DOCUMENT);
     private final SpawnTableModel detailModel = new SpawnTableModel();
     private final JTable detailTable = new JTable(detailModel);
-    private final JLabel detailHeader = new JLabel("Select a spawn to see its NPCs.");
+    private final EmptyHint detailHint = EmptyHint.in(detailTable, NONE_SELECTED);
+    private final JLabel detailHeader = Titles.section(" ");
     private final JLabel fightersLabel = new JLabel(" ");
     private final AtomicInteger detailGeneration = new AtomicInteger();
     private final DataTablePanelSupport<SpawnRow> support;
@@ -49,6 +50,8 @@ public final class SpawnsPanel extends TabPanel {
         support = new DataTablePanelSupport<>(appContext, PANEL_KEY, tableModel, table, filterBarContainer,
                 countLabel, "spawns", appContext.officerService::listAllSpawns);
         support.setOnRowsShown(() -> saveButton.setEnabled(table.getRowCount() > 0));
+        support.setEmptyText("No spawns yet.\nIsolated Tech reads them from your Gamelogs. Run Update > NPC Kills to "
+                + "read them now.");
         support.init();
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.getSelectionModel().addListSelectionListener(e -> {
@@ -65,19 +68,18 @@ public final class SpawnsPanel extends TabPanel {
     private void buildUi() {
         setLayout(new BorderLayout());
 
-        JPanel listPanel = new JPanel(new BorderLayout());
+        JPanel listPanel = new JPanel(new BorderLayout(0, 6));
         listPanel.add(filterBarContainer, BorderLayout.NORTH);
         listPanel.add(new JScrollPane(table), BorderLayout.CENTER);
         saveButton.setEnabled(false);
         saveButton.setToolTipText("Save the spawns shown in the list, each with its NPCs, to a text file");
         saveButton.addActionListener(e -> saveReport());
         JPanel footer = new JPanel(new BorderLayout());
-        footer.setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
         footer.add(countLabel, BorderLayout.WEST);
         footer.add(saveButton, BorderLayout.EAST);
         listPanel.add(footer, BorderLayout.SOUTH);
 
-        detailHeader.setFont(detailHeader.getFont().deriveFont(Font.BOLD));
+        detailHeader.setVisible(false);
         detailHeader.setAlignmentX(Component.LEFT_ALIGNMENT);
         fightersLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
         fightersLabel.putClientProperty("html.disable", Boolean.TRUE);
@@ -136,18 +138,20 @@ public final class SpawnsPanel extends TabPanel {
     }
 
     private SpawnRow selectedRow() {
-        int viewRow = table.getSelectedRow();
-        return viewRow < 0 ? null : tableModel.rowAt(table.convertRowIndexToModel(viewRow));
+        return tableModel.shownAt(table, table.getSelectedRow());
     }
 
     private void showDetail(SpawnRow spawn) {
         int generation = detailGeneration.incrementAndGet();
         if (spawn == null) {
-            detailHeader.setText("Select a spawn to see its NPCs.");
+            detailHint.say(NONE_SELECTED);
+            detailHeader.setVisible(false);
             fightersLabel.setVisible(false);
             detailModel.setRows(List.of());
             return;
         }
+        detailHint.say("");
+        detailHeader.setVisible(true);
         fightersLabel.setText(fightersDescription(spawn.contributions()));
         fightersLabel.setVisible(spawn.contributions().size() > 1);
         detailHeader.setText(headline(spawn));

@@ -19,7 +19,6 @@ import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JSlider;
 import javax.swing.JTextField;
-import javax.swing.border.EmptyBorder;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Frame;
@@ -78,10 +77,7 @@ public final class SettingsDialog extends JDialog {
         super(owner, "Settings", true);
         this.settingsDao = settingsDao;
 
-        setLayout(new BorderLayout());
-        add(buildForm(), BorderLayout.CENTER);
-        add(buildButtons(), BorderLayout.SOUTH);
-
+        Dialogs.fill(this, buildForm(), Dialogs.confirming(this, Dialogs.save(this::save), Dialogs.cancel(this)));
         loadCurrentValues();
         soundsBox.addActionListener(e -> {
             volumeSlider.setEnabled(soundsBox.isSelected());
@@ -104,9 +100,7 @@ public final class SettingsDialog extends JDialog {
         ComboSizing.fix(defaultPriceCombo, FIELD_WIDTH);
 
         JPanel panel = new JPanel(new GridBagLayout());
-        panel.setBorder(new EmptyBorder(12, 12, 12, 12));
         GridBagConstraints c = new GridBagConstraints();
-        c.insets = new Insets(4, 4, 4, 4);
         c.anchor = GridBagConstraints.WEST;
 
         int row = 0;
@@ -148,7 +142,7 @@ public final class SettingsDialog extends JDialog {
         ComboSizing.fix(backupPasswordRepeatField, FIELD_WIDTH);
         String backupPasswordTip = "Your backups also keep your EVE logins, protected with this password, so a backup "
                 + "restored on another computer needs no characters added again. Without it, the logins in a backup "
-                + "work only on this computer. At least " + MIN_BACKUP_PASSWORD + " characters - EVE Farm can't "
+                + "work only on this computer. At least " + MIN_BACKUP_PASSWORD + " characters - Isolated Tech can't "
                 + "recover a forgotten password.";
         backupPasswordField.setToolTipText(backupPasswordTip);
         backupPasswordRepeatField.setToolTipText(backupPasswordTip);
@@ -164,7 +158,7 @@ public final class SettingsDialog extends JDialog {
         notificationsPanel.add(notifyLpTargetBox);
         for (JCheckBox box : List.of(notifyJobsBox, notifyOrdersBox, notifySkillsBox, notifyContractsBox,
                 notifyLpTargetBox)) {
-            box.setToolTipText("A desktop notification, checked every 15 minutes while EVE Farm runs");
+            box.setToolTipText("A desktop notification, checked every 15 minutes while Isolated Tech runs");
         }
         c.anchor = GridBagConstraints.NORTHWEST;
         addRow(panel, c, row++, "Notifications:", notificationsPanel);
@@ -242,19 +236,11 @@ public final class SettingsDialog extends JDialog {
     private void addRow(JPanel panel, GridBagConstraints c, int row, String label, Component field) {
         c.gridx = 0;
         c.gridy = row;
+        c.insets = new Insets(4, 0, 4, 12);
         panel.add(new JLabel(label), c);
         c.gridx = 1;
+        c.insets = new Insets(4, 0, 4, 0);
         panel.add(field, c);
-    }
-
-    private JPanel buildButtons() {
-        JPanel panel = new JPanel();
-        JButton save = new JButton("Save", Icons.SAVE);
-        save.addActionListener(e -> save());
-        JButton cancel = new JButton("Cancel", Icons.CANCEL);
-        cancel.addActionListener(e -> dispose());
-        panel.add(ButtonSizing.row(6, save, cancel));
-        return panel;
     }
 
     private void loadCurrentValues() {
@@ -376,7 +362,7 @@ public final class SettingsDialog extends JDialog {
         UiSounds.apply(soundsBox.isSelected(), volumeSlider.getValue());
 
         JOptionPane.showMessageDialog(this,
-                "Saved. Restart EVE Farm for theme changes to take effect. For price provider or "
+                "Saved. Restart Isolated Tech for theme changes to take effect. For price provider or "
                         + "default price changes, click Now next to Market Prices in Update > Update... to load "
                         + "the new prices right away.\n\n"
                         + "Note: \"Default price\" only affects Fuzzwork/Janice - CCP has no buy/sell "

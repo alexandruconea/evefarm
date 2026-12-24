@@ -2,9 +2,9 @@ package com.evefarm.ui.column;
 
 import com.evefarm.ui.ButtonSizing;
 import com.evefarm.ui.CheckList;
+import com.evefarm.ui.Dialogs;
 import com.evefarm.ui.Icons;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JList;
@@ -12,7 +12,6 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import java.awt.BorderLayout;
-import java.awt.FlowLayout;
 import java.awt.Window;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -69,20 +68,14 @@ public final class ColumnChooserDialog extends JDialog {
             confirmed = true;
             dispose();
         });
-        JButton cancel = new JButton("Cancel", Icons.CANCEL);
-        cancel.addActionListener(e -> dispose());
-        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        bottom.add(ButtonSizing.row(6, ok, cancel));
 
-        JPanel content = new JPanel(new BorderLayout(8, 8));
-        content.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        JPanel content = new JPanel(new BorderLayout(8, 0));
         list.setToolTipText("Tick the columns to show. Drag the column headers in the table to reorder them, or "
                 + "use Move Up and Move Down here.");
         content.add(new JScrollPane(list), BorderLayout.CENTER);
         content.add(sideButtons, BorderLayout.EAST);
-        content.add(bottom, BorderLayout.SOUTH);
-        setContentPane(content);
 
+        Dialogs.fill(this, content, Dialogs.confirming(this, ok, Dialogs.cancel(this)));
         setSize(420, 460);
         setLocationRelativeTo(owner);
     }

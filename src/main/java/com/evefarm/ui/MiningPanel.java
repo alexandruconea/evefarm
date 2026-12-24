@@ -3,7 +3,6 @@ package com.evefarm.ui;
 import com.evefarm.AppContext;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.MiningRow;
-import com.evefarm.service.ItemIconService;
 import com.evefarm.service.MiningService;
 import com.evefarm.service.MiningStats;
 import com.evefarm.ui.column.ColumnDescriptions;
@@ -33,7 +32,7 @@ public final class MiningPanel extends TabPanel {
     private static final String PANEL_KEY = "mining";
 
     private final AppContext appContext;
-    private final MiningTableModel tableModel;
+    private final MiningTableModel tableModel = new MiningTableModel();
     private final JTable table = new JTable() {
         @Override
         public String getToolTipText(MouseEvent event) {
@@ -64,7 +63,6 @@ public final class MiningPanel extends TabPanel {
 
     public MiningPanel(AppContext appContext) {
         this.appContext = appContext;
-        this.tableModel = new MiningTableModel(appContext.itemIconService);
         buildUi();
         postInit();
     }
@@ -95,12 +93,11 @@ public final class MiningPanel extends TabPanel {
 
         support = new DataTablePanelSupport<>(appContext, PANEL_KEY, tableModel, table, filterBarContainer,
                 countLabel, "entries", () -> appContext.miningService.getRows(period, valuation, refineRate / 100.0));
-        support.setOnRowsShown(() -> {
-            refreshStats();
-            loadIcons();
-        });
+        support.setOnRowsShown(this::refreshStats);
+        support.setEmptyText("No mining here yet.\nRun Update > Mining Ledger to read it from EVE, or choose a longer "
+                + "time above.\nA character added before Isolated Tech read mining has to be added again in File > "
+                + "Characters...");
         support.init();
-        table.setRowHeight(Math.max(table.getRowHeight(), ItemIconService.RENDER_SIZE + 6));
         TableStyler.style(statsTable);
         ColumnWidthMemory.install(statsTable, "miningStats", appContext.tableColumnStateDao);
     }
@@ -164,29 +161,17 @@ public final class MiningPanel extends TabPanel {
         return selected instanceof MiningStats.GroupBy chosen ? chosen : MiningStats.GroupBy.DAY;
     }
 
-    private void loadIcons() {
-        support.visibleRows().stream().map(MiningRow::iconTypeId).distinct()
-                .forEach(typeId -> appContext.itemIconService.loadAsync(typeId, table::repaint));
-    }
-
     private void refreshStats() {
         List<MiningRow> rows = support.visibleRows();
-        if (rows.isEmpty()) {
-            overallLabel.setText(tableModel.getRowCount() == 0
-                    ? "No mining saved yet. Run Update > Mining Ledger. A character added before mining was "
-                    + "supported must be added again (File > Characters...) to allow it."
-                    : "No mining matches the filter.");
-        } else {
-            overallLabel.setText(summary(MiningStats.overall(rows)));
-        }
+        overallLabel.setText(rows.isEmpty() ? " " : summary(MiningStats.overall(rows)));
         statsModel.setSummaries(MiningStats.grouped(rows, selectedGroupBy()));
         TableStyler.packColumns(statsTable);
     }
 
     static String summary(MiningStats.Summary overall) {
-        return MiningTableModel.formatVolume(overall.volume()) + "   |   " + IskFormatter.format(overall.value())
-                + "   |   " + overall.days() + (overall.days() == 1 ? " day" : " days") + " mined"
-                + "   |   " + IskFormatter.format(overall.valuePerDay()) + " per day";
+        return MiningTableModel.formatVolume(overall.volume()) + "  ·  " + IskFormatter.format(overall.value())
+                + "  ·  " + overall.days() + (overall.days() == 1 ? " day" : " days") + " mined"
+                + "  ·  " + IskFormatter.format(overall.valuePerDay()) + " per day";
     }
 
     private void buildUi() {
@@ -209,7 +194,7 @@ public final class MiningPanel extends TabPanel {
         JPanel ledgerTop = new JPanel(new BorderLayout(0, 6));
         ledgerTop.add(controls, BorderLayout.NORTH);
         ledgerTop.add(filterBarContainer, BorderLayout.CENTER);
-        JPanel ledgerPanel = new JPanel(new BorderLayout());
+        JPanel ledgerPanel = new JPanel(new BorderLayout(0, 6));
         ledgerPanel.setBorder(BorderFactory.createEmptyBorder(0, 8, 4, 8));
         ledgerPanel.add(ledgerTop, BorderLayout.NORTH);
         ledgerPanel.add(new JScrollPane(table), BorderLayout.CENTER);

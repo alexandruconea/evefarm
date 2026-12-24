@@ -81,7 +81,11 @@ public final class MigrationRunner {
             "db/migrations/V56__industry_meta_group.sql",
             "db/migrations/V57__industry_type_ids.sql",
             "db/migrations/V58__kills_in_the_same_second.sql",
-            "db/migrations/V59__location_refusals.sql"
+            "db/migrations/V59__location_refusals.sql",
+            "db/migrations/V60__star_map.sql",
+            "db/migrations/V61__station_details.sql",
+            "db/migrations/V62__agent_station_names.sql",
+            "db/migrations/V63__location_types.sql"
     );
 
     public static void run(Database database) {
@@ -133,9 +137,9 @@ public final class MigrationRunner {
             throw new IllegalStateException("Failed to check schema_version", e);
         }
         if (newest > latestVersion()) {
-            throw new IllegalStateException("Your EVE Farm data was saved by a newer version of EVE Farm (database V"
-                    + newest + ", this version knows up to V" + latestVersion() + "). Install the latest EVE Farm "
-                    + "to open it.");
+            throw new IllegalStateException("Your Isolated Tech data was saved by a newer version of Isolated Tech "
+                    + "(database V" + newest + ", this version knows up to V" + latestVersion() + "). Install the "
+                    + "latest Isolated Tech to open it.");
         }
     }
 

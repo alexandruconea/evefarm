@@ -25,7 +25,7 @@ class MarketOrdersPanelTest {
                 order(false, 1_000, 5, 150.0),
                 order(false, 2.5, 100, null)));
 
-        assertEquals("2 orders · Total value: 5,250.00 ISK · Total broker's fees: 150.00 ISK", summary);
+        assertEquals("2 orders  ·  Total value: 5,250.00 ISK  ·  Total broker's fees: 150.00 ISK", summary);
     }
 
     @Test
@@ -34,7 +34,7 @@ class MarketOrdersPanelTest {
                 order(false, 1_000, 5, 10.0),
                 order(true, 20, 10, 5.0)));
 
-        assertEquals("2 orders · Total value: 5,000.00 ISK sell, 200.00 ISK buy · Total broker's fees: 15.00 ISK",
+        assertEquals("2 orders  ·  Total value: 5,000.00 ISK sell, 200.00 ISK buy  ·  Total broker's fees: 15.00 ISK",
                 summary);
     }
 
@@ -45,13 +45,13 @@ class MarketOrdersPanelTest {
                 order(false, "expired", 9_999, 0, 50.0),
                 order(false, "cancelled", 9_999, 3, 50.0)));
 
-        assertEquals("1 active order · Total value: 5,000.00 ISK · Total broker's fees: 10.00 ISK · 2 closed orders",
+        assertEquals("1 active order  ·  Total value: 5,000.00 ISK  ·  Total broker's fees: 10.00 ISK  ·  2 closed orders",
                 summary);
     }
 
     @Test
     void noOrdersMeansNothingIsListed() {
-        assertEquals("0 orders · Total value: 0.00 ISK · Total broker's fees: 0.00 ISK",
+        assertEquals("0 orders  ·  Total value: 0.00 ISK  ·  Total broker's fees: 0.00 ISK",
                 MarketOrdersPanel.summary(List.of()));
     }
 

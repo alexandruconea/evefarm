@@ -6,7 +6,6 @@ import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JMenuBar;
 import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
 import java.awt.AWTEvent;
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -45,8 +44,8 @@ final class WindowChrome {
             frame.dispose();
         }
         frame.setUndecorated(true);
-        Color edge = UIManager.getColor("controlShadow");
-        frame.getRootPane().setBorder(BorderFactory.createLineBorder(edge == null ? Color.GRAY : edge));
+        frame.getRootPane().setBorder(BorderFactory.createLineBorder(
+                UiColors.themed("controlShadow", Color.GRAY)));
 
         menuBar.add(Box.createHorizontalStrut(6), 0);
         menuBar.add(Box.createHorizontalStrut(8));
@@ -102,6 +101,10 @@ final class WindowChrome {
                 if (!SwingUtilities.isLeftMouseButton(e) || EdgeResizer.isResizing(frame)) {
                     return;
                 }
+                if (e.getClickCount() == 2) {
+                    toggleMaximize(frame);
+                    return;
+                }
                 pressedOnScreen = e.getLocationOnScreen();
                 windowAtPress = frame.getLocation();
             }
@@ -126,13 +129,6 @@ final class WindowChrome {
             @Override
             public void mouseReleased(MouseEvent e) {
                 pressedOnScreen = null;
-            }
-
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                if (SwingUtilities.isLeftMouseButton(e) && e.getClickCount() == 2) {
-                    toggleMaximize(frame);
-                }
             }
         };
         handle.addMouseListener(drag);
@@ -171,10 +167,7 @@ final class WindowChrome {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             boolean hover = getModel().isRollover();
             boolean pressed = getModel().isPressed();
-            Color glyph = UIManager.getColor("MenuBar.foreground");
-            if (glyph == null) {
-                glyph = Color.BLACK;
-            }
+            Color glyph = UiColors.themed("MenuBar.foreground", Color.BLACK);
             if (kind == Kind.CLOSE && (hover || pressed)) {
                 g2.setColor(pressed ? CLOSE_PRESSED : CLOSE_HOVER);
                 g2.fillRect(0, 0, getWidth(), getHeight());

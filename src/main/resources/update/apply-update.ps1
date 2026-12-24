@@ -1,5 +1,6 @@
 param(
     [Parameter(Mandatory = $true)][int]$ProcessId,
+    [Parameter(Mandatory = $true)][string]$AppName,
     [Parameter(Mandatory = $true)][string]$InstallDir,
     [Parameter(Mandatory = $true)][string]$StagedDir,
     [Parameter(Mandatory = $true)][string]$LogFile,
@@ -70,25 +71,25 @@ function Expand-Update([string]$Archive, [string]$Sha256, [string]$Into) {
     $copy = Join-Path $unpackDir 'update.zip'
     Copy-Item -LiteralPath $Archive -Destination $copy
     if ((Get-Sha256 $copy) -ne $Sha256) {
-        throw "the downloaded update was changed after EVE Farm checked its signature"
+        throw "the downloaded update was changed after Isolated Tech checked its signature"
     }
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $files = Join-Path $unpackDir 'files'
     [System.IO.Compression.ZipFile]::ExtractToDirectory($copy, $files)
-    $app = Join-Path $files 'EVEFarm'
-    if (-not (Test-Path -LiteralPath (Join-Path $app 'EVEFarm.exe') -PathType Leaf) -or
+    $app = Join-Path $files $AppName
+    if (-not (Test-Path -LiteralPath (Join-Path $app "$AppName.exe") -PathType Leaf) -or
         -not (Test-Path -LiteralPath (Join-Path $app 'app\evefarm.jar') -PathType Leaf)) {
-        throw "the update doesn't contain EVEFarm.exe"
+        throw "the update doesn't contain $AppName.exe"
     }
     Move-Item -LiteralPath $app -Destination $Into
     Remove-Item -LiteralPath $unpackDir -Recurse -Force
 }
 
 try {
-    Write-Log "waiting for EVE Farm (pid $ProcessId) to exit"
+    Write-Log "waiting for Isolated Tech (pid $ProcessId) to exit"
     $process = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
     if ($process -and -not $process.WaitForExit(120000)) {
-        throw "EVE Farm did not exit"
+        throw "Isolated Tech did not exit"
     }
     $appPrefix = $InstallDir.TrimEnd('\') + '\'
     $deadline = (Get-Date).AddSeconds(60)
@@ -165,7 +166,7 @@ try {
     try {
         Set-Content -LiteralPath $failureFile -Value $reason -Encoding UTF8
     } catch {
-        Write-Log "could not record the failure for EVE Farm"
+        Write-Log "could not record the failure for Isolated Tech"
     }
     if (-not (Test-Path -LiteralPath $InstallDir) -and (Test-Path -LiteralPath $previousDir)) {
         Move-Item -LiteralPath $previousDir -Destination $InstallDir
@@ -174,5 +175,5 @@ try {
 }
 
 if (-not $NoLaunch) {
-    Start-Process -FilePath (Join-Path $InstallDir 'EVEFarm.exe') -WorkingDirectory $InstallDir
+    Start-Process -FilePath (Join-Path $InstallDir "$AppName.exe") -WorkingDirectory $InstallDir
 }

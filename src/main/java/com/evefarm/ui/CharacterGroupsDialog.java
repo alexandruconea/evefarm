@@ -18,7 +18,6 @@ import javax.swing.JScrollPane;
 import javax.swing.ListSelectionModel;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Window;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -35,7 +34,7 @@ final class CharacterGroupsDialog extends JDialog {
 
     private final Map<String, Set<Long>> groups = new LinkedHashMap<>();
     private final DefaultListModel<String> names = new DefaultListModel<>();
-    private final JList<String> list = new JList<>(names);
+    private final JList<String> list = TileList.of(names, name -> new TileList.Look(null, name));
     private final Map<Long, JCheckBox> boxes = new LinkedHashMap<>();
     private final Set<Long> corporationIds = new HashSet<>();
     private final JButton renameButton = new JButton("Rename...");
@@ -57,7 +56,7 @@ final class CharacterGroupsDialog extends JDialog {
         groups.keySet().forEach(names::addElement);
 
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        list.putClientProperty("html.disable", Boolean.TRUE);
+        EmptyHint.in(list, "No groups yet.\nNew... makes the first one.");
         list.addListSelectionListener(e -> showMembers());
         JButton newButton = new JButton("New...", Icons.ADD);
         newButton.addActionListener(e -> addGroup());
@@ -79,7 +78,7 @@ final class CharacterGroupsDialog extends JDialog {
             members.add(box);
         }
         if (!corporations.isEmpty()) {
-            JLabel heading = new JLabel("Corporations:");
+            JLabel heading = Titles.section("Corporations");
             heading.setBorder(BorderFactory.createEmptyBorder(10, 0, 4, 0));
             members.add(heading);
         }
@@ -96,24 +95,14 @@ final class CharacterGroupsDialog extends JDialog {
         membersScroll.setPreferredSize(new Dimension(240, 260));
         membersScroll.setBorder(BorderFactory.createEmptyBorder());
         JPanel right = new JPanel(new BorderLayout(0, 6));
-        right.add(new JLabel(corporations.isEmpty() ? "Characters in the group:" : "In the group:"),
+        right.add(Titles.section(corporations.isEmpty() ? "Characters in the group" : "In the group"),
                 BorderLayout.NORTH);
         right.add(membersScroll, BorderLayout.CENTER);
 
-        JButton save = new JButton("Save", Icons.SAVE);
-        save.addActionListener(e -> save());
-        JButton cancel = new JButton("Cancel", Icons.CANCEL);
-        cancel.addActionListener(e -> dispose());
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        buttons.add(ButtonSizing.row(6, save, cancel));
-        getRootPane().setDefaultButton(save);
-
-        JPanel content = new JPanel(new BorderLayout(12, 10));
-        content.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+        JPanel content = new JPanel(new BorderLayout(12, 0));
         content.add(left, BorderLayout.CENTER);
         content.add(right, BorderLayout.EAST);
-        content.add(buttons, BorderLayout.SOUTH);
-        setContentPane(content);
+        Dialogs.fill(this, content, Dialogs.confirming(this, Dialogs.save(this::save), Dialogs.cancel(this)));
         if (!names.isEmpty()) {
             list.setSelectedIndex(0);
         }

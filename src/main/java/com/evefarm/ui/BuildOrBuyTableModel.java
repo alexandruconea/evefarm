@@ -2,6 +2,7 @@ package com.evefarm.ui;
 
 import com.evefarm.ui.column.ColumnDef;
 import com.evefarm.ui.column.ColumnTableModel;
+import com.evefarm.ui.column.Count;
 import com.evefarm.ui.column.Isk;
 import com.evefarm.util.Text;
 
@@ -37,7 +38,7 @@ public final class BuildOrBuyTableModel extends ColumnTableModel<BuildOrBuyTable
                     "Tick to build the item yourself, clear to buy it"),
             new ColumnDef<>("best", "More Profitable", String.class, Row::moreProfitable,
                     "Whether building or buying the item costs you less"),
-            new ColumnDef<>("item", "Item", String.class, Row::name,
+            new ColumnDef<>("item", "Item", EveEntity.class, r -> EveEntity.item(r.name(), r.typeId()),
                     "An item the build needs that you could make yourself"),
             new ColumnDef<>("kind", "Made by", String.class, r -> r.reaction() ? "Reaction" : "Manufacturing",
                     "Whether a reaction or a manufacturing job makes it"),
@@ -46,7 +47,7 @@ public final class BuildOrBuyTableModel extends ColumnTableModel<BuildOrBuyTable
             new ColumnDef<>("inStock", "In Stock", String.class,
                     r -> r.inStock() > 0 ? Text.count(r.inStock()) : "",
                     "How many come from your assets (see the Stock setting)"),
-            new ColumnDef<>("runs", "Runs", Integer.class, Row::runs,
+            new ColumnDef<>("runs", "Runs", Count.class, r -> new Count(r.runs()),
                     "How many runs the job needs"),
             new ColumnDef<>("surplus", "Surplus", String.class,
                     r -> r.surplus() > 0 ? Text.count(r.surplus()) : "",

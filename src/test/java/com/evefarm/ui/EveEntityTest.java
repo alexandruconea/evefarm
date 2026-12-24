@@ -1,6 +1,6 @@
 package com.evefarm.ui;
 
-import com.evefarm.model.JournalRow.Party;
+import com.evefarm.model.Party;
 import com.evefarm.service.ItemIconService.EveImage;
 import org.junit.jupiter.api.Test;
 
@@ -19,6 +19,14 @@ class EveEntityTest {
                 "alliance")).image());
         assertEquals(EveImage.logo(500001L), EveEntity.party(new Party(500001L, "Caldari State", "faction"))
                 .image());
+    }
+
+    @Test
+    void aBlueprintAndItsCopyHaveTheirOwnPictures() {
+        assertEquals(EveImage.item(587), EveEntity.item("Rifter", 587).image());
+        assertEquals(EveImage.blueprint(691, false), EveEntity.blueprint("Rifter Blueprint", 691, false).image());
+        assertEquals(EveImage.blueprint(691, true), EveEntity.blueprint("Rifter Blueprint", 691, true).image());
+        assertNull(EveEntity.NONE.image());
     }
 
     @Test

@@ -2,38 +2,25 @@ package com.evefarm.ui;
 
 import com.evefarm.AppContext;
 import com.evefarm.model.Corporation;
-import com.evefarm.model.EveCharacter;
 import com.evefarm.model.TrackerSnapshot;
+import com.evefarm.service.ItemIconService;
+import com.evefarm.service.ItemIconService.EveImage;
 import com.evefarm.util.DateUtil;
 import com.formdev.flatlaf.FlatLaf;
-import org.jfree.chart.ChartFactory;
-import org.jfree.chart.ChartMouseEvent;
-import org.jfree.chart.ChartMouseListener;
-import org.jfree.chart.ChartPanel;
 import org.jfree.chart.JFreeChart;
 import org.jfree.chart.LegendItem;
 import org.jfree.chart.LegendItemCollection;
 import org.jfree.chart.axis.DateAxis;
-import org.jfree.chart.axis.NumberAxis;
-import org.jfree.chart.axis.ValueAxis;
 import org.jfree.chart.entity.LegendItemEntity;
-import org.jfree.chart.plot.CrosshairState;
-import org.jfree.chart.plot.PlotRenderingInfo;
 import org.jfree.chart.plot.ValueMarker;
 import org.jfree.chart.plot.XYPlot;
-import org.jfree.chart.renderer.xy.XYAreaRenderer;
-import org.jfree.chart.renderer.xy.XYItemRendererState;
-import org.jfree.chart.renderer.xy.XYLineAndShapeRenderer;
-import org.jfree.data.time.TimeSeries;
+import org.jfree.chart.ui.RectangleInsets;
 import org.jfree.data.time.TimeSeriesCollection;
-import org.jfree.data.xy.XYDataset;
 
-import javax.swing.BoxLayout;
+import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
-import javax.swing.GroupLayout;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
-import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JMenuItem;
@@ -41,8 +28,6 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
-import javax.swing.JSpinner;
-import javax.swing.LayoutStyle;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
@@ -53,10 +38,8 @@ import javax.swing.event.PopupMenuListener;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.Cursor;
 import java.awt.Dimension;
-import java.awt.GradientPaint;
-import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.Stroke;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -85,6 +68,7 @@ public final class TrackerPanel extends TabPanel {
     private static final Color HIDDEN_SERIES_COLOR = new Color(0x89, 0x87, 0x81, 120);
     private static final Ellipse2D LEGEND_DOT = new Ellipse2D.Double(-3.5, -3.5, 7, 7);
     private static final Line2D LEGEND_LINE = new Line2D.Double(-9, 0, 9, 0);
+    private static final RectangleInsets AXIS_OFFSET = new RectangleInsets(4, 4, 4, 4);
 
     private final AppContext appContext;
     private final TrackerChartFactory chartFactory = new TrackerChartFactory();
@@ -93,55 +77,59 @@ public final class TrackerPanel extends TabPanel {
     private final AtomicInteger reloadGeneration = new AtomicInteger(0);
     private final CharacterSelection characters;
     private final DateRangeControls dates;
+    private final JButton manageSnapshotsButton = new JButton("Manage Snapshots...", Icons.ARCHIVE);
+    private final DefaultListModel<Corporation> corporationListModel = new DefaultListModel<>();
+    private final JList<Corporation> corporationList;
+    private JLabel corporationsTitle;
+    private JScrollPane corporationsScroll;
 
-    private ChartPanel chartPanel;
+    private ChartView chartPanel;
     private ChartTimeNavigator timeNavigator;
     private List<TrackerSnapshot> shownSnapshots = List.of();
-    private final DefaultListModel<Corporation> corporationListModel = new DefaultListModel<>();
     private boolean reloadingCorporations;
 
     public TrackerPanel(AppContext appContext) {
-        initComponents();
+        super(new BorderLayout());
         this.appContext = appContext;
-        characters = new CharacterSelection(appContext.characterService, allProfilesCheckBox, characterList,
+        characters = new CharacterSelection(appContext.characterService, appContext.itemIconService,
                 this::reloadChart);
-        dates = new DateRangeControls(quickDateCombo, fromSpinner, toSpinner, this::reloadChart);
-        postInit();
+        dates = new DateRangeControls(this::reloadChart);
+        corporationList = TileList.of(corporationListModel, corporation -> new TileList.Look(
+                appContext.itemIconService.liveImage(EveImage.logo(corporation.corporationId()),
+                        ItemIconService.RENDER_SIZE), corporation.label()));
+        buildUi();
+        dates.choose("1 Month");
+        refreshCharacterFilter();
     }
 
-    private void postInit() {
+    private void buildUi() {
         buildChart();
+        JPanel card = new CardPanel(new BorderLayout());
+        card.add(chartPanel, BorderLayout.CENTER);
+        JPanel center = new JPanel(new BorderLayout());
+        center.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 0));
+        center.add(card, BorderLayout.CENTER);
+        add(center, BorderLayout.CENTER);
+        add(sidebar(), BorderLayout.EAST);
+    }
 
-        ComboSizing.fix(quickDateCombo, ComboSizing.NAME_WIDTH);
-        ComboSizing.fix(fromSpinner, ComboSizing.NAME_WIDTH);
-        ComboSizing.fix(toSpinner, ComboSizing.NAME_WIDTH);
-
-        showButton.setIcon(Icons.EYE);
+    private JPanel sidebar() {
+        JButton showButton = new JButton("Show", Icons.EYE);
         showButton.addActionListener(e -> reloadChart());
-        skillPointFiltersButton.setIcon(Icons.TARGET);
+        JButton skillPointFiltersButton = new JButton("Skill Point Filters...", Icons.TARGET);
         skillPointFiltersButton.addActionListener(e ->
                 new SkillPointFilterDialog(SwingUtilities.getWindowAncestor(this), appContext).setVisible(true));
-        manageSnapshotsButton.setIcon(Icons.ARCHIVE);
         manageSnapshotsButton.addActionListener(e -> openSnapshotManager());
 
-        seriesPanel.setLayout(new BoxLayout(seriesPanel, BoxLayout.Y_AXIS));
         for (String name : TrackerChartFactory.SERIES_NAMES) {
             JCheckBox checkBox = new JCheckBox(name, true);
             checkBox.addActionListener(e -> reloadChart());
             seriesCheckBoxes.put(name, checkBox);
-            seriesPanel.add(checkBox);
         }
+        CheckRows series = new CheckRows();
+        series.show(seriesCheckBoxes.values());
 
-        corporationList.setModel(corporationListModel);
         corporationList.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
-        corporationList.setCellRenderer((list, value, index, isSelected, cellHasFocus) -> {
-            JLabel label = new JLabel(value.label());
-            label.putClientProperty("html.disable", Boolean.TRUE);
-            label.setOpaque(true);
-            label.setBackground(isSelected ? list.getSelectionBackground() : list.getBackground());
-            label.setForeground(isSelected ? list.getSelectionForeground() : list.getForeground());
-            return label;
-        });
         corporationList.setToolTipText("The corporations to add to the chart. A corporation has one snapshot a day "
                 + "of its wallets, assets, market orders, industry jobs and contracts");
         corporationList.addListSelectionListener(e -> {
@@ -150,40 +138,36 @@ public final class TrackerPanel extends TabPanel {
             }
         });
 
-        quickDateCombo.setSelectedItem("1 Month");
-        refreshCharacterFilter();
+        Sidebar sidebar = new Sidebar();
+        dates.addTo(sidebar);
+        sidebar.row(showButton);
+        sidebar.row(skillPointFiltersButton);
+        sidebar.row(manageSnapshotsButton);
+        sidebar.section("Series");
+        sidebar.list(series, 1);
+        characters.addTo(sidebar, 1);
+        corporationsTitle = sidebar.section("Corporations");
+        corporationsScroll = sidebar.list(corporationList, 0.5);
+        return sidebar;
     }
 
     private void buildChart() {
-        JFreeChart chart = ChartFactory.createTimeSeriesChart(
-                null, "Date", null, new TimeSeriesCollection(), true, true, false);
-        XYPlot plot = chart.getXYPlot();
-        plot.setDomainAxis(new DateAxis("Scroll to zoom, drag to move, double-click to show everything"));
-        NumberAxis rangeAxis = new SparseNumberAxis();
-        plot.setRangeAxis(rangeAxis);
-        rangeAxis.setAutoRangeIncludesZero(false);
-        rangeAxis.setNumberFormatOverride(new CompactIskNumberFormat());
+        TrackerPlot plot = new TrackerPlot(
+                new DateAxis("Scroll to zoom, drag to move, double-click to show everything"), new IskAxis());
+        plot.setAxisOffset(AXIS_OFFSET);
+        JFreeChart chart = new JFreeChart(null, JFreeChart.DEFAULT_TITLE_FONT, plot, true);
 
-        ChartStyle style = ChartStyle.current("Panel.background");
-        Color background = style.background();
-        Color foreground = UIManager.getColor("Label.foreground");
-        if (foreground == null) {
-            foreground = style.dark() ? Color.LIGHT_GRAY : Color.BLACK;
-        }
-        style.apply(chart, plot, plot.getDomainAxis(), rangeAxis);
-        XYLineAndShapeRenderer lines = new XYLineAndShapeRenderer(true, false);
-        lines.setDrawSeriesLineAsPath(true);
-        plot.setRenderer(1, lines);
-        if (chart.getLegend() != null) {
-            chart.getLegend().setBackgroundPaint(background);
-            chart.getLegend().setItemPaint(foreground);
-            chart.getLegend().setItemFont(chart.getLegend().getItemFont().deriveFont(12f));
-        }
+        ChartStyle style = ChartStyle.current("Table.background");
+        style.apply(chart, plot);
+        plot.setNoDataMessage("No snapshots in these days. Run Update > Tracker Snapshot to save one.");
+        plot.setNoDataMessageFont(style.uiFont());
+        plot.setNoDataMessagePaint(style.mutedInk());
+        chart.getLegend().setBackgroundPaint(null);
+        chart.getLegend().setItemPaint(UIManager.getColor("Label.foreground"));
+        chart.getLegend().setItemFont(style.uiFont());
 
-        chartPanel = new ChartPanel(chart);
-        chartPanel.setBackground(background);
-        chartPanel.setPreferredSize(new Dimension(700, 500));
-        chartPanel.setPopupMenu(null);
+        chartPanel = new ChartView(chart, new Dimension(700, 500));
+        chartPanel.setBackground(style.background());
         chartPanel.setDisplayToolTips(false);
         chartPanel.addOverlay(hoverOverlay);
         timeNavigator = new ChartTimeNavigator(chartPanel, hoverOverlay::clearHover);
@@ -215,56 +199,14 @@ public final class TrackerPanel extends TabPanel {
         };
         chartPanel.addMouseListener(pointer);
         chartPanel.addMouseMotionListener(pointer);
-        chartPanel.addChartMouseListener(new ChartMouseListener() {
-            @Override
-            public void chartMouseClicked(ChartMouseEvent event) {
-                if (SwingUtilities.isLeftMouseButton(event.getTrigger())
-                        && event.getEntity() instanceof LegendItemEntity legend
-                        && legend.getSeriesKey() instanceof String seriesName) {
-                    toggleSeries(seriesName);
-                }
-            }
-
-            @Override
-            public void chartMouseMoved(ChartMouseEvent event) {
-                chartPanel.setCursor(event.getEntity() instanceof LegendItemEntity
-                        ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR) : null);
-            }
-        });
-
-        chartContainerPanel.setLayout(new BorderLayout());
-        chartContainerPanel.add(chartPanel, BorderLayout.CENTER);
+        Clicks.onLinks(chartPanel, this::seriesInLegendAt,
+                series -> seriesCheckBoxes.get(series).isSelected() ? "Click to hide" : "Click to show",
+                this::toggleSeries);
     }
 
-    private static final class SparseNumberAxis extends NumberAxis {
-        @Override
-        protected double estimateMaximumTickLabelHeight(Graphics2D g2) {
-            return super.estimateMaximumTickLabelHeight(g2) * 2;
-        }
-    }
-
-    private static final class FadingAreaRenderer extends XYAreaRenderer {
-        private final Color topColor;
-
-        FadingAreaRenderer(Color topColor) {
-            super(XYAreaRenderer.AREA);
-            this.topColor = topColor;
-        }
-
-        @Override
-        public void drawItem(Graphics2D g2, XYItemRendererState state, Rectangle2D dataArea,
-                              PlotRenderingInfo info, XYPlot plot, ValueAxis domainAxis, ValueAxis rangeAxis,
-                              XYDataset dataset, int series, int item, CrosshairState crosshairState, int pass) {
-            setSeriesPaint(series, new GradientPaint(
-                    0f, (float) dataArea.getMinY(), withAlpha(topColor, 70),
-                    0f, (float) dataArea.getMaxY(), withAlpha(topColor, 0)));
-            super.drawItem(g2, state, dataArea, info, plot, domainAxis, rangeAxis, dataset, series, item,
-                    crosshairState, pass);
-        }
-
-        private static Color withAlpha(Color color, int alpha) {
-            return new Color(color.getRed(), color.getGreen(), color.getBlue(), alpha);
-        }
+    private String seriesInLegendAt(Point point) {
+        return chartPanel.getEntityForPoint(point.x, point.y) instanceof LegendItemEntity legend
+                && legend.getSeriesKey() instanceof String series && seriesCheckBoxes.containsKey(series) ? series : null;
     }
 
     @Override
@@ -298,8 +240,8 @@ public final class TrackerPanel extends TabPanel {
             reloadingCorporations = false;
         }
         boolean any = !corporations.isEmpty();
-        corporationsLabel.setVisible(any);
-        corporationScrollPane.setVisible(any);
+        corporationsTitle.setVisible(any);
+        corporationsScroll.setVisible(any);
         revalidate();
     }
 
@@ -350,52 +292,15 @@ public final class TrackerPanel extends TabPanel {
                 snapshots -> applyDataset(snapshots, visibleSeries), "the tracker chart");
     }
 
-    private static final Ellipse2D POINT_MARKER = new Ellipse2D.Double(-3, -3, 6, 6);
-    private static final Stroke TOTAL_STROKE = new BasicStroke(2.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
-    private static final Stroke SOLID_STROKE = new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
-    private static final Stroke DASHED_STROKE = new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND,
-            0f, new float[]{7f, 5f}, 0f);
-
     private void applyDataset(List<TrackerSnapshot> snapshots, Set<String> visibleSeries) {
         boolean newData = !snapshots.equals(shownSnapshots);
         shownSnapshots = snapshots;
-        TimeSeriesCollection dataset = chartFactory.buildDataset(snapshots, visibleSeries);
-        boolean dark = FlatLaf.isLafDark();
-        XYPlot plot = (XYPlot) chartPanel.getChart().getPlot();
-
+        XYPlot plot = chartPanel.getChart().getXYPlot();
         hoverOverlay.clearHover();
-        plot.setDataset(1, dataset);
-        if (plot.getRenderer(1) instanceof XYLineAndShapeRenderer renderer) {
-            for (int i = 0; i < dataset.getSeriesCount(); i++) {
-                String name = String.valueOf(dataset.getSeriesKey(i));
-                renderer.setSeriesPaint(i, TrackerChartFactory.colorFor(name, dark));
-                renderer.setSeriesStroke(i, strokeFor(name));
-                renderer.setSeriesShapesVisible(i, dataset.getItemCount(i) == 1);
-                renderer.setSeriesShapesFilled(i, true);
-                renderer.setSeriesShape(i, POINT_MARKER);
-            }
-        }
-        plot.setFixedLegendItems(legendItems(dark));
-
-        TimeSeries totalSeries = null;
-        for (int i = 0; i < dataset.getSeriesCount(); i++) {
-            if ("Total".equals(dataset.getSeriesKey(i))) {
-                totalSeries = dataset.getSeries(i);
-            }
-        }
-        if (totalSeries != null) {
-            TimeSeriesCollection totalDataset = new TimeSeriesCollection();
-            totalDataset.addSeries(totalSeries);
-            FadingAreaRenderer areaRenderer = new FadingAreaRenderer(TrackerChartFactory.colorFor("Total", dark));
-            areaRenderer.setSeriesVisibleInLegend(0, false);
-            plot.setDataset(0, totalDataset);
-            plot.setRenderer(0, areaRenderer);
-        } else {
-            plot.setDataset(0, null);
-        }
+        plot.setDataset(chartFactory.buildDataset(snapshots, visibleSeries));
+        plot.setFixedLegendItems(legendItems(FlatLaf.isLafDark()));
         if (newData) {
-            plot.getDomainAxis().setAutoRange(true);
-            plot.getRangeAxis().setAutoRange(true);
+            timeNavigator.showAll();
             if (!snapshots.isEmpty()) {
                 hoverOverlay.startReveal();
             }
@@ -404,22 +309,15 @@ public final class TrackerPanel extends TabPanel {
         }
     }
 
-    private static Stroke strokeFor(String seriesName) {
-        if ("Total".equals(seriesName)) {
-            return TOTAL_STROKE;
-        }
-        return TrackerChartFactory.isDashed(seriesName) ? DASHED_STROKE : SOLID_STROKE;
-    }
-
     private LegendItemCollection legendItems(boolean dark) {
         Color labelColor = UIManager.getColor("Label.foreground");
         LegendItemCollection items = new LegendItemCollection();
         for (String name : TrackerChartFactory.SERIES_NAMES) {
             boolean shown = seriesCheckBoxes.get(name).isSelected();
             Color color = shown ? TrackerChartFactory.colorFor(name, dark) : HIDDEN_SERIES_COLOR;
+            Stroke stroke = TrackerPlot.strokeFor(name);
             LegendItem item = new LegendItem(name, null, shown ? "Click to hide" : "Click to show", null,
-                    true, LEGEND_DOT, true, color, false, color, SOLID_STROKE,
-                    true, LEGEND_LINE, strokeFor(name), color);
+                    true, LEGEND_DOT, true, color, false, color, stroke, true, LEGEND_LINE, stroke, color);
             item.setLabelPaint(shown ? labelColor : HIDDEN_SERIES_COLOR);
             item.setSeriesKey(name);
             items.add(item);
@@ -429,15 +327,13 @@ public final class TrackerPanel extends TabPanel {
 
     private void toggleSeries(String seriesName) {
         JCheckBox checkBox = seriesCheckBoxes.get(seriesName);
-        if (checkBox != null) {
-            checkBox.setSelected(!checkBox.isSelected());
-            reloadChart();
-        }
+        checkBox.setSelected(!checkBox.isSelected());
+        reloadChart();
     }
 
     private void updateHover(MouseEvent e) {
         XYPlot plot = chartPanel.getChart().getXYPlot();
-        if (!(plot.getDataset(1) instanceof TimeSeriesCollection dataset) || dataset.getSeriesCount() == 0) {
+        if (!(plot.getDataset() instanceof TimeSeriesCollection dataset) || dataset.getSeriesCount() == 0) {
             hoverOverlay.clearHover();
             return;
         }
@@ -447,7 +343,7 @@ public final class TrackerPanel extends TabPanel {
 
     private void showPointMenu(MouseEvent e) {
         XYPlot plot = chartPanel.getChart().getXYPlot();
-        if (!(plot.getDataset(1) instanceof TimeSeriesCollection dataset) || dataset.getSeriesCount() == 0) {
+        if (!(plot.getDataset() instanceof TimeSeriesCollection dataset) || dataset.getSeriesCount() == 0) {
             return;
         }
         OptionalInt item = nearestItem(plot, dataset, e.getPoint(), POINT_PICK_RADIUS_PX);
@@ -564,179 +460,5 @@ public final class TrackerPanel extends TabPanel {
                 }
             }
         }.execute();
-    }
-
-    private JCheckBox allProfilesCheckBox;
-    private JLabel charactersLabel;
-    private JList<EveCharacter> characterList;
-    private JLabel corporationsLabel;
-    private JList<Corporation> corporationList;
-    private JScrollPane corporationScrollPane;
-    private JScrollPane characterScrollPane;
-    private JPanel chartContainerPanel;
-    private JLabel fromLabel;
-    private JSpinner fromSpinner;
-    private JComboBox<String> quickDateCombo;
-    private JLabel quickDateLabel;
-    private JLabel seriesLabel;
-    private JPanel seriesPanel;
-    private JScrollPane seriesScrollPane;
-    private JButton manageSnapshotsButton;
-    private JButton showButton;
-    private JButton skillPointFiltersButton;
-    private JPanel sidebarPanel;
-    private JLabel toLabel;
-    private JSpinner toSpinner;
-
-    private void initComponents() {
-
-        chartContainerPanel = new JPanel();
-        sidebarPanel = new JPanel();
-        quickDateLabel = new JLabel();
-        quickDateCombo = new JComboBox<>();
-        fromLabel = new JLabel();
-        fromSpinner = new JSpinner();
-        toLabel = new JLabel();
-        toSpinner = new JSpinner();
-        showButton = new JButton();
-        skillPointFiltersButton = new JButton();
-        manageSnapshotsButton = new JButton();
-        seriesLabel = new JLabel();
-        seriesScrollPane = new JScrollPane();
-        seriesPanel = new JPanel();
-        charactersLabel = new JLabel();
-        allProfilesCheckBox = new JCheckBox();
-        characterScrollPane = new JScrollPane();
-        characterList = new JList<>();
-        corporationsLabel = new JLabel();
-        corporationScrollPane = new JScrollPane();
-        corporationList = new JList<>();
-
-        GroupLayout chartContainerPanelLayout = new GroupLayout(chartContainerPanel);
-        chartContainerPanel.setLayout(chartContainerPanelLayout);
-        chartContainerPanelLayout.setHorizontalGroup(
-            chartContainerPanelLayout.createParallelGroup(GroupLayout.Alignment.LEADING)
-            .addGap(0, 700, Short.MAX_VALUE)
-        );
-        chartContainerPanelLayout.setVerticalGroup(
-            chartContainerPanelLayout.createParallelGroup(GroupLayout.Alignment.LEADING)
-            .addGap(0, 500, Short.MAX_VALUE)
-        );
-
-        quickDateLabel.setText("Quick Date");
-
-        fromLabel.setText("From");
-
-        toLabel.setText("To");
-
-        showButton.setText("Show");
-
-        skillPointFiltersButton.setText("Skill Point Filters...");
-
-        manageSnapshotsButton.setText("Manage Snapshots...");
-
-        seriesLabel.setText("Series");
-
-        GroupLayout seriesPanelLayout = new GroupLayout(seriesPanel);
-        seriesPanel.setLayout(seriesPanelLayout);
-        seriesPanelLayout.setHorizontalGroup(
-            seriesPanelLayout.createParallelGroup(GroupLayout.Alignment.LEADING)
-            .addGap(0, 220, Short.MAX_VALUE)
-        );
-        seriesPanelLayout.setVerticalGroup(
-            seriesPanelLayout.createParallelGroup(GroupLayout.Alignment.LEADING)
-            .addGap(0, 150, Short.MAX_VALUE)
-        );
-
-        seriesScrollPane.setViewportView(seriesPanel);
-
-        charactersLabel.setText("Characters");
-
-        allProfilesCheckBox.setText("All Profiles");
-        allProfilesCheckBox.setSelected(true);
-
-        characterScrollPane.setViewportView(characterList);
-
-        corporationsLabel.setText("Corporations");
-
-        corporationScrollPane.setViewportView(corporationList);
-
-        GroupLayout sidebarPanelLayout = new GroupLayout(sidebarPanel);
-        sidebarPanel.setLayout(sidebarPanelLayout);
-        sidebarPanelLayout.setHorizontalGroup(
-            sidebarPanelLayout.createParallelGroup(GroupLayout.Alignment.LEADING)
-            .addGroup(sidebarPanelLayout.createSequentialGroup()
-                .addContainerGap()
-                .addGroup(sidebarPanelLayout.createParallelGroup(GroupLayout.Alignment.LEADING)
-                    .addComponent(quickDateLabel)
-                    .addComponent(quickDateCombo, GroupLayout.DEFAULT_SIZE, 220, Short.MAX_VALUE)
-                    .addComponent(fromLabel)
-                    .addComponent(fromSpinner, GroupLayout.DEFAULT_SIZE, 220, Short.MAX_VALUE)
-                    .addComponent(toLabel)
-                    .addComponent(toSpinner, GroupLayout.DEFAULT_SIZE, 220, Short.MAX_VALUE)
-                    .addComponent(showButton, GroupLayout.DEFAULT_SIZE, 220, Short.MAX_VALUE)
-                    .addComponent(skillPointFiltersButton, GroupLayout.DEFAULT_SIZE, 220, Short.MAX_VALUE)
-                    .addComponent(manageSnapshotsButton, GroupLayout.DEFAULT_SIZE, 220, Short.MAX_VALUE)
-                    .addComponent(seriesLabel)
-                    .addComponent(seriesScrollPane, GroupLayout.DEFAULT_SIZE, 220, Short.MAX_VALUE)
-                    .addComponent(charactersLabel)
-                    .addComponent(allProfilesCheckBox)
-                    .addComponent(characterScrollPane, GroupLayout.DEFAULT_SIZE, 220, Short.MAX_VALUE)
-                    .addComponent(corporationsLabel)
-                    .addComponent(corporationScrollPane, GroupLayout.DEFAULT_SIZE, 220, Short.MAX_VALUE))
-                .addContainerGap())
-        );
-        sidebarPanelLayout.setVerticalGroup(
-            sidebarPanelLayout.createParallelGroup(GroupLayout.Alignment.LEADING)
-            .addGroup(sidebarPanelLayout.createSequentialGroup()
-                .addContainerGap()
-                .addComponent(quickDateLabel)
-                .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(quickDateCombo, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE, GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(LayoutStyle.ComponentPlacement.UNRELATED)
-                .addComponent(fromLabel)
-                .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(fromSpinner, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE, GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(toLabel)
-                .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(toSpinner, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE, GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(LayoutStyle.ComponentPlacement.UNRELATED)
-                .addComponent(showButton)
-                .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(skillPointFiltersButton)
-                .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(manageSnapshotsButton)
-                .addPreferredGap(LayoutStyle.ComponentPlacement.UNRELATED)
-                .addComponent(seriesLabel)
-                .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(seriesScrollPane, GroupLayout.DEFAULT_SIZE, 150, Short.MAX_VALUE)
-                .addPreferredGap(LayoutStyle.ComponentPlacement.UNRELATED)
-                .addComponent(charactersLabel)
-                .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(allProfilesCheckBox)
-                .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(characterScrollPane, GroupLayout.DEFAULT_SIZE, 150, Short.MAX_VALUE)
-                .addPreferredGap(LayoutStyle.ComponentPlacement.UNRELATED)
-                .addComponent(corporationsLabel)
-                .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(corporationScrollPane, GroupLayout.DEFAULT_SIZE, 80, Short.MAX_VALUE)
-                .addContainerGap())
-        );
-
-        GroupLayout layout = new GroupLayout(this);
-        this.setLayout(layout);
-        layout.setHorizontalGroup(
-            layout.createParallelGroup(GroupLayout.Alignment.LEADING)
-            .addGroup(layout.createSequentialGroup()
-                .addComponent(chartContainerPanel, GroupLayout.DEFAULT_SIZE, 700, Short.MAX_VALUE)
-                .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(sidebarPanel, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE, GroupLayout.PREFERRED_SIZE))
-        );
-        layout.setVerticalGroup(
-            layout.createParallelGroup(GroupLayout.Alignment.LEADING)
-            .addComponent(chartContainerPanel, GroupLayout.DEFAULT_SIZE, 500, Short.MAX_VALUE)
-            .addComponent(sidebarPanel, GroupLayout.DEFAULT_SIZE, 500, Short.MAX_VALUE)
-        );
     }
 }

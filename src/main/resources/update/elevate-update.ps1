@@ -1,5 +1,6 @@
 param(
     [Parameter(Mandatory = $true)][int]$ProcessId,
+    [Parameter(Mandatory = $true)][string]$AppName,
     [Parameter(Mandatory = $true)][string]$InstallDir,
     [Parameter(Mandatory = $true)][string]$SwapCommand,
     [Parameter(Mandatory = $true)][string]$LogFile,
@@ -29,6 +30,6 @@ if ($app) {
     $app.WaitForExit(120000) | Out-Null
 }
 if (-not $NoLaunch) {
-    Write-Log "starting EVE Farm again, as you"
-    Start-Process -FilePath (Join-Path $InstallDir 'EVEFarm.exe') -WorkingDirectory $InstallDir
+    Write-Log "starting Isolated Tech again, as you"
+    Start-Process -FilePath (Join-Path $InstallDir "$AppName.exe") -WorkingDirectory $InstallDir
 }

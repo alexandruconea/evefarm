@@ -2,7 +2,6 @@ package com.evefarm.ui;
 
 import com.evefarm.util.DateUtil;
 
-import javax.swing.DefaultComboBoxModel;
 import javax.swing.JComboBox;
 import javax.swing.JSpinner;
 import javax.swing.SpinnerDateModel;
@@ -16,14 +15,11 @@ final class DateRangeControls {
     private static final String[] QUICK_DATES = {
             "1 Day", "1 Week", "2 Weeks", "1 Month", "3 Months", "6 Months", "1 Year", "2 Years"};
 
-    private final JSpinner fromSpinner;
-    private final JSpinner toSpinner;
+    private final JComboBox<String> quickDateCombo = new JComboBox<>(QUICK_DATES);
+    private final JSpinner fromSpinner = new JSpinner();
+    private final JSpinner toSpinner = new JSpinner();
 
-    DateRangeControls(JComboBox<String> quickDateCombo, JSpinner fromSpinner, JSpinner toSpinner,
-                      Runnable onQuickDate) {
-        this.fromSpinner = fromSpinner;
-        this.toSpinner = toSpinner;
-        quickDateCombo.setModel(new DefaultComboBoxModel<>(QUICK_DATES));
+    DateRangeControls(Runnable onQuickDate) {
         quickDateCombo.addActionListener(e -> {
             LocalDate today = LocalDate.now();
             fromSpinner.setValue(DateUtil.toDate(start((String) quickDateCombo.getSelectedItem(), today)));
@@ -34,6 +30,17 @@ final class DateRangeControls {
             spinner.setModel(new SpinnerDateModel());
             spinner.setEditor(new JSpinner.DateEditor(spinner, "yyyy-MM-dd"));
         }
+    }
+
+    void addTo(Sidebar sidebar) {
+        sidebar.section("Dates");
+        sidebar.field("Quick Date", quickDateCombo);
+        sidebar.field("From", fromSpinner);
+        sidebar.field("To", toSpinner);
+    }
+
+    void choose(String quickDate) {
+        quickDateCombo.setSelectedItem(quickDate);
     }
 
     static LocalDate start(String quickDate, LocalDate today) {

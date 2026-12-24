@@ -205,7 +205,7 @@ public final class AgentImportService {
             String name = table.text(row, "stationName");
             Integer solarSystemId = table.integer(row, "solarSystemID");
             if (stationId != null && name != null && solarSystemId != null) {
-                result.put(stationId, new RawStation(name, solarSystemId));
+                result.put(stationId, new RawStation(StarMapService.asInEve(name), solarSystemId));
             }
         }
         return result;

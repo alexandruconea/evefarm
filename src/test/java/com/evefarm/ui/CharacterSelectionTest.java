@@ -2,9 +2,9 @@ package com.evefarm.ui;
 
 import com.evefarm.model.EveCharacter;
 import com.evefarm.service.CharacterService;
+import com.evefarm.service.ItemIconService;
 import org.junit.jupiter.api.Test;
 
-import javax.swing.JCheckBox;
 import javax.swing.JList;
 import java.time.Instant;
 import java.util.List;
@@ -28,10 +28,10 @@ class CharacterSelectionTest {
         when(characters.listCharactersMainFirst()).thenReturn(List.of(MAIN, ALT));
         when(characters.listCharacters()).thenReturn(List.of(ALT, MAIN));
         when(characters.mainCharacterId()).thenReturn(Optional.of(1L));
-        JCheckBox allProfiles = new JCheckBox("All Profiles", true);
-        JList<EveCharacter> list = new JList<>();
         int[] changes = {0};
-        CharacterSelection selection = new CharacterSelection(characters, allProfiles, list, () -> changes[0]++);
+        CharacterSelection selection = new CharacterSelection(characters, mock(ItemIconService.class),
+                () -> changes[0]++);
+        JList<EveCharacter> list = selection.list();
 
         selection.reload();
 
@@ -40,7 +40,7 @@ class CharacterSelectionTest {
         assertEquals("All Profiles", selection.label());
         assertFalse(list.isEnabled());
 
-        allProfiles.doClick();
+        selection.allProfiles().doClick();
         list.setSelectedIndex(1);
 
         assertTrue(list.isEnabled());

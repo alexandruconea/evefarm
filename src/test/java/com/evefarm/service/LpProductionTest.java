@@ -24,7 +24,7 @@ class LpProductionTest {
     private static final LocalDate OCT_12 = LocalDate.of(2026, 10, 12);
 
     private static LpGain gain(String seenAt, String since, long points) {
-        return new LpGain(2124165849L, "Malpais Legate", "Corporate Police Force", points,
+        return new LpGain(2124165849L, "Malpais Legate", 1_000_044, "Corporate Police Force", points,
                 Instant.parse(seenAt), since == null ? null : Instant.parse(since));
     }
 

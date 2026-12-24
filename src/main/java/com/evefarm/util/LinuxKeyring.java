@@ -16,7 +16,7 @@ final class LinuxKeyring implements KeyringProtection.KeyStore {
     private static final Logger LOG = Logger.getLogger(LinuxKeyring.class.getName());
     private static final String SCHEMA_NAME = "com.evefarm.Secret";
     private static final String APPLICATION = "com.evefarm";
-    private static final String LABEL = "EVE Farm login key";
+    private static final String LABEL = "Isolated Tech login key";
     private static final int SCHEMA_NONE = 0;
     private static final int ATTRIBUTE_STRING = 0;
     private static final int SEARCH_ALL = 1 << 1;
@@ -119,7 +119,7 @@ final class LinuxKeyring implements KeyringProtection.KeyStore {
                     "application", APPLICATION, "key", keyName, null);
             throwIfFailed(library, error, "save");
             if (!stored) {
-                throw new IllegalStateException("Your desktop keyring didn't save EVE Farm's key.");
+                throw new IllegalStateException("Your desktop keyring didn't save Isolated Tech's key.");
             }
         } finally {
             library.secret().secret_schema_unref(schema);
@@ -137,7 +137,8 @@ final class LinuxKeyring implements KeyringProtection.KeyStore {
     private Natives required() {
         Natives library = natives();
         if (library == null) {
-            throw new IllegalStateException("libsecret isn't installed, so EVE Farm can't use your desktop keyring.");
+            throw new IllegalStateException("libsecret isn't installed, so Isolated Tech can't use your desktop "
+                    + "keyring.");
         }
         return library;
     }
@@ -158,7 +159,7 @@ final class LinuxKeyring implements KeyringProtection.KeyStore {
         Pointer schema = library.secret().secret_schema_new(SCHEMA_NAME, SCHEMA_NONE,
                 "application", ATTRIBUTE_STRING, "key", ATTRIBUTE_STRING, null);
         if (schema == null) {
-            throw new IllegalStateException("libsecret couldn't describe EVE Farm's keyring item.");
+            throw new IllegalStateException("libsecret couldn't describe Isolated Tech's keyring item.");
         }
         return schema;
     }
@@ -175,7 +176,7 @@ final class LinuxKeyring implements KeyringProtection.KeyStore {
         } finally {
             library.glib().g_error_free(failure);
         }
-        throw new IllegalStateException("EVE Farm couldn't " + action + " its key in your desktop keyring ("
+        throw new IllegalStateException("Isolated Tech couldn't " + action + " its key in your desktop keyring ("
                 + message + "). Check that GNOME Keyring, KWallet or another Secret Service keyring is "
                 + "running and unlocked.");
     }

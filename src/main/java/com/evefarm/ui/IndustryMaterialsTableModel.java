@@ -13,7 +13,7 @@ public final class IndustryMaterialsTableModel extends ColumnTableModel<Industry
     }
 
     private static final List<ColumnDef<Row>> COLUMNS = List.of(
-            new ColumnDef<>("material", "Material", String.class, Row::name,
+            new ColumnDef<>("material", "Material", EveEntity.class, r -> EveEntity.item(r.name(), r.typeId()),
                     "A material the final job uses"),
             new ColumnDef<>("quantity", "Quantity", String.class, r -> Text.count(r.quantity()),
                     "How many the final job uses, after the ME and the structure's bonus"),

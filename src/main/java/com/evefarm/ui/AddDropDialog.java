@@ -2,10 +2,12 @@ package com.evefarm.ui;
 
 import com.evefarm.AppContext;
 import com.evefarm.model.ItemType;
+import com.evefarm.service.ItemIconService;
+import com.evefarm.service.ItemIconService.EveImage;
+import com.evefarm.util.Completions;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.TypedNumber;
 
-import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JDialog;
@@ -22,8 +24,9 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Window;
+import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 final class AddDropDialog extends JDialog {
@@ -35,23 +38,28 @@ final class AddDropDialog extends JDialog {
     private final String officerName;
     private final JTextField searchField = new JTextField(28);
     private final DefaultListModel<ItemType> itemModel = new DefaultListModel<>();
-    private final JList<ItemType> itemList = new JList<>(itemModel);
-    private final JLabel listLabel = new JLabel(" ");
+    private final JList<ItemType> itemList;
+    private final JLabel listLabel = UiColors.mutedLabel(" ");
     private final JSpinner quantitySpinner = Inputs.whole(new SpinnerNumberModel(1, 1, 1_000_000, 1));
     private final JTextField priceField = new JTextField(16);
-    private final JLabel priceHint = new JLabel(" ");
+    private final JLabel priceHint = UiColors.mutedLabel(" ");
     private final JButton addButton = new JButton("Add", Icons.ADD);
     private final AtomicInteger searchGeneration = new AtomicInteger();
     private final AtomicInteger priceGeneration = new AtomicInteger();
     private final Timer searchDebounce;
+    private final InlineCompletion completion;
     private Result result;
 
     private AddDropDialog(Window owner, AppContext appContext, String officerName) {
         super(owner, "Add Drop - " + officerName, ModalityType.APPLICATION_MODAL);
         this.appContext = appContext;
         this.officerName = officerName;
+        this.itemList = TileList.of(itemModel, item -> new TileList.Look(appContext.itemIconService.liveImage(
+                EveImage.item(item.typeId()), ItemIconService.RENDER_SIZE), item.typeName()));
         this.searchDebounce = new Timer(250, e -> runSearch());
         searchDebounce.setRepeats(false);
+        this.completion = InlineCompletion.install(searchField, InlineCompletion.Use.SEARCH,
+                typed -> Completions.ofSearch(typed, listedNames()));
         buildUi();
         runSearch();
         pack();
@@ -91,45 +99,33 @@ final class AddDropDialog extends JDialog {
         JScrollPane listScroll = new JScrollPane(itemList);
         listScroll.setPreferredSize(new Dimension(460, 300));
 
-        JPanel top = new JPanel(new BorderLayout(0, 4));
-        JPanel searchRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        if (!Inputs.search(searchField, "Search items")) {
-            searchRow.add(new JLabel("Search:"));
-        }
-        searchRow.add(searchField);
-        top.add(searchRow, BorderLayout.NORTH);
+        JPanel top = new JPanel(new BorderLayout(0, 6));
+        top.add(Inputs.search(searchField, "Search items") ? searchField
+                : Rows.of(6, new JLabel("Search:"), searchField), BorderLayout.NORTH);
         top.add(listLabel, BorderLayout.SOUTH);
 
-        JPanel form = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-        form.add(new JLabel("Quantity:"));
-        form.add(quantitySpinner);
-        form.add(new JLabel(Inputs.embedsIcons() ? "Unit price:" : "Unit price (ISK):"));
         Inputs.unit(priceField, "ISK");
         Inputs.hint(priceField, "1,250,000,000");
         Inputs.check(priceField, text -> parsePrice(text) != null);
         priceField.setToolTipText("The market price from your price provider - overwrite it with a sale price "
                 + "if you like");
-        form.add(priceField);
+        JPanel form = new JPanel(new BorderLayout(0, 4));
+        form.add(Rows.of(6, new JLabel("Quantity:"), quantitySpinner,
+                new JLabel(Inputs.embedsIcons() ? "Unit price:" : "Unit price (ISK):"), priceField),
+                BorderLayout.NORTH);
+        form.add(priceHint, BorderLayout.SOUTH);
 
         addButton.setEnabled(false);
         addButton.addActionListener(e -> confirm());
-        JButton cancelButton = new JButton("Cancel", Icons.CANCEL);
-        cancelButton.addActionListener(e -> dispose());
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 4));
-        buttons.add(ButtonSizing.row(6, addButton, cancelButton));
-
-        JPanel bottom = new JPanel(new BorderLayout());
-        bottom.add(form, BorderLayout.NORTH);
-        bottom.add(priceHint, BorderLayout.CENTER);
-        bottom.add(buttons, BorderLayout.SOUTH);
-
         JPanel content = new JPanel(new BorderLayout(0, 8));
-        content.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         content.add(top, BorderLayout.NORTH);
         content.add(listScroll, BorderLayout.CENTER);
-        content.add(bottom, BorderLayout.SOUTH);
-        setContentPane(content);
-        getRootPane().setDefaultButton(addButton);
+        content.add(form, BorderLayout.SOUTH);
+        Dialogs.fill(this, content, Dialogs.confirming(this, addButton, Dialogs.cancel(this)));
+    }
+
+    private List<String> listedNames() {
+        return Collections.list(itemModel.elements()).stream().map(ItemType::typeName).toList();
     }
 
     private void runSearch() {
@@ -139,6 +135,9 @@ final class AddDropDialog extends JDialog {
                 : appContext.officerService.searchItems(text), items -> {
                     itemModel.clear();
                     items.forEach(itemModel::addElement);
+                    items.stream().filter(item -> item.typeName().equalsIgnoreCase(text)).findFirst()
+                            .ifPresent(item -> itemList.setSelectedValue(item, true));
+                    completion.refresh();
                     if (items.isEmpty()) {
                         listLabel.setText(text.isEmpty()
                                 ? "The item list isn't downloaded yet - run Scan Gamelogs once (needs internet)."

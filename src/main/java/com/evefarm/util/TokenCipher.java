@@ -129,7 +129,7 @@ public final class TokenCipher {
 
         @Override
         public String unavailableMessage() {
-            return "EVE Farm can keep your EVE logins safe only on Windows and Linux, so it won't store or read "
+            return "Isolated Tech can keep your EVE logins safe only on Windows and Linux, so it won't store or read "
                     + "them on this system.";
         }
 

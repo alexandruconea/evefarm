@@ -13,12 +13,12 @@ class LinuxNotificationsTest {
     @Test
     void theTextComesAfterTheOptionsAndItsMarkupIsEscaped() {
         Path notifySend = Path.of("/usr/bin/notify-send");
-        Path icon = Path.of("/home/alex/EVEFarm/lib/EVEFarm.png");
+        Path icon = Path.of("/home/alex/IsolatedTech/lib/IsolatedTech.png");
 
         ProcessBuilder command = LinuxNotifications.command(notifySend, "--urgency=critical",
                 "<b>Tritanium</b> & co", Optional.of(icon));
 
-        assertEquals(List.of(notifySend.toString(), "--app-name=EVE Farm", "--icon=" + icon, "--",
+        assertEquals(List.of(notifySend.toString(), "--app-name=Isolated Tech", "--icon=" + icon, "--",
                 "--urgency=critical", "&lt;b&gt;Tritanium&lt;/b&gt; &amp; co"), command.command());
     }
 
@@ -28,7 +28,7 @@ class LinuxNotificationsTest {
 
         ProcessBuilder command = LinuxNotifications.command(notifySend, "Skill queue", "Empty", Optional.empty());
 
-        assertEquals(List.of(notifySend.toString(), "--app-name=EVE Farm", "--", "Skill queue", "Empty"),
+        assertEquals(List.of(notifySend.toString(), "--app-name=Isolated Tech", "--", "Skill queue", "Empty"),
                 command.command());
     }
 }

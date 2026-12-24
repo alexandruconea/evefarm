@@ -274,22 +274,20 @@ public final class CorporationDao {
                 SELECT a.item_id, a.corporation_id, co.name AS corporation_name, co.ticker, a.type_id,
                        COALESCE(t.name, 'Type #' || a.type_id)
                            || CASE WHEN a.is_blueprint_copy = 1 THEN ' (Blueprint Copy)' ELSE '' END AS type_name,
-                       t.group_name, t.category_name, a.quantity,
-                       COALESCE(l.name, CASE WHEN a.location_id IS NULL THEN 'Unknown'
-                                             ELSE 'Location #' || a.location_id END) AS location_name,
-                       a.container_name,
-                       CASE WHEN a.location_flag LIKE 'CorpSAG%'
+                       t.group_name, t.category_name, a.quantity, a.container_name,
+                       CASE WHEN a.location_flag LIKE 'CorpSAG%%'
                             THEN 'Hangar ' || substr(a.location_flag, 8) || COALESCE(': ' || d.name, '')
                             ELSE a.location_flag END AS location_flag,
-                       a.is_singleton, t.volume, a.unit_price, a.total_value
+                       a.is_singleton, t.volume, a.unit_price, a.total_value,
+                       %s
                 FROM corporation_asset a
                 JOIN corporation co ON co.corporation_id = a.corporation_id
                 LEFT JOIN type_cache t ON t.type_id = a.type_id
-                LEFT JOIN location_cache l ON l.location_id = a.location_id
                 LEFT JOIN corporation_division d ON d.corporation_id = a.corporation_id AND d.kind = 'hangar'
-                     AND a.location_flag LIKE 'CorpSAG%' AND d.division = CAST(substr(a.location_flag, 8) AS INTEGER)
+                     AND a.location_flag LIKE 'CorpSAG%%' AND d.division = CAST(substr(a.location_flag, 8) AS INTEGER)
+                %s
                 WHERE 1 = 1
-                """);
+                """.formatted(Queries.PLACE_COLUMNS, Queries.PLACE_TABLES));
         if (corporationId != null) {
             sql.append(" AND a.corporation_id = ?");
         }
@@ -308,12 +306,13 @@ public final class CorporationDao {
                 if (categoryName != null) {
                     ps.setString(index, categoryName);
                 }
+                Map<Long, AssetRow.Place> places = new HashMap<>();
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         rows.add(new AssetRow(rs.getLong("item_id"), rs.getLong("corporation_id"),
                                 label(rs.getString("corporation_name"), rs.getString("ticker")), rs.getInt("type_id"),
                                 rs.getString("type_name"), rs.getString("group_name"), rs.getString("category_name"),
-                                rs.getLong("quantity"), rs.getString("location_name"), rs.getString("container_name"),
+                                rs.getLong("quantity"), Queries.place(rs, places), rs.getString("container_name"),
                                 rs.getString("location_flag"), rs.getInt("is_singleton") == 1, rs.getDouble("volume"),
                                 rs.getDouble("unit_price"), rs.getDouble("total_value"), true));
                     }
@@ -400,10 +399,7 @@ public final class CorporationDao {
         return query(sql, "the corporation journal", rs -> new JournalRow(rs.getLong("corporation_id"),
                 owner(rs), rs.getString("date"), rs.getString("ref_type"), rs.getDouble("amount"),
                 rs.getDouble("balance"), rs.getString("description"),
-                new JournalRow.Party(JdbcUtil.getNullableLong(rs, "first_party_id"), rs.getString("first_party_name"),
-                        rs.getString("first_party_category")),
-                new JournalRow.Party(JdbcUtil.getNullableLong(rs, "second_party_id"),
-                        rs.getString("second_party_name"), rs.getString("second_party_category")), true));
+                Queries.party(rs, "first_party"), Queries.party(rs, "second_party"), true));
     }
 
     public List<TransactionRow> listTransactionRows() {
@@ -413,6 +409,7 @@ public final class CorporationDao {
                        t.quantity, t.price,
                        CASE WHEN t.client_id IS NULL THEN NULL
                             ELSE COALESCE(en.name, '#' || t.client_id) END AS client_name,
+                       t.client_id, en.category AS client_category,
                        COALESCE(l.name, 'Location #' || t.location_id) AS location_name, t.is_buy
                 FROM corporation_transaction t
                 JOIN corporation co ON co.corporation_id = t.corporation_id
@@ -425,8 +422,8 @@ public final class CorporationDao {
                 """;
         return query(sql, "the corporation transactions", rs -> new TransactionRow(rs.getLong("corporation_id"),
                 owner(rs), rs.getString("date"), rs.getInt("type_id"), rs.getString("type_name"),
-                rs.getString("group_name"), rs.getLong("quantity"), rs.getDouble("price"), rs.getString("client_name"),
-                rs.getString("location_name"), rs.getInt("is_buy") != 0, true));
+                rs.getString("group_name"), rs.getLong("quantity"), rs.getDouble("price"),
+                Queries.party(rs, "client"), rs.getString("location_name"), rs.getInt("is_buy") != 0, true));
     }
 
     private static String owner(ResultSet rs) throws SQLException {

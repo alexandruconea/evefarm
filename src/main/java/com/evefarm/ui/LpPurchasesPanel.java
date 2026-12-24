@@ -1,7 +1,6 @@
 package com.evefarm.ui;
 
 import com.evefarm.AppContext;
-import com.evefarm.service.ItemIconService;
 import com.evefarm.service.LpPurchaseService;
 import com.evefarm.service.LpPurchaseService.Holding;
 import com.evefarm.service.LpPurchaseService.Lot;
@@ -35,24 +34,21 @@ public final class LpPurchasesPanel extends TabPanel {
     }
 
     private final AppContext appContext;
-    private final LpHoldingsTableModel holdingsModel;
-    private final JTable holdingsTable;
-    private final LpLotsTableModel lotsModel;
-    private final JTable lotsTable;
+    private final LpHoldingsTableModel holdingsModel = new LpHoldingsTableModel();
+    private final JTable holdingsTable = new JTable(holdingsModel);
+    private final LpLotsTableModel lotsModel = new LpLotsTableModel();
+    private final JTable lotsTable = new JTable(lotsModel);
     private final JButton reviewButton = new JButton("Review Payments...", Icons.REFRESH);
-    private final JButton editButton = new JButton("Edit...", Icons.GEAR);
+    private final JButton editButton = new JButton("Edit...", Icons.EDIT);
     private final JButton deleteButton = new JButton("Delete", Icons.REMOVE);
     private final JCheckBox showSoldBox = new JCheckBox("Show sold");
-    private final JLabel summaryLabel = new JLabel(" ");
+    private final JLabel summaryLabel = UiColors.mutedLabel(" ");
+    private final EmptyHint hint = EmptyHint.in(holdingsTable);
     private final AtomicInteger generation = new AtomicInteger();
     private List<Lot> lots = List.of();
 
     public LpPurchasesPanel(AppContext appContext) {
         this.appContext = appContext;
-        holdingsModel = new LpHoldingsTableModel(appContext.itemIconService);
-        holdingsTable = new JTable(holdingsModel);
-        lotsModel = new LpLotsTableModel(appContext.itemIconService);
-        lotsTable = new JTable(lotsModel);
         buildUi();
     }
 
@@ -69,7 +65,7 @@ public final class LpPurchasesPanel extends TabPanel {
     private void buildUi() {
         setLayout(new BorderLayout());
         reviewButton.setToolTipText("Your LP Store payments from the wallet journal that are not recorded yet. "
-                + "EVE Farm suggests the offer each one bought");
+                + "Isolated Tech suggests the offer each one bought");
         reviewButton.addActionListener(e -> new LpPaymentsDialog(SwingUtilities.getWindowAncestor(this),
                 appContext, this::reload).setVisible(true));
         editButton.setToolTipText("Change the selected purchase: times bought, date, costs, target, units used "
@@ -86,7 +82,7 @@ public final class LpPurchasesPanel extends TabPanel {
 
         holdingsTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         SortableTables.withColumnChooser(holdingsTable, holdingsModel, "lpHoldings", appContext.tableColumnStateDao);
-        holdingsTable.setRowHeight(Math.max(holdingsTable.getRowHeight(), ItemIconService.RENDER_SIZE + 6));
+        EveEntityCells.install(holdingsTable, appContext.itemIconService);
         holdingsTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
                 showLots();
@@ -97,11 +93,10 @@ public final class LpPurchasesPanel extends TabPanel {
         lotsTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         SortableTables.withColumnChooser(lotsTable, lotsModel, "lpLots", appContext.tableColumnStateDao);
         EveEntityCells.install(lotsTable, appContext.itemIconService);
-        lotsTable.setRowHeight(Math.max(lotsTable.getRowHeight(), ItemIconService.RENDER_SIZE + 6));
         lotsTable.getSelectionModel().addListSelectionListener(e -> updateButtons());
 
         JPanel lotsPanel = new JPanel(new BorderLayout(0, 4));
-        JLabel lotsTitle = new JLabel("Purchases");
+        JLabel lotsTitle = Titles.section("Purchases");
         lotsTitle.setToolTipText("Each purchase of the item selected above, or of every item when none is "
                 + "selected. Sales are matched to the oldest purchase first");
         lotsPanel.add(lotsTitle, BorderLayout.NORTH);
@@ -155,17 +150,8 @@ public final class LpPurchasesPanel extends TabPanel {
             lots = loaded.lots();
             reviewButton.setText(reviewText(loaded.pendingPayments()));
             show(lots);
-            loadIcons(lots);
         }, "the LP Store purchases", failure -> summaryLabel.setText("Couldn't load the purchases: "
                 + failure.getMessage()));
-    }
-
-    private void loadIcons(List<Lot> all) {
-        all.stream().map(lot -> lot.purchase().typeId()).distinct()
-                .forEach(typeId -> appContext.itemIconService.loadAsync(typeId, () -> {
-                    holdingsTable.repaint();
-                    lotsTable.repaint();
-                }));
     }
 
     static String reviewText(int pendingPayments) {
@@ -189,17 +175,18 @@ public final class LpPurchasesPanel extends TabPanel {
             }
         }
         showLots();
+        hint.say(all.isEmpty() ? "No purchases yet.\nIn the Offers tab, select an offer and click Record "
+                + "Purchase..., or click Review Payments... above to record the ones in your wallet journal."
+                : "Nothing left to sell.\nTick Show sold to see what you have sold or used up.");
         summaryLabel.setText(summary(holdings));
     }
 
     private Holding selectedHolding() {
-        int viewRow = holdingsTable.getSelectedRow();
-        return viewRow < 0 ? null : holdingsModel.rowAt(holdingsTable.convertRowIndexToModel(viewRow));
+        return holdingsModel.shownAt(holdingsTable, holdingsTable.getSelectedRow());
     }
 
     private Lot selectedLot() {
-        int viewRow = lotsTable.getSelectedRow();
-        return viewRow < 0 ? null : lotsModel.rowAt(lotsTable.convertRowIndexToModel(viewRow));
+        return lotsModel.shownAt(lotsTable, lotsTable.getSelectedRow());
     }
 
     private void showLots() {
@@ -220,8 +207,7 @@ public final class LpPurchasesPanel extends TabPanel {
 
     static String summary(List<Holding> holdings) {
         if (holdings.isEmpty()) {
-            return "No purchases yet. In the LP Store tab, select an offer and click Record Purchase..., or click "
-                    + "Review Payments... to record the ones in your wallet journal.";
+            return " ";
         }
         long units = holdings.stream().mapToLong(Holding::remaining).sum();
         double ifSold = holdings.stream().filter(h -> h.profitIfSoldNow() != null)

@@ -1,31 +1,22 @@
 package com.evefarm.ui;
 
 import com.evefarm.AppContext;
-import com.evefarm.model.EveCharacter;
 import com.evefarm.model.KillDayTypeRow;
 import com.evefarm.service.KillsReportService;
 
 import javax.swing.BorderFactory;
-import javax.swing.Box;
-import javax.swing.BoxLayout;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
-import javax.swing.JComponent;
 import javax.swing.JFileChooser;
-import javax.swing.JLabel;
-import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JSpinner;
 import javax.swing.JTable;
 import javax.swing.SwingWorker;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.BorderLayout;
-import java.awt.Component;
-import java.awt.Dimension;
 import java.io.File;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -49,16 +40,11 @@ public final class KillsPanel extends TabPanel {
     private final Map<String, JCheckBox> shipTypeCheckBoxes = new LinkedHashMap<>();
     private final AtomicInteger reloadGeneration = new AtomicInteger(0);
 
-    private final JList<EveCharacter> characterList = new JList<>();
-    private final JCheckBox allProfilesCheckBox = new JCheckBox("All Profiles", true);
-    private final JComboBox<String> quickDateCombo = new JComboBox<>();
-    private final JSpinner fromSpinner = new JSpinner();
-    private final JSpinner toSpinner = new JSpinner();
     private final JComboBox<String> factionCombo = new JComboBox<>();
     private final JComboBox<String> systemCombo = new JComboBox<>();
-    private final JPanel shipTypePanel = new JPanel();
-    private final JButton showButton = new JButton("Show");
-    private final JButton exportPdfButton = new JButton("Export PDF...");
+    private final CheckRows shipTypes = new CheckRows();
+    private final JButton showButton = new JButton("Show", Icons.EYE);
+    private final JButton exportPdfButton = new JButton("Export PDF...", Icons.DOCUMENT);
 
     private final KillsTableModel killsTableModel = new KillsTableModel();
     private final JTable killsTable = new JTable(killsTableModel);
@@ -70,11 +56,11 @@ public final class KillsPanel extends TabPanel {
 
     public KillsPanel(AppContext appContext) {
         this.appContext = appContext;
-        characters = new CharacterSelection(appContext.characterService, allProfilesCheckBox, characterList,
+        characters = new CharacterSelection(appContext.characterService, appContext.itemIconService,
                 this::reloadFactionOptions);
-        dates = new DateRangeControls(quickDateCombo, fromSpinner, toSpinner, this::reloadTable);
+        dates = new DateRangeControls(this::reloadTable);
         buildUi();
-        quickDateCombo.setSelectedItem("1 Month");
+        dates.choose("1 Month");
         refreshCharacterFilter();
     }
 
@@ -82,17 +68,18 @@ public final class KillsPanel extends TabPanel {
         setLayout(new BorderLayout());
 
         SortableTables.withWidths(killsTable, killsTableModel, "kills", appContext.tableColumnStateDao);
-
-        add(new JScrollPane(killsTable), BorderLayout.CENTER);
+        EmptyHint.in(killsTable, "No NPC kills here.\nChoose other dates or another faction, or run Update > "
+                + "NPC Kills to read your Gamelogs.");
+        JPanel list = new JPanel(new BorderLayout());
+        list.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 0));
+        list.add(new JScrollPane(killsTable), BorderLayout.CENTER);
+        add(list, BorderLayout.CENTER);
         add(sidebar(), BorderLayout.EAST);
     }
 
     private JPanel sidebar() {
-        showButton.setIcon(Icons.EYE);
         showButton.addActionListener(e -> reloadTable());
-        exportPdfButton.setIcon(Icons.DOCUMENT);
         exportPdfButton.addActionListener(e -> exportPdf());
-
 
         factionCombo.setModel(factionComboModel);
         ComboFilter.install(factionCombo);
@@ -110,63 +97,17 @@ public final class KillsPanel extends TabPanel {
             }
         });
 
-        shipTypePanel.setLayout(new BoxLayout(shipTypePanel, BoxLayout.Y_AXIS));
-        JScrollPane shipTypeScrollPane = new JScrollPane(shipTypePanel);
-        shipTypeScrollPane.setAlignmentX(Component.LEFT_ALIGNMENT);
-        shipTypeScrollPane.setPreferredSize(new Dimension(ComboSizing.NAME_WIDTH, 140));
-
-        JScrollPane characterScrollPane = new JScrollPane(characterList);
-        characterScrollPane.setAlignmentX(Component.LEFT_ALIGNMENT);
-        characterScrollPane.setPreferredSize(new Dimension(ComboSizing.NAME_WIDTH, 140));
-
-        for (JComponent field : List.of(quickDateCombo, fromSpinner, toSpinner, showButton, exportPdfButton,
-                factionCombo, systemCombo)) {
-            ComboSizing.fix(field, ComboSizing.NAME_WIDTH);
-        }
-
-        JPanel sidebarPanel = new JPanel();
-        sidebarPanel.setLayout(new BoxLayout(sidebarPanel, BoxLayout.Y_AXIS));
-        sidebarPanel.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
-        sidebarPanel.add(labeled("Quick Date", quickDateCombo));
-        sidebarPanel.add(Box.createVerticalStrut(8));
-        sidebarPanel.add(labeled("From", fromSpinner));
-        sidebarPanel.add(Box.createVerticalStrut(8));
-        sidebarPanel.add(labeled("To", toSpinner));
-        sidebarPanel.add(Box.createVerticalStrut(8));
-        addLeftAligned(sidebarPanel, showButton);
-        sidebarPanel.add(Box.createVerticalStrut(4));
-        addLeftAligned(sidebarPanel, exportPdfButton);
-        sidebarPanel.add(Box.createVerticalStrut(12));
-        sidebarPanel.add(labeled("Faction", factionCombo));
-        sidebarPanel.add(Box.createVerticalStrut(8));
-        sidebarPanel.add(labeled("System", systemCombo));
-        sidebarPanel.add(Box.createVerticalStrut(8));
-        sidebarPanel.add(labeled("Ship Types", shipTypeScrollPane));
-        sidebarPanel.add(Box.createVerticalStrut(12));
-        addLeftAligned(sidebarPanel, new JLabel("Characters"));
-        sidebarPanel.add(Box.createVerticalStrut(4));
-        addLeftAligned(sidebarPanel, allProfilesCheckBox);
-        sidebarPanel.add(Box.createVerticalStrut(4));
-        sidebarPanel.add(characterScrollPane);
-        characterScrollPane.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        return sidebarPanel;
-    }
-
-    private static JPanel labeled(String text, JComponent component) {
-        JPanel panel = new JPanel();
-        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
-        JLabel label = new JLabel(text);
-        addLeftAligned(panel, label);
-        panel.add(Box.createVerticalStrut(4));
-        addLeftAligned(panel, component);
-        panel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        return panel;
-    }
-
-    private static void addLeftAligned(JPanel panel, JComponent component) {
-        component.setAlignmentX(Component.LEFT_ALIGNMENT);
-        panel.add(component);
+        Sidebar sidebar = new Sidebar();
+        dates.addTo(sidebar);
+        sidebar.row(showButton);
+        sidebar.row(exportPdfButton);
+        sidebar.section("Kills");
+        sidebar.field("Faction", factionCombo);
+        sidebar.field("System", systemCombo);
+        sidebar.section("Ship Types");
+        sidebar.list(shipTypes, 1);
+        characters.addTo(sidebar, 1);
+        return sidebar;
     }
 
     @Override
@@ -262,16 +203,13 @@ public final class KillsPanel extends TabPanel {
     }
 
     private void applyShipTypeOptions(List<String> npcNames, int generation) {
-        shipTypePanel.removeAll();
         shipTypeCheckBoxes.clear();
         for (String npcName : npcNames) {
             JCheckBox checkBox = new JCheckBox(npcName, true);
             checkBox.addActionListener(e -> reloadTable());
             shipTypeCheckBoxes.put(npcName, checkBox);
-            shipTypePanel.add(checkBox);
         }
-        shipTypePanel.revalidate();
-        shipTypePanel.repaint();
+        shipTypes.show(shipTypeCheckBoxes.values());
         reloadTable(generation);
     }
 

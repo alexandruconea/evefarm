@@ -2,7 +2,6 @@ package com.evefarm.ui;
 
 import com.evefarm.service.BuildPlanner;
 import com.evefarm.ui.column.ColumnDef;
-import com.evefarm.ui.column.ColumnTableModel;
 import com.evefarm.util.Text;
 
 import java.time.Duration;
@@ -14,7 +13,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-public final class ChainTableModel extends ColumnTableModel<ChainTableModel.Line> {
+public final class ChainTableModel extends CardTableModel<ChainTableModel.Line> {
 
     public record Input(int typeId, String name, long quantity, String source) {
     }
@@ -38,8 +37,10 @@ public final class ChainTableModel extends ColumnTableModel<ChainTableModel.Line
     private static final List<ColumnDef<Line>> COLUMNS = List.of(
             new ColumnDef<>("step", "Step", String.class, l -> l.isJob() ? l.job().step() : "",
                     "The step and how long it takes. The jobs of one step run side by side; run the steps in order. "
-                            + "Click the arrow, or double-click a row, to see what the job uses"),
-            new ColumnDef<>("item", "Item", String.class, l -> l.isJob() ? l.job().item() : l.input().name(),
+                            + "Click a job to see what it uses"),
+            new ColumnDef<>("item", "Item", EveEntity.class, l -> l.isJob()
+                    ? EveEntity.item(l.job().item(), l.job().typeId())
+                    : EveEntity.item(l.input().name(), l.input().typeId()),
                     "What the job makes, and under it what the job uses"),
             new ColumnDef<>("madeBy", "Made by", String.class,
                     l -> l.isJob() ? l.job().madeBy() : l.input().source(),
@@ -67,8 +68,7 @@ public final class ChainTableModel extends ColumnTableModel<ChainTableModel.Line
                     "EVE's ID of the item type")
     );
 
-    private final Set<Integer> expanded = new HashSet<>();
-    private List<Job> jobs = List.of();
+    private final Set<Integer> opened = new HashSet<>();
 
     public ChainTableModel() {
         super(COLUMNS);
@@ -89,43 +89,30 @@ public final class ChainTableModel extends ColumnTableModel<ChainTableModel.Line
     }
 
     public void setJobs(List<Job> jobs) {
-        this.jobs = jobs;
-        refresh();
-    }
-
-    public boolean isExpanded(Job job) {
-        return expanded.contains(job.typeId());
-    }
-
-    public void setExpanded(Job job, boolean open) {
-        if (open) {
-            expanded.add(job.typeId());
-        } else {
-            expanded.remove(job.typeId());
-        }
-        refresh();
-    }
-
-    public void setAllExpanded(boolean open) {
-        expanded.clear();
-        if (open) {
-            jobs.forEach(job -> expanded.add(job.typeId()));
-        }
-        refresh();
-    }
-
-    public int rowOf(Job job) {
-        return rows().indexOf(new Line(job, null));
-    }
-
-    private void refresh() {
         List<Line> lines = new ArrayList<>();
         for (Job job : jobs) {
             lines.add(new Line(job, null));
-            if (isExpanded(job)) {
-                job.inputs().forEach(input -> lines.add(new Line(job, input)));
-            }
+            job.inputs().forEach(input -> lines.add(new Line(job, input)));
         }
-        setRows(lines);
+        setLines(lines);
+    }
+
+    @Override
+    boolean isHead(Line line) {
+        return line.isJob();
+    }
+
+    @Override
+    boolean isOpen(Line line) {
+        return opened.contains(line.job().typeId());
+    }
+
+    @Override
+    void setOpen(Line line, boolean open) {
+        if (open) {
+            opened.add(line.job().typeId());
+        } else {
+            opened.remove(line.job().typeId());
+        }
     }
 }

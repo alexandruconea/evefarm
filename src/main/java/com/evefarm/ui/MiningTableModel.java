@@ -2,24 +2,19 @@ package com.evefarm.ui;
 
 import com.evefarm.model.MiningRow;
 import com.evefarm.model.RefinedMaterial;
-import com.evefarm.service.ItemIconService;
 import com.evefarm.ui.column.ColumnDef;
 import com.evefarm.ui.column.ColumnTableModel;
 import com.evefarm.ui.column.Isk;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
 
-import javax.swing.ImageIcon;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
 
 public final class MiningTableModel extends ColumnTableModel<MiningRow> {
 
-    private static List<ColumnDef<MiningRow>> columns(ItemIconService iconService) {
-        return List.of(
-            new ColumnDef<>("icon", "", ImageIcon.class, r -> iconService.iconOrPlaceholder(r.iconTypeId()),
-                    "The ore's icon, or the compressed ore's when valued as compressed"),
+    private static final List<ColumnDef<MiningRow>> COLUMNS = List.of(
             new ColumnDef<>("date", "Date", String.class, MiningRow::date,
                     "The day it was mined, in EVE time"),
             new ColumnDef<>("character", "Character", EveEntity.class,
@@ -27,8 +22,8 @@ public final class MiningTableModel extends ColumnTableModel<MiningRow> {
                     "The character who mined it"),
             new ColumnDef<>("system", "System", String.class, MiningRow::systemName,
                     "The solar system it was mined in"),
-            new ColumnDef<>("ore", "Ore", String.class, MiningRow::oreName,
-                    "The ore, ice or gas mined"),
+            new ColumnDef<>("ore", "Ore", EveEntity.class, r -> EveEntity.item(r.oreName(), r.iconTypeId()),
+                    "The ore, ice or gas mined, with the picture of the compressed ore when valued as compressed"),
             new ColumnDef<>("kind", "Kind", String.class, MiningRow::kind,
                     "Ore, Moon ore, Ice or Gas"),
             new ColumnDef<>("quantity", "Quantity", String.class, r -> Text.count(r.quantity()),
@@ -45,11 +40,10 @@ public final class MiningTableModel extends ColumnTableModel<MiningRow> {
                     "What it reprocesses into at your refining yield, when valued as refined minerals"),
             new ColumnDef<>("characterId", "Character ID", Long.class, false, MiningRow::characterId,
                     "EVE's ID of the character")
-        );
-    }
+    );
 
-    public MiningTableModel(ItemIconService iconService) {
-        super(columns(iconService));
+    public MiningTableModel() {
+        super(COLUMNS);
     }
 
     static String refinedInto(List<RefinedMaterial> materials) {
@@ -63,9 +57,9 @@ public final class MiningTableModel extends ColumnTableModel<MiningRow> {
             return null;
         }
         return materials.stream()
-                .map(material -> Text.escapeHtml(material.name()) + ": " + Text.count(Math.round(material.quantity()))
+                .map(material -> material.name() + ": " + Text.count(Math.round(material.quantity()))
                         + (material.value() == null ? " (no price)" : " = " + IskFormatter.format(material.value())))
-                .collect(Collectors.joining("<br>", "<html>", "</html>"));
+                .collect(Collectors.joining("\n"));
     }
 
     static String formatVolume(double volume) {

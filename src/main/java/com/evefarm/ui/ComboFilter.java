@@ -14,7 +14,6 @@ import javax.swing.UIManager;
 import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
 import javax.swing.plaf.basic.ComboPopup;
-import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Insets;
@@ -171,9 +170,8 @@ public final class ComboFilter {
         if (!shown) {
             return;
         }
-        Color separator = UIManager.getColor("Separator.foreground");
         header.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, separator == null ? Color.GRAY : separator),
+                BorderFactory.createMatteBorder(0, 0, 1, 0, UiColors.separator()),
                 BorderFactory.createEmptyBorder(4, 10, 6, 10)));
         if (filter.isEmpty()) {
             header.setText(HINT);

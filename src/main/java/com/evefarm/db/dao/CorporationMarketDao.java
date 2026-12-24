@@ -214,6 +214,8 @@ public final class CorporationMarketDao {
                 SELECT ct.corporation_id, co.name AS corporation_name, co.ticker, ct.contract_id, ct.type,
                        ct.status, ct.title, ct.collateral, ct.price, ct.reward, ct.volume,
                        ct.date_issued, ct.date_expired, ct.date_completed,
+                       ct.issuer_id, ct.assignee_id, ct.acceptor_id, iss.category AS issuer_category,
+                       asg.category AS assignee_category, acc.category AS acceptor_category,
                        CASE WHEN ct.issuer_id IS NULL THEN NULL
                             ELSE COALESCE(iss.name, '#' || ct.issuer_id) END AS issuer_name,
                        CASE WHEN ct.assignee_id IS NULL OR ct.assignee_id = 0 THEN NULL
@@ -240,7 +242,7 @@ public final class CorporationMarketDao {
                 JdbcUtil.getNullableDouble(rs, "collateral"), JdbcUtil.getNullableDouble(rs, "price"),
                 JdbcUtil.getNullableDouble(rs, "reward"), JdbcUtil.getNullableDouble(rs, "volume"),
                 rs.getString("date_issued"), rs.getString("date_expired"), rs.getString("date_completed"),
-                rs.getString("issuer_name"), rs.getString("assignee_name"), rs.getString("acceptor_name"),
+                Queries.party(rs, "issuer"), Queries.party(rs, "assignee"), Queries.party(rs, "acceptor"),
                 rs.getString("start_location_name"), rs.getString("end_location_name"), true));
     }
 

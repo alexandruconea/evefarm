@@ -140,7 +140,11 @@ public final class MissionIncome {
         }
     }
 
-    public record CorporationLp(String corporationName, long points) {
+    public record CorporationLp(long corporationId, String corporationName, long points) {
+
+        private CorporationLp plus(CorporationLp more) {
+            return new CorporationLp(corporationId, corporationName, points + more.points);
+        }
     }
 
     public record Report(LocalDate from, LocalDate to, Totals totals, List<DayTotals> days, List<AgentTotals> agents,
@@ -200,7 +204,7 @@ public final class MissionIncome {
         Sum total = new Sum();
         Map<LocalDate, Sum> days = new TreeMap<>();
         Map<String, AgentSum> agents = new LinkedHashMap<>();
-        Map<String, Long> corporations = new HashMap<>();
+        Map<Long, CorporationLp> corporations = new HashMap<>();
         for (Payment payment : payments) {
             LocalDate date = payment.paidAt().atZone(zone).toLocalDate();
             if (date.isBefore(from) || date.isAfter(to) || payment.amount() == 0 && !payment.turnIn()) {
@@ -220,7 +224,8 @@ public final class MissionIncome {
             }
             total.lp += gain.points();
             days.computeIfAbsent(date, d -> new Sum()).lp += gain.points();
-            corporations.merge(gain.corporationName(), gain.points(), Long::sum);
+            corporations.merge(gain.corporationId(), new CorporationLp(gain.corporationId(), gain.corporationName(),
+                    gain.points()), CorporationLp::plus);
             if (LpProduction.spansEarlierDays(gain, zone)
                     && (lpEarnedSince == null || gain.since().isBefore(lpEarnedSince))) {
                 lpEarnedSince = gain.since();
@@ -233,8 +238,7 @@ public final class MissionIncome {
                 .map(agent -> agent.getValue().totals(agent.getKey()))
                 .sorted(Comparator.comparingDouble(AgentTotals::isk).reversed())
                 .toList();
-        List<CorporationLp> corporationLp = corporations.entrySet().stream()
-                .map(corporation -> new CorporationLp(corporation.getKey(), corporation.getValue()))
+        List<CorporationLp> corporationLp = corporations.values().stream()
                 .sorted(Comparator.comparingLong(CorporationLp::points).reversed()
                         .thenComparing(CorporationLp::corporationName))
                 .toList();

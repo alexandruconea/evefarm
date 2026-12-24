@@ -110,7 +110,7 @@ public final class CorporationIndustryDao {
     public List<IndustryJobRow> listJobRows() {
         String sql = """
                 SELECT j.corporation_id, co.name AS corporation_name, co.ticker, ins.name AS installer_name,
-                       j.job_id, j.activity_id, j.status,
+                       j.job_id, j.activity_id, j.status, j.blueprint_type_id, j.product_type_id,
                        COALESCE(bp.name, 'Type #' || j.blueprint_type_id) AS blueprint_name,
                        CASE WHEN j.product_type_id IS NULL THEN NULL
                             ELSE COALESCE(pr.name, 'Type #' || j.product_type_id) END AS product_name,
@@ -132,7 +132,8 @@ public final class CorporationIndustryDao {
             String owner = Queries.label(rs.getString("corporation_name"), rs.getString("ticker"))
                     + (installer == null ? "" : " · " + installer);
             return new IndustryJobRow(rs.getLong("corporation_id"), owner, rs.getLong("job_id"),
-                    rs.getInt("activity_id"), rs.getString("status"), rs.getString("blueprint_name"),
+                    rs.getInt("activity_id"), rs.getString("status"), rs.getInt("blueprint_type_id"),
+                    rs.getString("blueprint_name"), JdbcUtil.getNullableInt(rs, "product_type_id"),
                     rs.getString("product_name"), JdbcUtil.getNullableInt(rs, "runs"),
                     JdbcUtil.getNullableDouble(rs, "cost"), rs.getString("facility_name"), rs.getString("start_date"),
                     rs.getString("end_date"), true);

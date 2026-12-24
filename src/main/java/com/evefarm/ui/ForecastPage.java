@@ -27,7 +27,6 @@ import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.Component;
-import java.awt.Font;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.math.BigDecimal;
@@ -102,8 +101,7 @@ public final class ForecastPage extends TabPanel {
     }
 
     private void buildUi() {
-        titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD,
-                titleLabel.getFont().getSize2D() + 3f));
+        Titles.headline(titleLabel);
         for (int days : ForecastSettings.WINDOWS) {
             windowCombo.addItem(new Choice(String.valueOf(days), "Last " + days + " days"));
         }

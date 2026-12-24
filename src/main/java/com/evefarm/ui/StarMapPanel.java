@@ -1,0 +1,780 @@
+package com.evefarm.ui;
+
+import com.evefarm.AppContext;
+import com.evefarm.db.dao.AgentDao;
+import com.evefarm.db.dao.SettingsDao;
+import com.evefarm.model.AgentRow;
+import com.evefarm.model.StarMap;
+import com.evefarm.model.StarSystem;
+import com.evefarm.service.AgentImportService;
+import com.evefarm.service.CharacterLocationService;
+import com.evefarm.service.ItemIconService;
+import com.evefarm.service.ItemIconService.EveImage;
+import com.evefarm.service.RoutePlanner;
+import com.evefarm.service.RoutePlanner.Preference;
+import com.evefarm.service.StarMapLiveService;
+import com.evefarm.service.StarMapLiveService.Live;
+import com.evefarm.service.StarMapService;
+import com.evefarm.service.StarMapService.MyData;
+import com.evefarm.ui.StarMapFacts.Fact;
+import com.evefarm.ui.StarMapHistory.Place;
+import com.evefarm.util.Browser;
+import com.evefarm.util.DateUtil;
+
+import javax.swing.AbstractAction;
+import javax.swing.BorderFactory;
+import javax.swing.Icon;
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
+import javax.swing.JLabel;
+import javax.swing.JMenuItem;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
+import javax.swing.JTabbedPane;
+import javax.swing.JTextField;
+import javax.swing.KeyStroke;
+import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+import java.awt.BorderLayout;
+import java.awt.Dimension;
+import java.awt.Toolkit;
+import java.awt.datatransfer.StringSelection;
+import java.awt.event.ActionEvent;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.BitSet;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.LongConsumer;
+import java.util.stream.Collectors;
+
+public final class StarMapPanel extends TabPanel {
+
+    private static final int REFRESH_MILLIS = 60_000;
+    private static final int SUGGESTIONS = 12;
+    private static final int SIDE_WIDTH = 296;
+    private static final StarMap NOTHING = new StarMap(List.of(), List.of(), List.of());
+
+    private final StarMapService mapService;
+    private final StarMapLiveService liveService;
+    private final CharacterLocationService locationService;
+    private final ItemIconService icons;
+    private final AgentDao agentDao;
+    private final AgentImportService agentImportService;
+    private final SettingsDao settingsDao;
+
+    private final JButton backButton = wayButton(Icons.PREVIOUS);
+    private final JButton forwardButton = wayButton(Icons.NEXT);
+    private final JTextField searchField = new JTextField(20);
+    private final JComboBox<StarMapLayer> layerCombo = new JComboBox<>(StarMapLayer.values());
+    private final JCheckBox charactersCheck = new JCheckBox("My characters");
+    private final JButton avoidButton = new JButton("Avoid", FontAwesome.icon("ban", FontAwesome::neutral, 14));
+    private final StarMapAvoidedPane avoidedPane = new StarMapAvoidedPane(new AvoidActions());
+    private final Popover avoidMenu = new Popover(avoidButton, avoidedPane);
+    private final JButton rangeButton = new JButton(FontAwesome.icon("xmark", FontAwesome::neutral, 12));
+    private final JLabel statusLabel = UiColors.mutedLabel(" ");
+    private final StarMapView view = new StarMapView(this::facts, new ViewActions());
+    private final JTabbedPane tabs = new JTabbedPane();
+    private final JLabel layerLabel = new JLabel(" ");
+    private final StarMapList ranking = new StarMapList(this::choose);
+    private final StarMapStations stations;
+    private final StarMapSystemPane systemPane;
+    private final StarMapRoutePane routePane = new StarMapRoutePane(new RouteActions());
+
+    private final AtomicInteger liveGeneration = new AtomicInteger();
+    private final AtomicInteger mineGeneration = new AtomicInteger();
+    private final AtomicInteger pilotsGeneration = new AtomicInteger();
+    private final AtomicInteger agentGeneration = new AtomicInteger();
+    private final StarMapHistory history = new StarMapHistory();
+    private final StarMapRoute route = new StarMapRoute();
+    private final StarMapColors colors = StarMapColors.ofTheme();
+    private StarMap map = NOTHING;
+    private Live live = Live.NONE;
+    private MyData mine = MyData.NONE;
+    private Map<Integer, List<StarMapView.Pilot>> pilots = Map.of();
+    private List<String> notAllowed = List.of();
+    private int selected = -1;
+    private Long wantedAgent;
+    private StarMapCamera.Spot arrival = StarMapCamera.Spot.WHOLE_MAP;
+    private boolean opening;
+
+    public StarMapPanel(AppContext appContext, LongConsumer showInAgents) {
+        this(appContext.starMapService, appContext.starMapLiveService, appContext.characterLocationService,
+                appContext.agentDao, appContext.agentImportService, appContext.itemIconService,
+                appContext.settingsDao, showInAgents);
+    }
+
+    StarMapPanel(StarMapService mapService, StarMapLiveService liveService,
+                 CharacterLocationService locationService, AgentDao agentDao, AgentImportService agentImportService,
+                 ItemIconService icons, SettingsDao settingsDao, LongConsumer showInAgents) {
+        super(new BorderLayout());
+        this.mapService = mapService;
+        this.liveService = liveService;
+        this.locationService = locationService;
+        this.icons = icons;
+        this.agentDao = agentDao;
+        this.agentImportService = agentImportService;
+        this.settingsDao = settingsDao;
+        stations = new StarMapStations(icons, this::agentsAt, showInAgents);
+        systemPane = new StarMapSystemPane(new SystemActions(), stations);
+        buildUi();
+        restoreChoices();
+        listen();
+        layerLabel.setText(layer().rankingTitle());
+        layerCombo.setToolTipText(layer().description());
+        showRoute();
+        showWays();
+        new Timer(REFRESH_MILLIS, e -> refreshWhileOpen()).start();
+    }
+
+    private void buildUi() {
+        Inputs.search(searchField, "Find a system, constellation or region");
+        layerCombo.setMaximumRowCount(StarMapLayer.values().length);
+        charactersCheck.setToolTipText("Show where your characters are. Isolated Tech asks EVE once a minute, only "
+                + "while the map is open.");
+        avoidButton.setToolTipText("See and change the systems your routes avoid");
+        avoidButton.setFocusable(false);
+        rangeButton.putClientProperty("JButton.buttonType", "roundRect");
+        rangeButton.setHorizontalTextPosition(SwingConstants.LEADING);
+        rangeButton.setFocusable(false);
+        rangeButton.setVisible(false);
+        JPanel toolbar = new JPanel(new WrapFlowLayout(8, 6));
+        toolbar.add(ButtonSizing.row(2, backButton, forwardButton));
+        toolbar.add(searchField);
+        toolbar.add(WrapFlowLayout.group(new JLabel("Show:"), layerCombo));
+        toolbar.add(charactersCheck);
+        toolbar.add(avoidButton);
+        toolbar.add(rangeButton);
+
+        Titles.bold(layerLabel);
+        layerLabel.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
+        JPanel rankingPane = new JPanel(new BorderLayout(0, 8));
+        rankingPane.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
+        rankingPane.add(layerLabel, BorderLayout.NORTH);
+        rankingPane.add(ranking.scrolling(), BorderLayout.CENTER);
+
+        tabs.addTab("Ranking", rankingPane);
+        tabs.addTab("System", systemPane);
+        tabs.addTab("Route", routePane);
+        tabs.setPreferredSize(new Dimension(SIDE_WIDTH, 100));
+
+        view.setBorder(new RoundedEdge(colors.border()));
+        JPanel center = new JPanel(new BorderLayout());
+        center.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
+        center.add(view, BorderLayout.CENTER);
+        center.add(new ResizableSide(tabs, SIDE_WIDTH, settingsDao, SettingsDao.STAR_MAP_SIDE_WIDTH),
+                BorderLayout.EAST);
+
+        statusLabel.setBorder(BorderFactory.createEmptyBorder(4, 10, 6, 10));
+        add(toolbar, BorderLayout.NORTH);
+        add(center, BorderLayout.CENTER);
+        add(statusLabel, BorderLayout.SOUTH);
+    }
+
+    private static JButton wayButton(Icon icon) {
+        JButton button = new JButton(icon);
+        button.putClientProperty("JButton.buttonType", "toolBarButton");
+        button.setFocusable(false);
+        return button;
+    }
+
+    private void restoreChoices() {
+        settingsDao.getEnum(SettingsDao.STAR_MAP_LAYER, StarMapLayer.class).ifPresent(layerCombo::setSelectedItem);
+        settingsDao.getEnum(SettingsDao.STAR_MAP_ROUTE, Preference.class).ifPresent(route::prefer);
+        charactersCheck.setSelected("true".equals(settingsDao.getOrDefault(SettingsDao.STAR_MAP_CHARACTERS, "false")));
+        Arrays.stream(settingsDao.getOrDefault(SettingsDao.STAR_MAP_AVOIDED, "").split(","))
+                .filter(id -> id.matches("\\d{1,18}")).map(Long::valueOf).forEach(route::avoid);
+    }
+
+    private void listen() {
+        SuggestionPopup.install(searchField, InlineCompletion.Use.SEARCH, text -> map.suggest(text, SUGGESTIONS),
+                StarMap.Place::name, StarMap.Place::detail);
+        searchField.addActionListener(e -> search());
+        layerCombo.addActionListener(e -> {
+            settingsDao.set(SettingsDao.STAR_MAP_LAYER, layer().name());
+            showLayer();
+            tabs.setSelectedIndex(0);
+        });
+        charactersCheck.addActionListener(e -> {
+            settingsDao.set(SettingsDao.STAR_MAP_CHARACTERS, String.valueOf(charactersCheck.isSelected()));
+            loadPilots();
+        });
+        avoidButton.addActionListener(e -> {
+            avoidMenu.toggle();
+            avoidedPane.startTyping();
+        });
+        rangeButton.addActionListener(e -> systemPane.turnJumpRangeOff());
+        agentImportService.addImportListener(() -> SwingUtilities.invokeLater(stations::readAgents));
+        way(backButton, KeyEvent.VK_LEFT, this::goBack);
+        way(forwardButton, KeyEvent.VK_RIGHT, this::goForward);
+    }
+
+    private void way(JButton button, int key, Runnable move) {
+        button.addActionListener(e -> move.run());
+        KeyStroke stroke = KeyStroke.getKeyStroke(key, InputEvent.ALT_DOWN_MASK);
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(stroke, stroke);
+        getActionMap().put(stroke, new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                move.run();
+            }
+        });
+    }
+
+    private void search() {
+        List<StarMap.Place> found = map.suggest(searchField.getText(), 1);
+        if (!found.isEmpty()) {
+            choose(map.systemsOf(found.getFirst()));
+        } else if (!map.isEmpty() && !searchField.getText().isBlank()) {
+            Inputs.reject(searchField, "There is no system, constellation or region with this name");
+        }
+    }
+
+    private StarMapLayer layer() {
+        return (StarMapLayer) layerCombo.getSelectedItem();
+    }
+
+    @Override
+    void onOpenedAtStart() {
+        onShown();
+    }
+
+    @Override
+    void onShown() {
+        if (map.isEmpty()) {
+            openMap();
+        } else {
+            loadMyData();
+            refreshLive();
+        }
+    }
+
+    @Override
+    void refreshCharacterFilter() {
+        if (isShowing() && !map.isEmpty()) {
+            loadMyData();
+            loadPilots();
+        }
+    }
+
+    @Override
+    void onDataUpdated(boolean selectedTab) {
+        if (selectedTab && !map.isEmpty()) {
+            loadMyData();
+        }
+    }
+
+    private void openMap() {
+        if (opening) {
+            return;
+        }
+        opening = true;
+        view.showMessage("Opening the map...");
+        BackgroundLoader.load(mapService::saved, saved -> {
+            if (saved.isEmpty()) {
+                view.showMessage("Downloading the map of New Eden (about 5 MB, once a month)...");
+            } else {
+                use(saved);
+            }
+            BackgroundLoader.load(mapService::refreshIfStale, fresh -> {
+                opening = false;
+                fresh.ifPresent(this::use);
+            }, "the star map", failure -> openingFailed());
+        }, "the saved star map", failure -> openingFailed());
+    }
+
+    private void openingFailed() {
+        opening = false;
+        if (map.isEmpty()) {
+            view.showMessage("The map couldn't be downloaded. Check your internet connection - trying again in a "
+                    + "minute.");
+        }
+    }
+
+    private void use(StarMap newMap) {
+        selected = selected < 0 ? -1 : newMap.indexOf(map.system(selected).id());
+        pilots = Map.of();
+        map = newMap;
+        route.plan(map);
+        showLayer();
+        showRoute();
+        arrival = view.destination();
+        history.clear();
+        showWays();
+        loadMyData();
+        refreshLive();
+        findWantedAgent();
+    }
+
+    void showAgent(long agentId) {
+        wantedAgent = agentId;
+        if (!map.isEmpty()) {
+            findWantedAgent();
+        }
+    }
+
+    private void findWantedAgent() {
+        if (wantedAgent != null) {
+            long agentId = wantedAgent;
+            wantedAgent = null;
+            BackgroundLoader.load(agentGeneration, () -> agentDao.find(agentId),
+                    found -> found.ifPresent(this::showAgent), "where an agent is");
+        }
+    }
+
+    private void showAgent(AgentRow agent) {
+        StarMap.Station station = agent.stationId() == null ? null
+                : map.station(agent.stationId()).orElse(null);
+        if (station == null) {
+            JOptionPane.showMessageDialog(this, agent.agentName() + " isn't on the map, because no stargate leads to "
+                    + agent.solarSystemName() + ".", "Map", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        choose(new int[] {map.indexOf(station.systemId())});
+        stations.open(station.id(), agent.agentId());
+    }
+
+    private Optional<List<AgentRow>> agentsAt(List<Long> stationIds) {
+        agentImportService.importInBackgroundIfMissing();
+        return agentDao.isEmpty() ? Optional.empty() : Optional.of(agentDao.atStations(stationIds));
+    }
+
+    private void refreshWhileOpen() {
+        if (isShowing()) {
+            if (map.isEmpty()) {
+                openMap();
+            } else {
+                refreshLive();
+            }
+        }
+    }
+
+    private void refreshLive() {
+        if (liveService.isDue()) {
+            BackgroundLoader.load(liveGeneration, liveService::read, read -> {
+                live = read;
+                showLayer();
+                showStatus();
+            }, "what happens in New Eden");
+        }
+        loadPilots();
+    }
+
+    private void loadMyData() {
+        BackgroundLoader.load(mineGeneration, mapService::myData, read -> {
+            mine = read;
+            showLayer();
+        }, "your assets and kills for the map");
+    }
+
+    private void loadPilots() {
+        if (!charactersCheck.isSelected()) {
+            pilotsGeneration.incrementAndGet();
+            showPilots(List.of());
+            return;
+        }
+        BackgroundLoader.load(pilotsGeneration, locationService::locate, this::showPilots,
+                "where your characters are");
+    }
+
+    private void showPilots(List<CharacterLocationService.Located> located) {
+        Map<Integer, List<StarMapView.Pilot>> bySystem = new HashMap<>();
+        for (CharacterLocationService.Located found : located) {
+            int system = found.systemId() == null ? -1 : map.indexOf(found.systemId());
+            if (system >= 0) {
+                bySystem.computeIfAbsent(system, i -> new ArrayList<>()).add(new StarMapView.Pilot(
+                        found.character().characterName(),
+                        icons.liveImage(EveImage.portrait(found.character().characterId()),
+                                StarMapView.PORTRAIT)));
+            }
+        }
+        pilots = bySystem;
+        notAllowed = located.stream().filter(found -> !found.allowed())
+                .map(found -> found.character().characterName()).toList();
+        view.showPilots(pilots);
+        showSystem();
+        showStatus();
+    }
+
+    private void showStatus() {
+        if (map.isEmpty()) {
+            return;
+        }
+        List<String> parts = new ArrayList<>();
+        if (!live.missing().isEmpty()) {
+            parts.add("Couldn't read " + String.join(", ", live.missing()) + " - trying again in a minute");
+        } else if (live.countedAt() == null) {
+            parts.add("Reading what happens in New Eden...");
+        } else {
+            parts.add("Kills and jumps of the hour until " + DateUtil.formatEveHour(live.countedAt()) + " EVE");
+        }
+        if (!notAllowed.isEmpty()) {
+            parts.add("To see " + String.join(", ", notAllowed) + " here, log in again from File > Characters");
+        }
+        statusLabel.setText(String.join("  ·  ", parts));
+    }
+
+    private void showLayer() {
+        if (map.isEmpty()) {
+            return;
+        }
+        StarMapLook look = StarMapLook.of(layer(), map, live, mine, colors);
+        view.show(look, map);
+        layerCombo.setToolTipText(layer().description());
+        layerLabel.setText(look.rankingTitle());
+        ranking.show(look.ranking());
+        showSystem();
+        routePane.showSteps(map, route.systems(), live, colors);
+    }
+
+    private List<Fact> facts(int system) {
+        return StarMapFacts.of(map, system, live, mine,
+                pilots.getOrDefault(system, List.of()).stream().map(StarMapView.Pilot::name).toList());
+    }
+
+    private void choose(int[] systems) {
+        go(() -> {
+            if (systems.length == 1) {
+                select(systems[0]);
+            }
+            view.flyTo(systems);
+        });
+    }
+
+    private void go(Runnable move) {
+        Place from = here();
+        move.run();
+        arrival = view.destination();
+        history.moved(from, here());
+        showWays();
+    }
+
+    private Place here() {
+        StarMapCamera.Spot spot = view.destination();
+        return new Place(selected, selected < 0 || view.shows(spot, selected) ? spot : arrival,
+                tabs.getSelectedIndex());
+    }
+
+    private void goBack() {
+        if (history.previous() != null) {
+            goTo(history.back(here()));
+        }
+    }
+
+    private void goForward() {
+        if (history.next() != null) {
+            goTo(history.forward(here()));
+        }
+    }
+
+    private void goTo(Place place) {
+        selected = place.system();
+        showSystem();
+        view.flyTo(place.spot());
+        arrival = place.spot();
+        tabs.setSelectedIndex(place.tab());
+        showWays();
+    }
+
+    private void showWays() {
+        showWay(backButton, "Back", history.previous(), "Alt+Left");
+        showWay(forwardButton, "Forward", history.next(), "Alt+Right");
+    }
+
+    private void showWay(JButton button, String way, Place place, String keys) {
+        button.setEnabled(place != null);
+        button.setToolTipText(way + (place == null || place.system() < 0 ? ""
+                : " to " + map.system(place.system()).name()) + " (" + keys + ")");
+    }
+
+    private void close() {
+        if (selected >= 0) {
+            history.closed(here());
+            select(-1);
+            showWays();
+        }
+    }
+
+    private void select(int system) {
+        selected = system;
+        showSystem();
+        if (system >= 0) {
+            tabs.setSelectedComponent(systemPane);
+        }
+    }
+
+    private void showSystem() {
+        JumpRange range = selected < 0 ? JumpRange.OFF : systemPane.jumpRange();
+        BitSet inRange = range == JumpRange.OFF ? null
+                : RoutePlanner.inJumpRange(map, selected, range.lightYears());
+        view.mark(selected, inRange);
+        rangeButton.setVisible(inRange != null);
+        if (inRange != null) {
+            rangeButton.setText("Jump range: " + range.lightYears() + " ly from " + map.system(selected).name());
+            rangeButton.setToolTipText("The systems with a ring around them are in range of: " + range.ships()
+                    + ". Click to turn it off.");
+        }
+        systemPane.show(map, selected, colors, selected < 0 ? List.of() : facts(selected),
+                selected >= 0 && route.avoided().contains(map.system(selected).id()),
+                inRange == null ? 0 : inRange.cardinality());
+        if (selected < 0) {
+            stations.show("", List.of(), Map.of());
+        } else {
+            StarSystem shown = map.system(selected);
+            stations.show(shown.name(), map.stationsIn(shown.id()), mine.stationAssets());
+        }
+    }
+
+    private void planRoute() {
+        route.plan(map);
+        showRoute();
+    }
+
+    private void showRoute() {
+        List<Integer> avoided = route.avoided().stream().map(map::indexOf).filter(i -> i >= 0).toList();
+        view.showRoute(route.systems(), Set.copyOf(avoided));
+        routePane.show(map, route, live, colors);
+        avoidedPane.show(map, avoided, colors);
+        avoidButton.setText(avoided.isEmpty() ? "Avoid" : "Avoid (" + avoided.size() + ")");
+    }
+
+    private void newRoute(Runnable change) {
+        go(() -> changeRoute(change));
+    }
+
+    private void changeRoute(Runnable change) {
+        change.run();
+        planRoute();
+        if (!route.systems().isEmpty()) {
+            view.flyTo(route.systems().stream().mapToInt(Integer::intValue).toArray());
+            arrival = view.destination();
+        }
+        tabs.setSelectedComponent(routePane);
+    }
+
+    private void toggleAvoided(int system) {
+        long id = map.system(system).id();
+        if (route.avoided().contains(id)) {
+            route.stopAvoiding(id);
+        } else {
+            route.avoid(id);
+        }
+        avoidedChanged();
+    }
+
+    private void avoidedChanged() {
+        settingsDao.set(SettingsDao.STAR_MAP_AVOIDED, route.avoided().stream().map(String::valueOf)
+                .collect(Collectors.joining(",")));
+        planRoute();
+        showSystem();
+    }
+
+    private void open(String url) {
+        try {
+            Browser.open(url);
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, "Couldn't open the browser:\n" + url, "Map",
+                    JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
+    private void openZkillboard(int system) {
+        StarSystem shown = map.system(system);
+        open(ZkillboardLink.system(shown.name(), shown.id()).url());
+    }
+
+    private void openDotlan(int system) {
+        open("https://evemaps.dotlan.net/system/" + map.system(system).name().replace(' ', '_'));
+    }
+
+    private final class ViewActions implements StarMapView.Listener {
+
+        @Override
+        public void selected(int system) {
+            if (system < 0) {
+                close();
+            } else {
+                choose(new int[] {system});
+            }
+        }
+
+        @Override
+        public void wholeMapWanted() {
+            go(() -> view.flyTo(StarMapCamera.Spot.WHOLE_MAP));
+        }
+
+        @Override
+        public void backWanted() {
+            goBack();
+        }
+
+        @Override
+        public void forwardWanted() {
+            goForward();
+        }
+
+        @Override
+        public void menuWanted(int system, int x, int y) {
+            JPopupMenu menu = new JPopupMenu();
+            StarSystem clicked = map.system(system);
+            boolean avoided = route.avoided().contains(clicked.id());
+            JMenuItem title = new JMenuItem(clicked.name());
+            title.setEnabled(false);
+            menu.add(title);
+            menu.addSeparator();
+            item(menu, "Route From Here", () -> newRoute(() -> route.leaveFrom(clicked)));
+            item(menu, "Route To Here", () -> newRoute(() -> route.goTo(clicked)));
+            item(menu, avoided ? "Stop Avoiding on Routes" : "Avoid on Routes", () -> toggleAvoided(system));
+            menu.addSeparator();
+            item(menu, "Copy Name", () -> Toolkit.getDefaultToolkit().getSystemClipboard()
+                    .setContents(new StringSelection(clicked.name()), null));
+            item(menu, "Open on zKillboard", () -> openZkillboard(system));
+            item(menu, "Open on Dotlan", () -> openDotlan(system));
+            menu.show(view, x, y);
+        }
+
+        private static void item(JPopupMenu menu, String text, Runnable action) {
+            JMenuItem item = new JMenuItem(text);
+            item.addActionListener(e -> action.run());
+            menu.add(item);
+        }
+    }
+
+    private final class SystemActions implements StarMapSystemPane.Actions {
+
+        @Override
+        public void routeFrom(int system) {
+            newRoute(() -> route.leaveFrom(map.system(system)));
+        }
+
+        @Override
+        public void routeTo(int system) {
+            newRoute(() -> route.goTo(map.system(system)));
+        }
+
+        @Override
+        public void avoid(int system) {
+            toggleAvoided(system);
+        }
+
+        @Override
+        public void zkillboard(int system) {
+            openZkillboard(system);
+        }
+
+        @Override
+        public void dotlan(int system) {
+            openDotlan(system);
+        }
+
+        @Override
+        public void choose(int[] systems) {
+            StarMapPanel.this.choose(systems);
+        }
+
+        @Override
+        public void jumpRangeChanged() {
+            showSystem();
+        }
+    }
+
+    private final class AvoidActions implements StarMapAvoidedPane.Actions {
+
+        @Override
+        public List<StarMap.Place> suggest(String text) {
+            return map.suggestSystems(text, SUGGESTIONS);
+        }
+
+        @Override
+        public boolean avoid(String name) {
+            Optional<StarSystem> found = map.find(name);
+            found.ifPresent(system -> {
+                route.avoid(system.id());
+                avoidedChanged();
+            });
+            return found.isPresent();
+        }
+
+        @Override
+        public void stopAvoiding(int[] systems) {
+            for (int system : systems) {
+                route.stopAvoiding(map.system(system).id());
+            }
+            avoidedChanged();
+        }
+
+        @Override
+        public void stopAvoidingAll() {
+            route.stopAvoidingAll();
+            avoidedChanged();
+        }
+
+        @Override
+        public void choose(int[] systems) {
+            avoidMenu.close();
+            StarMapPanel.this.choose(systems);
+        }
+    }
+
+    private final class RouteActions implements StarMapRoutePane.Actions {
+
+        @Override
+        public List<StarMap.Place> suggest(String text) {
+            return map.suggestSystems(text, SUGGESTIONS);
+        }
+
+        @Override
+        public boolean isSystem(String name) {
+            return map.find(name).isPresent();
+        }
+
+        @Override
+        public void routeTyped(String from, String to) {
+            StarSystem start = map.find(from).orElse(null);
+            StarSystem end = map.find(to).orElse(null);
+            if (!Objects.equals(start, route.from()) || !Objects.equals(end, route.to())) {
+                newRoute(() -> {
+                    route.leaveFrom(start);
+                    route.goTo(end);
+                });
+            }
+        }
+
+        @Override
+        public void preferred(Preference preference) {
+            settingsDao.set(SettingsDao.STAR_MAP_ROUTE, preference.name());
+            changeRoute(() -> route.prefer(preference));
+        }
+
+        @Override
+        public void swap() {
+            changeRoute(route::swap);
+        }
+
+        @Override
+        public void clear() {
+            changeRoute(route::clear);
+        }
+
+        @Override
+        public void stopAvoidingAll() {
+            route.stopAvoidingAll();
+            avoidedChanged();
+        }
+
+        @Override
+        public void choose(int[] systems) {
+            StarMapPanel.this.choose(systems);
+        }
+    }
+}

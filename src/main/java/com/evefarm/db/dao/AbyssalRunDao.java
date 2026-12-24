@@ -125,6 +125,31 @@ public final class AbyssalRunDao {
         }
     }
 
+    public List<String> listShipNames() {
+        String sql = """
+                SELECT MIN(name) FROM (
+                    SELECT ship_name AS name, 1 AS flown FROM abyssal_run WHERE ship_name IS NOT NULL
+                    UNION ALL
+                    SELECT name, 0 FROM type_cache WHERE category_name = 'Ship'
+                    UNION ALL
+                    SELECT name, 0 FROM sde_industry_type WHERE category_name = 'Ship' AND published = 1)
+                GROUP BY name COLLATE NOCASE
+                ORDER BY SUM(flown) DESC, LENGTH(name), name COLLATE NOCASE
+                """;
+        synchronized (database) {
+            List<String> names = new ArrayList<>();
+            try (Statement statement = database.connection().createStatement();
+                 ResultSet rs = statement.executeQuery(sql)) {
+                while (rs.next()) {
+                    names.add(rs.getString(1));
+                }
+            } catch (SQLException e) {
+                throw new IllegalStateException("Failed to list the names of the ships", e);
+            }
+            return names;
+        }
+    }
+
     public List<AbyssalRun> listRuns() {
         String sql = """
                 SELECT r.*, c.character_name

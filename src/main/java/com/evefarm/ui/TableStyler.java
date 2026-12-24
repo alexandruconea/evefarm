@@ -1,13 +1,14 @@
 package com.evefarm.ui;
 
+import com.evefarm.service.ItemIconService;
 import com.evefarm.ui.column.ColumnDescriptions;
 import com.evefarm.ui.column.ColumnWidthMemory;
+import com.evefarm.ui.column.Count;
 import com.evefarm.ui.column.Isk;
 import com.formdev.flatlaf.FlatLaf;
 
 import javax.swing.BorderFactory;
 import javax.swing.Icon;
-import javax.swing.ImageIcon;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JTable;
@@ -33,6 +34,7 @@ import java.util.regex.Pattern;
 
 public final class TableStyler {
 
+    private static final double POINTED_SHARE = 0.07;
     private static final int PACK_MARGIN_PX = 14;
     private static final int PACK_MAX_WIDTH_PX = 320;
     private static final int PACK_SAMPLE_ROWS = 300;
@@ -41,7 +43,7 @@ public final class TableStyler {
             Pattern.compile("[-+]?[\\d,]*\\.?\\d+(?: ?[%a-zA-Z/][a-zA-Z0-9/]{0,5})?");
 
     public static void style(JTable table) {
-        table.setRowHeight(26);
+        table.setRowHeight(ItemIconService.RENDER_SIZE + 6);
         table.setCellSelectionEnabled(true);
         table.setFillsViewportHeight(true);
         table.setShowHorizontalLines(false);
@@ -86,7 +88,7 @@ public final class TableStyler {
         };
         numberRenderer.setHorizontalAlignment(SwingConstants.RIGHT);
         numberRenderer.putClientProperty("html.disable", Boolean.TRUE);
-        for (Class<?> type : List.of(Long.class, Integer.class, Double.class, Isk.class)) {
+        for (Class<?> type : List.of(Long.class, Integer.class, Double.class, Count.class, Isk.class)) {
             table.setDefaultRenderer(type, numberRenderer);
         }
 
@@ -102,8 +104,8 @@ public final class TableStyler {
         };
         iconRenderer.setHorizontalAlignment(SwingConstants.CENTER);
         table.setDefaultRenderer(Icon.class, iconRenderer);
-        table.setDefaultRenderer(ImageIcon.class, iconRenderer);
         keepIconColumnsFixed(table);
+        PointedRow.install(table);
     }
 
     public static boolean isIconColumn(JTable table, TableColumn column) {
@@ -231,7 +233,8 @@ public final class TableStyler {
     }
 
     static Color rowBackground(JTable table, int row) {
-        return row % 2 == 0 ? table.getBackground() : stripeColor(table);
+        Color resting = row % 2 == 0 ? table.getBackground() : stripeColor(table);
+        return row == PointedRow.of(table) ? UiColors.blend(table.getForeground(), resting, POINTED_SHARE) : resting;
     }
 
     static Color stripeColor(JTable table) {
@@ -260,12 +263,15 @@ public final class TableStyler {
         Component headerComp = headerRenderer.getTableCellRendererComponent(
                 table, column.getHeaderValue(), false, false, -1, col);
         int width = headerComp.getPreferredSize().width;
-
-        int rowCount = Math.min(table.getRowCount(), PACK_SAMPLE_ROWS);
-        for (int row = 0; row < rowCount; row++) {
-            TableCellRenderer cellRenderer = table.getCellRenderer(row, col);
-            Component comp = table.prepareRenderer(cellRenderer, row, col);
-            width = Math.max(width, comp.getPreferredSize().width);
+        if (table instanceof CardTable cards) {
+            width = Math.max(width, cards.widestCell(col, PACK_SAMPLE_ROWS));
+        } else {
+            int rowCount = Math.min(table.getRowCount(), PACK_SAMPLE_ROWS);
+            for (int row = 0; row < rowCount; row++) {
+                TableCellRenderer cellRenderer = table.getCellRenderer(row, col);
+                Component comp = table.prepareRenderer(cellRenderer, row, col);
+                width = Math.max(width, comp.getPreferredSize().width);
+            }
         }
         return Math.min(width + PACK_MARGIN_PX, PACK_MAX_WIDTH_PX);
     }

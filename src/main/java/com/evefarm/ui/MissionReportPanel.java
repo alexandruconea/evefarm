@@ -4,6 +4,8 @@ import com.evefarm.AppContext;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.LpGain;
 import com.evefarm.model.MissionAgent;
+import com.evefarm.service.ItemIconService;
+import com.evefarm.service.ItemIconService.EveImage;
 import com.evefarm.service.MissionIncome;
 import com.evefarm.service.MissionIncome.Grouping;
 import com.evefarm.service.MissionIncome.Payment;
@@ -27,6 +29,7 @@ import javax.swing.JSeparator;
 import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
+import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
@@ -70,6 +73,9 @@ public final class MissionReportPanel extends TabPanel {
     private static final int CARD_GAP = 8;
     private static final float HEADLINE_GROWTH = 8f;
     private static final int VALUE_GAP = 24;
+    private static final int LOGO_GAP = 6;
+    private static final int SCROLL_BAR_ROOM = 12;
+    private static final int SCROLL_STEP = 16;
 
     private record Loaded(List<Payment> payments, List<LpGain> gains, Map<Long, Instant> lpFirstRecorded,
                           double targetIskPerLp, Map<String, MissionAgent> agents) {
@@ -86,8 +92,13 @@ public final class MissionReportPanel extends TabPanel {
     private final JLabel periodLabel = new JLabel(" ");
     private final JComboBox<String> characterCombo = new JComboBox<>();
     private final JButton saveButton = new JButton("Save Report...", Icons.SAVE);
-    private final JPanel summaryPanel = new JPanel(new GridBagLayout());
-    private final JLabel daysTitle = new JLabel("By day");
+    private final JPanel summaryPanel = new JPanel(new GridBagLayout()) {
+        @Override
+        public Dimension getPreferredSize() {
+            return new Dimension(contentWidth + SCROLL_BAR_ROOM, super.getPreferredSize().height);
+        }
+    };
+    private final JLabel daysTitle = Titles.section("By day");
     private final MissionDaysTableModel daysModel = new MissionDaysTableModel();
     private final JTable daysTable = new JTable(daysModel);
     private final MissionAgentsTableModel agentsModel = new MissionAgentsTableModel();
@@ -165,7 +176,7 @@ public final class MissionReportPanel extends TabPanel {
         for (JButton arrow : List.of(previousButton, nextButton)) {
             arrow.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
         }
-        periodLabel.setFont(periodLabel.getFont().deriveFont(Font.BOLD));
+        Titles.bold(periodLabel);
         periodLabel.setHorizontalAlignment(SwingConstants.CENTER);
         JPanel controls = controls();
         FontMetrics plain = periodLabel.getFontMetrics(periodLabel.getFont().deriveFont(Font.PLAIN));
@@ -173,41 +184,54 @@ public final class MissionReportPanel extends TabPanel {
                 periodLabel.getFont().getSize2D() + 1f));
         contentWidth = Math.max(controls.getPreferredSize().width, 2 * CARD_INSET
                 + plain.stringWidth(WIDEST_LABEL) + VALUE_GAP + bold.stringWidth(WIDEST_ISK));
-        JPanel sidebar = new JPanel(new GridBagLayout()) {
-            @Override
-            public Dimension getPreferredSize() {
-                Insets insets = getInsets();
-                return new Dimension(contentWidth + insets.left + insets.right, super.getPreferredSize().height);
-            }
-        };
-        sidebar.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 12));
-        GridBagConstraints c = new GridBagConstraints();
-        c.gridx = 0;
-        c.gridy = GridBagConstraints.RELATIVE;
-        c.weightx = 1;
-        c.anchor = GridBagConstraints.NORTHWEST;
-        c.fill = GridBagConstraints.HORIZONTAL;
-        c.insets = new Insets(0, 0, 10, 0);
-        sidebar.add(controls, c);
-        sidebar.add(summaryPanel, c);
-        JPanel saveRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        saveRow.add(saveButton);
-        sidebar.add(saveRow, c);
-        c.weighty = 1;
-        sidebar.add(Box.createGlue(), c);
-        add(sidebar, BorderLayout.WEST);
+        add(sidebar(controls), BorderLayout.WEST);
 
         installTable(daysTable, daysModel, "missionDays");
         installTable(agentsTable, agentsModel, "missionAgents");
+        EmptyHint.in(daysTable, "No missions in this period.\nRun Update > Journal to read the newest ones from EVE.");
+        EmptyHint.in(agentsTable, "No agents in this period.");
         EveEntityCells.install(agentsTable, appContext.itemIconService);
         EveEntityCells.installStandingsLinks(agentsTable, this::showInStandings);
-        JPanel agents = titled(new JLabel("By agent"), agentsTable);
+        JPanel agents = titled(Titles.section("By agent"), agentsTable);
         agents.setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, titled(daysTitle, daysTable), agents);
         split.setResizeWeight(DEFAULT_DIVIDER);
         split.setBorder(BorderFactory.createEmptyBorder(8, 0, 8, 8));
         DividerMemory.install(split, appContext.settingsDao, SettingsDao.MISSION_REPORT_DIVIDER, DEFAULT_DIVIDER);
         add(split, BorderLayout.CENTER);
+    }
+
+    private JPanel sidebar(JPanel controls) {
+        summaryPanel.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, SCROLL_BAR_ROOM));
+        JScrollPane summary = new JScrollPane(summaryPanel, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        summary.setBorder(BorderFactory.createEmptyBorder());
+        summary.getVerticalScrollBar().setUnitIncrement(SCROLL_STEP);
+        controls.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, SCROLL_BAR_ROOM));
+        JPanel saveRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        saveRow.add(saveButton);
+        JPanel column = new JPanel(new BorderLayout(0, 10));
+        column.add(controls, BorderLayout.NORTH);
+        column.add(summary, BorderLayout.CENTER);
+        column.add(saveRow, BorderLayout.SOUTH);
+        JPanel sidebar = new JPanel(null) {
+            @Override
+            public Dimension getPreferredSize() {
+                Insets insets = getInsets();
+                return new Dimension(insets.left + contentWidth + SCROLL_BAR_ROOM,
+                        insets.top + column.getPreferredSize().height + insets.bottom);
+            }
+
+            @Override
+            public void doLayout() {
+                Insets insets = getInsets();
+                column.setBounds(insets.left, insets.top, getWidth() - insets.left,
+                        Math.min(column.getPreferredSize().height, getHeight() - insets.top - insets.bottom));
+            }
+        };
+        sidebar.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 0));
+        sidebar.add(column);
+        return sidebar;
     }
 
     private JPanel controls() {
@@ -345,13 +369,10 @@ public final class MissionReportPanel extends TabPanel {
         daysModel.setRows(MissionIncome.group(report.days(), grouping, firstDayOfWeek).stream()
                 .map(day -> new MissionDaysTableModel.Row(day, grouping))
                 .toList());
-        List<Row> agentRows = report.agents().stream()
+        agentsModel.setRows(report.agents().stream()
                 .map(agent -> new Row(agent, agent.agentName() == null ? null
                         : loaded.agents().get(agent.agentName())))
-                .toList();
-        agentsModel.setRows(agentRows);
-        EveEntityCells.loadImages(agentRows.stream().flatMap(Row::links), appContext.itemIconService,
-                agentsTable::repaint);
+                .toList());
     }
 
     private void showInStandings(EveEntity entity) {
@@ -388,14 +409,14 @@ public final class MissionReportPanel extends TabPanel {
     private List<String> notes(Report report, Instant lpFirstRecorded) {
         List<String> result = new ArrayList<>();
         if (lpFirstRecorded == null) {
-            result.add("EVE Farm hasn't saved your LP yet. It reads it from EVE once an hour.");
+            result.add("Isolated Tech hasn't saved your LP yet. It reads it from EVE once an hour.");
         } else if (lpFirstRecorded.atZone(zone).toLocalDate().isAfter(report.from())) {
-            result.add("EVE Farm started saving your LP on " + SINCE.format(lpFirstRecorded.atZone(zone))
+            result.add("Isolated Tech started saving your LP on " + SINCE.format(lpFirstRecorded.atZone(zone))
                     + ": LP earned before then isn't counted. EVE doesn't keep a history of it.");
         }
         if (report.lpEarnedSince() != null) {
             result.add("The LP includes LP earned since " + SINCE.format(report.lpEarnedSince().atZone(zone))
-                    + ", when EVE Farm read it before.");
+                    + ", when Isolated Tech read it before.");
         }
         return result;
     }
@@ -446,10 +467,10 @@ public final class MissionReportPanel extends TabPanel {
         return card;
     }
 
-    private static JComponent card(MissionReport.Card section) {
+    private JComponent card(MissionReport.Card section) {
         CardPanel card = new CardPanel(new GridBagLayout());
         JLabel total = new JLabel(section.total().value());
-        total.setFont(total.getFont().deriveFont(Font.BOLD, total.getFont().getSize2D() + 1f));
+        Titles.headline(total);
         total.setToolTipText(section.total().tip());
         addLine(card, 0, muted(section.total().label(), section.total().tip()), total, CARD_PADDING,
                 section.rows().isEmpty() ? CARD_PADDING : 0);
@@ -469,6 +490,11 @@ public final class MissionReportPanel extends TabPanel {
             JLabel label = new JLabel(line.label());
             label.setToolTipText(line.tip());
             label.putClientProperty("html.disable", Boolean.TRUE);
+            if (line.corporationId() != null) {
+                label.setIcon(appContext.itemIconService.liveImage(EveImage.logo(line.corporationId()),
+                        ItemIconService.RENDER_SIZE));
+                label.setIconTextGap(LOGO_GAP);
+            }
             JLabel value = new JLabel(line.value());
             value.setToolTipText(line.tip());
             addLine(card, row++, label, value, 3, last ? CARD_PADDING : 0);

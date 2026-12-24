@@ -20,6 +20,6 @@ class AppInfoTest {
     @Test
     void theBuildStampsTheVersionFromThePom() {
         assertTrue(AppInfo.version().matches("\\d+\\.\\d+\\.\\d+"), "was: " + AppInfo.version());
-        assertTrue(AppInfo.userAgent().startsWith("EVEFarm/" + AppInfo.version() + " (+https://github.com/"));
+        assertTrue(AppInfo.userAgent().startsWith("IsolatedTech/" + AppInfo.version() + " (+https://github.com/"));
     }
 }

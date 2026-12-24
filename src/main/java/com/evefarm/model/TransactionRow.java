@@ -9,7 +9,7 @@ public record TransactionRow(
         String groupName,
         long quantity,
         double price,
-        String clientName,
+        Party client,
         String locationName,
         boolean isBuy,
         boolean corporation

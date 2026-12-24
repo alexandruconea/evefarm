@@ -1,28 +1,24 @@
 package com.evefarm.ui;
 
 import com.evefarm.model.LpOfferRow;
-import com.evefarm.service.ItemIconService;
 import com.evefarm.ui.column.ColumnDef;
 import com.evefarm.ui.column.ColumnTableModel;
+import com.evefarm.ui.column.Count;
 import com.evefarm.ui.column.Isk;
 
-import javax.swing.ImageIcon;
 import java.util.List;
 import java.util.Locale;
 
 public final class LpStoreTableModel extends ColumnTableModel<LpOfferRow> {
 
-    private static List<ColumnDef<LpOfferRow>> columns(ItemIconService iconService) {
-        return List.of(
-            new ColumnDef<>("icon", "", ImageIcon.class, r -> iconService.iconOrPlaceholder(r.typeId()),
-                    "The item's icon"),
-            new ColumnDef<>("item", "Item", String.class, LpOfferRow::itemName,
+    private static final List<ColumnDef<LpOfferRow>> COLUMNS = List.of(
+            new ColumnDef<>("item", "Item", EveEntity.class, r -> EveEntity.item(r.itemName(), r.typeId()),
                     "What the offer gives"),
             new ColumnDef<>("category", "Category", String.class, r -> nullToEmpty(r.categoryName()),
                     "The item's category, such as Ship, Module or Blueprint"),
-            new ColumnDef<>("quantity", "Quantity", Long.class, LpOfferRow::quantity,
+            new ColumnDef<>("quantity", "Quantity", Count.class, r -> new Count(r.quantity()),
                     "How many units the offer gives"),
-            new ColumnDef<>("lpCost", "LP Cost", Long.class, LpOfferRow::lpCost,
+            new ColumnDef<>("lpCost", "LP Cost", Count.class, r -> new Count(r.lpCost()),
                     "The loyalty points the offer costs"),
             new ColumnDef<>("iskCost", "ISK Cost", Isk.class, r -> Isk.of(r.iskCost()),
                     "The ISK the offer costs on top of the LP"),
@@ -75,11 +71,10 @@ public final class LpStoreTableModel extends ColumnTableModel<LpOfferRow> {
                     "EVE's ID of the item type"),
             new ColumnDef<>("offerId", "Offer ID", Long.class, false, LpOfferRow::offerId,
                     "EVE's ID of the offer")
-        );
-    }
+    );
 
-    public LpStoreTableModel(ItemIconService iconService) {
-        super(columns(iconService));
+    public LpStoreTableModel() {
+        super(COLUMNS);
     }
 
     static String formatIskPerLp(Double value) {

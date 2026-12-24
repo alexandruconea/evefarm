@@ -10,15 +10,13 @@ import com.evefarm.util.IskFormatter;
 
 import javax.swing.JButton;
 import javax.swing.JDialog;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
-import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.AbstractTableModel;
-import java.awt.BorderLayout;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Window;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,6 +31,7 @@ public final class SnapshotManagerDialog extends JDialog {
     private final Map<Long, String> characterNames;
     private final SnapshotTableModel tableModel;
     private final Runnable onChanged;
+    private final JLabel countLabel = UiColors.mutedLabel(" ");
 
     public SnapshotManagerDialog(Window owner, AppContext appContext, List<TrackerSnapshot> snapshots,
                                   Runnable onChanged) {
@@ -54,22 +53,24 @@ public final class SnapshotManagerDialog extends JDialog {
         JTable table = new JTable(tableModel);
         table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
         TableStyler.style(table);
+        EveEntityCells.install(table, appContext.itemIconService);
+        EmptyHint.in(table, "No snapshots in the dates chosen in the Tracker.");
         ColumnWidthMemory.install(table, "snapshots", appContext.tableColumnStateDao);
         TableStyler.packColumns(table);
         JScrollPane scrollPane = new JScrollPane(table);
         scrollPane.setPreferredSize(new Dimension(520, 320));
 
         JButton deleteButton = new JButton("Delete Selected", Icons.REMOVE);
+        deleteButton.setEnabled(false);
         deleteButton.addActionListener(e -> deleteSelected(table));
-        JButton closeButton = new JButton("Close", Icons.CANCEL);
-        closeButton.addActionListener(e -> dispose());
+        table.getSelectionModel().addListSelectionListener(e -> deleteButton.setEnabled(table.getSelectedRow() >= 0));
+        showCount();
 
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        buttonPanel.add(ButtonSizing.row(6, deleteButton, closeButton));
+        Dialogs.fill(this, scrollPane, countLabel, Dialogs.closing(this, deleteButton, Dialogs.close(this)));
+    }
 
-        setLayout(new BorderLayout());
-        add(scrollPane, BorderLayout.CENTER);
-        add(buttonPanel, BorderLayout.SOUTH);
+    private void showCount() {
+        countLabel.setText(snapshots.size() + (snapshots.size() == 1 ? " snapshot" : " snapshots"));
     }
 
     private void deleteSelected(JTable table) {
@@ -92,6 +93,7 @@ public final class SnapshotManagerDialog extends JDialog {
         }
         snapshots.removeAll(toDelete);
         tableModel.fireTableDataChanged();
+        showCount();
         onChanged.run();
     }
 
@@ -121,10 +123,16 @@ public final class SnapshotManagerDialog extends JDialog {
         }
 
         @Override
+        public Class<?> getColumnClass(int column) {
+            return column == 0 ? EveEntity.class : Object.class;
+        }
+
+        @Override
         public Object getValueAt(int rowIndex, int columnIndex) {
             TrackerSnapshot snapshot = snapshots.get(rowIndex);
             return switch (columnIndex) {
-                case 0 -> characterNames.getOrDefault(snapshot.characterId(), "#" + snapshot.characterId());
+                case 0 -> EveEntity.owner(characterNames.getOrDefault(snapshot.characterId(),
+                        "#" + snapshot.characterId()), snapshot.characterId(), snapshot.corporation());
                 case 1 -> DateUtil.formatWithSeconds(snapshot.capturedAt());
                 case 2 -> IskFormatter.format(snapshot.totalValue());
                 default -> "";

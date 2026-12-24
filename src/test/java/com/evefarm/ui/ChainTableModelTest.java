@@ -28,18 +28,17 @@ class ChainTableModelTest {
     }
 
     private static List<String> items(ChainTableModel model) {
-        return model.rows().stream().map(line -> (String) model.getValueAt(model.rows().indexOf(line), 1)).toList();
+        return model.rows().stream().map(line -> model.getValueAt(model.rows().indexOf(line), 1).toString()).toList();
     }
 
     @Test
     void aJobShowsWhatItUsesRightUnderItWhenOpened() {
         ChainTableModel model = new ChainTableModel();
-        Job fuel = fuelBlocks("Step 2 · 11h 33m");
-        model.setJobs(List.of(fuel, chromide()));
+        model.setJobs(List.of(fuelBlocks("Step 2 · 11h 33m"), chromide()));
 
         assertEquals(List.of("Oxygen Fuel Block", "Titanium Chromide"), items(model));
 
-        model.setExpanded(fuel, true);
+        model.toggle(0);
 
         assertEquals(List.of("Oxygen Fuel Block", "Enriched Uranium", "Oxygen", "Titanium Chromide"), items(model));
         assertEquals("", model.getValueAt(1, 0), "what a job uses has no step of its own");
@@ -47,7 +46,7 @@ class ChainTableModelTest {
         assertEquals("", model.getValueAt(1, 3), "nor runs");
         assertEquals("8", model.getValueAt(1, 5), "Needed holds how many the job uses");
 
-        model.setExpanded(fuel, false);
+        model.toggle(0);
 
         assertEquals(List.of("Oxygen Fuel Block", "Titanium Chromide"), items(model));
     }
@@ -56,13 +55,13 @@ class ChainTableModelTest {
     void anOpenJobStaysOpenWhenTheChainIsWorkedOutAgain() {
         ChainTableModel model = new ChainTableModel();
         model.setJobs(List.of(fuelBlocks("Step 2 · 11h 33m"), chromide()));
-        model.setExpanded(model.rowAt(0).job(), true);
+        model.toggle(0);
 
         model.setJobs(List.of(fuelBlocks("Step 2 · 23h 06m"), chromide()));
 
-        assertTrue(model.isExpanded(model.rowAt(0).job()));
+        assertTrue(model.isOpen(0));
         assertEquals(4, model.getRowCount());
-        assertEquals(3, model.rowOf(model.rowAt(3).job()));
+        assertTrue(model.isHead(3));
     }
 
     @Test
@@ -70,13 +69,13 @@ class ChainTableModelTest {
         ChainTableModel model = new ChainTableModel();
         model.setJobs(List.of(fuelBlocks("Step 2 · 11h 33m"), chromide()));
 
-        model.setAllExpanded(true);
+        model.setAllOpen(true);
 
         assertEquals(List.of("Oxygen Fuel Block", "Enriched Uranium", "Oxygen", "Titanium Chromide",
                 "Oxygen Fuel Block"), items(model));
         assertEquals("Step 2", model.getValueAt(4, 2), "the fuel block comes from step 2");
 
-        model.setAllExpanded(false);
+        model.setAllOpen(false);
 
         assertEquals(2, model.getRowCount());
     }

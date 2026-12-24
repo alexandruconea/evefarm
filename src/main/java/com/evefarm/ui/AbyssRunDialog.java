@@ -9,19 +9,17 @@ import com.evefarm.model.AbyssalCargo;
 import com.evefarm.model.AbyssalLoot;
 import com.evefarm.model.AbyssalRun;
 import com.evefarm.model.EveCharacter;
-import com.evefarm.service.ItemIconService;
 import com.evefarm.ui.column.ColumnDef;
 import com.evefarm.ui.column.ColumnTableModel;
 import com.evefarm.ui.column.ColumnWidthMemory;
 import com.evefarm.ui.column.Isk;
+import com.evefarm.util.Completions;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
 import com.evefarm.util.TypedNumber;
 
 import javax.swing.AbstractAction;
-import javax.swing.BorderFactory;
 import javax.swing.Box;
-import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -44,7 +42,6 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
@@ -71,6 +68,19 @@ final class AbyssRunDialog extends JDialog {
 
     private static final Logger LOG = Logger.getLogger(AbyssRunDialog.class.getName());
     private static final DateTimeFormatter STARTED_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+    private static final int SHIP_SUGGESTIONS = 10;
+
+    private static final List<ColumnDef<AbyssalLoot>> LOOT_COLUMNS = List.of(
+            new ColumnDef<>("item", "Item", EveEntity.class,
+                    item -> EveEntity.item(item.typeName(), item.typeId()), "The item looted"),
+            new ColumnDef<>("quantity", "Quantity", String.class, item -> Text.count(item.quantity()),
+                    "How many were looted"),
+            new ColumnDef<>("unitPrice", "Unit Price", Isk.class,
+                    item -> item.unitPrice() == null ? Isk.NONE : Isk.of(item.unitPrice()),
+                    "The price of one unit, from your price provider"),
+            new ColumnDef<>("total", "Total", Isk.class,
+                    item -> item.unitPrice() == null ? Isk.NONE : Isk.of(item.totalValue()),
+                    "The unit price times the quantity"));
 
     private record CharacterChoice(long id, String name) {
         @Override
@@ -93,11 +103,11 @@ final class AbyssRunDialog extends JDialog {
     private final JTextField filamentField = new JTextField(12);
     private final JTextField lootField = new JTextField(12);
     private final JTextField notesField = new JTextField(40);
-    private final JTextArea beforeArea = new JTextArea(8, 30);
-    private final JTextArea afterArea = new JTextArea(8, 30);
-    private final ColumnTableModel<AbyssalLoot> lootModel;
-    private final JTable lootTable;
-    private final JLabel lootStatus = new JLabel(" ");
+    private final JTextArea beforeArea = new JTextArea(6, 20);
+    private final JTextArea afterArea = new JTextArea(6, 20);
+    private final ColumnTableModel<AbyssalLoot> lootModel = new ColumnTableModel<>(LOOT_COLUMNS);
+    private final JTable lootTable = new JTable(lootModel);
+    private final JLabel lootStatus = UiColors.mutedLabel(" ");
     private final JLabel profitLabel = new JLabel(" ");
     private final Timer lootDebounce;
     private final AtomicInteger lootGeneration = new AtomicInteger();
@@ -108,6 +118,7 @@ final class AbyssRunDialog extends JDialog {
     private int leftOut;
     private Long cargoPrefilledFor;
     private String loadedAfter = "";
+    private List<String> ships = List.of();
     private boolean filling;
 
     AbyssRunDialog(Window owner, AppContext appContext, AbyssalRun run, Runnable onSaved) {
@@ -115,11 +126,8 @@ final class AbyssRunDialog extends JDialog {
         this.appContext = appContext;
         this.original = run;
         this.onSaved = onSaved;
-        this.lootModel = lootModel(appContext.itemIconService);
-        this.lootTable = new JTable(lootModel);
         this.lootDebounce = new Timer(400, e -> calculateLoot());
         lootDebounce.setRepeats(false);
-        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         buildUi();
         fill();
         pack();
@@ -153,6 +161,8 @@ final class AbyssRunDialog extends JDialog {
             Inputs.check(isk, text -> parseIsk(text) != null);
         }
         Inputs.hint(notesField, "Optional");
+        SuggestionPopup.install(shipField, InlineCompletion.Use.FREE_TEXT,
+                typed -> Completions.matching(typed, ships, SHIP_SUGGESTIONS), ship -> ship, ship -> "");
         for (JComponent field : List.of(startedField, durationField, shipField, filamentField, lootField, notesField)) {
             ComboSizing.input(field);
         }
@@ -191,48 +201,33 @@ final class AbyssRunDialog extends JDialog {
 
         TableStyler.style(lootTable);
         ColumnWidthMemory.install(lootTable, "abyssRunLoot", appContext.tableColumnStateDao);
-        lootTable.setRowHeight(Math.max(lootTable.getRowHeight(), ItemIconService.RENDER_SIZE + 6));
+        EveEntityCells.install(lootTable, appContext.itemIconService);
         JScrollPane lootScroll = new JScrollPane(lootTable);
         lootScroll.setPreferredSize(new Dimension(760, 170));
 
         installLootMenu();
+        EmptyHint.in(lootTable, "Paste the cargo before and after the run above\nand what you gained is listed here.");
         lootTable.setToolTipText("Right-click an item that isn't loot, such as your own ammo");
         JButton ignoredButton = new JButton("Ignored Items...");
         ignoredButton.addActionListener(e -> manageIgnoredItems());
-        JPanel lootTools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        lootTools.add(ignoredButton);
         JPanel lootHeader = new JPanel(new BorderLayout());
-        lootHeader.add(sectionTitle("Loot"), BorderLayout.WEST);
-        lootHeader.add(lootTools, BorderLayout.EAST);
+        lootHeader.add(Titles.section("Loot"), BorderLayout.WEST);
+        lootHeader.add(ignoredButton, BorderLayout.EAST);
 
         JPanel lootPanel = new JPanel(new BorderLayout(0, 4));
         lootPanel.add(lootHeader, BorderLayout.NORTH);
         lootPanel.add(lootScroll, BorderLayout.CENTER);
         lootPanel.add(lootStatus, BorderLayout.SOUTH);
 
-        JPanel cargoPanel = new JPanel(new BorderLayout(0, 4));
-        cargoPanel.add(cargo, BorderLayout.CENTER);
-
         JPanel middle = new JPanel(new BorderLayout(0, 10));
-        middle.add(cargoPanel, BorderLayout.NORTH);
+        middle.add(cargo, BorderLayout.NORTH);
         middle.add(lootPanel, BorderLayout.CENTER);
 
-        JButton saveButton = new JButton("Save", Icons.SAVE);
-        saveButton.addActionListener(e -> save());
-        JButton cancelButton = new JButton("Cancel", Icons.CANCEL);
-        cancelButton.addActionListener(e -> dispose());
-        profitLabel.setFont(profitLabel.getFont().deriveFont(Font.BOLD));
-        JPanel buttons = new JPanel(new BorderLayout());
-        buttons.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));
-        buttons.add(profitLabel, BorderLayout.WEST);
-        buttons.add(ButtonSizing.row(6, saveButton, cancelButton), BorderLayout.EAST);
-
         JPanel content = new JPanel(new BorderLayout(0, 10));
-        content.setBorder(BorderFactory.createEmptyBorder(12, 12, 6, 12));
-        content.add(form, BorderLayout.NORTH);
+        content.add(Rows.of(0, form), BorderLayout.NORTH);
         content.add(middle, BorderLayout.CENTER);
-        content.add(buttons, BorderLayout.SOUTH);
-        setContentPane(content);
+        Dialogs.fill(this, content, Titles.bold(profitLabel),
+                Dialogs.confirming(this, Dialogs.save(this::save), Dialogs.cancel(this)));
 
         DocumentListener cargoChanged = onChange(() -> {
             if (!filling) {
@@ -344,17 +339,11 @@ final class AbyssRunDialog extends JDialog {
 
     private static JPanel cargoSection(String title, JTextArea area) {
         JPanel panel = new JPanel(new BorderLayout(0, 4));
-        panel.add(sectionTitle(title), BorderLayout.NORTH);
+        panel.add(Titles.section(title), BorderLayout.NORTH);
         JScrollPane scroll = new JScrollPane(area);
         scroll.setPreferredSize(new Dimension(370, 150));
         panel.add(scroll, BorderLayout.CENTER);
         return panel;
-    }
-
-    private static JLabel sectionTitle(String title) {
-        JLabel label = new JLabel(title);
-        label.setFont(label.getFont().deriveFont(Font.BOLD));
-        return label;
     }
 
     private static DocumentListener onChange(Runnable action) {
@@ -377,6 +366,9 @@ final class AbyssRunDialog extends JDialog {
     }
 
     private void fill() {
+        BackgroundLoader.load(appContext.abyssalRunDao::listShipNames, names -> ships = names, "the names of the ships",
+                failure -> {
+                });
         List<EveCharacter> characters = appContext.characterService.listCharactersMainFirst();
         for (EveCharacter character : characters) {
             characterCombo.addItem(new CharacterChoice(character.characterId(), character.characterName()));
@@ -487,9 +479,6 @@ final class AbyssRunDialog extends JDialog {
         unknownNames = unknown;
         lootModel.setRows(items);
         TableStyler.packColumns(lootTable);
-        for (AbyssalLoot item : items) {
-            appContext.itemIconService.loadAsync(item.typeId(), lootTable::repaint);
-        }
         double total = items.stream().mapToDouble(AbyssalLoot::totalValue).sum();
         if (updateValue) {
             lootField.setText(IskFormatter.formatPlain(total));
@@ -630,20 +619,5 @@ final class AbyssRunDialog extends JDialog {
 
     private void error(String message) {
         JOptionPane.showMessageDialog(this, message, getTitle(), JOptionPane.WARNING_MESSAGE);
-    }
-
-    private static ColumnTableModel<AbyssalLoot> lootModel(ItemIconService icons) {
-        return new ColumnTableModel<>(List.of(
-                new ColumnDef<>("icon", "", ImageIcon.class, item -> icons.iconOrPlaceholder(item.typeId()),
-                        "The item's icon"),
-                new ColumnDef<>("item", "Item", String.class, AbyssalLoot::typeName, "The item looted"),
-                new ColumnDef<>("quantity", "Quantity", String.class, item -> Text.count(item.quantity()),
-                        "How many were looted"),
-                new ColumnDef<>("unitPrice", "Unit Price", Isk.class,
-                        item -> item.unitPrice() == null ? Isk.NONE : Isk.of(item.unitPrice()),
-                        "The price of one unit, from your price provider"),
-                new ColumnDef<>("total", "Total", Isk.class,
-                        item -> item.unitPrice() == null ? Isk.NONE : Isk.of(item.totalValue()),
-                        "The unit price times the quantity")));
     }
 }

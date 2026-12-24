@@ -5,6 +5,7 @@ import com.evefarm.ui.column.ColumnDef;
 import com.evefarm.ui.column.ColumnTableModel;
 import com.evefarm.ui.column.Isk;
 import com.evefarm.util.DateUtil;
+import com.evefarm.util.Text;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -17,7 +18,7 @@ public final class MarketOrdersTableModel extends ColumnTableModel<MarketOrderRo
             new ColumnDef<>("character", "Owner", EveEntity.class,
                     r -> EveEntity.owner(r.characterName(), r.characterId(), r.corporation()),
                     "The character who placed the order, or the corporation and the wallet it pays from"),
-            new ColumnDef<>("item", "Item", String.class, MarketOrderRow::typeName,
+            new ColumnDef<>("item", "Item", EveEntity.class, r -> EveEntity.item(r.typeName(), r.typeId()),
                     "The item bought or sold"),
             new ColumnDef<>("group", "Group", String.class, r -> nullToEmpty(r.groupName()),
                     "The item's group, such as Frigate or Mineral"),
@@ -31,12 +32,14 @@ public final class MarketOrdersTableModel extends ColumnTableModel<MarketOrderRo
                     "Your price for one unit"),
             new ColumnDef<>("outbid", "Outbid", String.class, MarketOrdersTableModel::formatOutbid,
                     "Yes when someone else has a better price at the same station: a lower sell order or a higher "
-                            + "buy order. Checked every 15 minutes while EVE Farm runs; your own orders don't count"),
+                            + "buy order. Checked every 15 minutes while Isolated Tech runs; your own orders don't "
+                            + "count"),
             new ColumnDef<>("competitorPrice", "Competitor Price", Isk.class, false,
                     r -> Isk.of(r.competitorPrice()),
                     "The best price someone else offers at the same station: the lowest other sell order or the "
                             + "highest other buy order"),
-            new ColumnDef<>("quantity", "Quantity", String.class, r -> r.volumeRemain() + " / " + r.volumeTotal(),
+            new ColumnDef<>("quantity", "Quantity", String.class,
+                    r -> Text.count(r.volumeRemain()) + " / " + Text.count(r.volumeTotal()),
                     "The units left / the units at the start"),
             new ColumnDef<>("escrow", "Escrow", Isk.class, r -> r.escrow() == null ? Isk.NONE : Isk.of(r.escrow()),
                     "The ISK set aside to pay for a buy order"),

@@ -7,8 +7,6 @@ import com.evefarm.ui.column.ColumnTableModel;
 import com.evefarm.util.DateUtil;
 import com.evefarm.util.Text;
 
-import javax.swing.BorderFactory;
-import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
@@ -19,7 +17,6 @@ import javax.swing.RowFilter;
 import javax.swing.table.TableRowSorter;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Window;
 import java.util.List;
 
@@ -29,11 +26,12 @@ final class LoyaltyPointHistoryDialog extends JDialog {
 
     private static final List<ColumnDef<LoyaltyPointHistoryRow>> COLUMNS = List.of(
             new ColumnDef<>("date", "Date", String.class, r -> DateUtil.formatIsoInstant(r.recordedAt()),
-                    "When EVE Farm saw this LP, in your local time"),
+                    "When Isolated Tech saw this LP, in your local time"),
             new ColumnDef<>("character", "Character", EveEntity.class,
                     r -> EveEntity.character(r.characterName(), r.characterId()),
                     "The character who holds the LP"),
-            new ColumnDef<>("corporation", "Corporation", String.class, LoyaltyPointHistoryRow::corporationName,
+            new ColumnDef<>("corporation", "Corporation", EveEntity.class,
+                    r -> EveEntity.corporation(r.corporationName(), r.corporationId()),
                     "The corporation the LP is with"),
             new ColumnDef<>("lp", "LP", String.class, r -> Text.count(r.loyaltyPoints()),
                     "The LP the character had with the corporation"),
@@ -45,12 +43,11 @@ final class LoyaltyPointHistoryDialog extends JDialog {
     private final JTable table = new JTable(tableModel);
     private TableRowSorter<ColumnTableModel<LoyaltyPointHistoryRow>> sorter;
     private final JComboBox<String> characterCombo = new JComboBox<>();
-    private final JLabel countLabel = new JLabel("Loading...");
+    private final JLabel countLabel = UiColors.mutedLabel("Loading...");
 
     private LoyaltyPointHistoryDialog(Window owner, AppContext appContext) {
         super(owner, "LP History", ModalityType.MODELESS);
         this.appContext = appContext;
-        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         buildUi();
         pack();
         setLocationRelativeTo(owner);
@@ -77,22 +74,11 @@ final class LoyaltyPointHistoryDialog extends JDialog {
         characterCombo.addActionListener(e -> applyFilter());
         ComboSizing.names(characterCombo);
         ComboFilter.install(characterCombo);
-        JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        top.add(new JLabel("Character:"));
-        top.add(characterCombo);
-
-        JButton close = new JButton("Close", Icons.CANCEL);
-        close.addActionListener(e -> dispose());
-        JPanel bottom = new JPanel(new BorderLayout());
-        bottom.add(countLabel, BorderLayout.CENTER);
-        bottom.add(close, BorderLayout.EAST);
 
         JPanel content = new JPanel(new BorderLayout(0, 8));
-        content.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
-        content.add(top, BorderLayout.NORTH);
+        content.add(Rows.of(6, new JLabel("Character:"), characterCombo), BorderLayout.NORTH);
         content.add(scroll, BorderLayout.CENTER);
-        content.add(bottom, BorderLayout.SOUTH);
-        setContentPane(content);
+        Dialogs.fill(this, content, countLabel, Dialogs.closing(this, Dialogs.close(this)));
     }
 
     private void load() {

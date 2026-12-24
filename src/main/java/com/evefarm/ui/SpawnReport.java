@@ -2,10 +2,10 @@ package com.evefarm.ui;
 
 import com.evefarm.model.SpawnMember;
 import com.evefarm.model.SpawnRow;
+import com.evefarm.ui.column.Count;
 import com.evefarm.ui.column.Isk;
 import com.evefarm.util.DateUtil;
 import com.evefarm.util.IskFormatter;
-import com.evefarm.util.Text;
 
 import javax.swing.table.TableModel;
 import java.time.Instant;
@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.function.Function;
 
 final class SpawnReport {
@@ -25,7 +26,7 @@ final class SpawnReport {
 
     static List<String> lines(List<SpawnRow> spawns, Function<SpawnRow, List<SpawnMember>> members, Instant saved) {
         List<String> lines = new ArrayList<>();
-        lines.add("EVE Farm - Spawns");
+        lines.add("Isolated Tech - Spawns");
         lines.add("Saved " + DateUtil.formatEveMinute(saved) + " EVE");
         int killed = spawns.stream().mapToInt(SpawnRow::killed).sum();
         double bounty = spawns.stream().mapToDouble(SpawnRow::bounty).sum();
@@ -62,7 +63,7 @@ final class SpawnReport {
         }
         for (int row = 0; row < cells.length; row++) {
             for (int column = 0; column < columns; column++) {
-                cells[row][column] = text(model.getValueAt(row, column));
+                cells[row][column] = Objects.toString(model.getValueAt(row, column), "");
                 widths[column] = Math.max(widths[column], cells[row][column].length());
             }
         }
@@ -70,7 +71,7 @@ final class SpawnReport {
         String[] header = new String[columns];
         String[] rule = new String[columns];
         for (int column = 0; column < columns; column++) {
-            right[column] = alignRight(model, column);
+            right[column] = List.of(Count.class, Isk.class).contains(model.getColumnClass(column));
             header[column] = header(model, column);
             rule[column] = "-".repeat(widths[column]);
         }
@@ -86,17 +87,6 @@ final class SpawnReport {
     private static String header(TableModel model, int column) {
         String name = model.getColumnName(column);
         return model.getColumnClass(column) == Isk.class ? Isk.withUnit(name) : name;
-    }
-
-    private static String text(Object value) {
-        if (value instanceof Integer || value instanceof Long) {
-            return Text.count(((Number) value).longValue());
-        }
-        return value == null ? "" : value.toString();
-    }
-
-    private static boolean alignRight(TableModel model, int column) {
-        return Number.class.isAssignableFrom(model.getColumnClass(column));
     }
 
     private static String line(String[] values, int[] widths, boolean[] right) {

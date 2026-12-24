@@ -3,6 +3,7 @@ package com.evefarm.ui;
 import com.evefarm.model.KillDayTypeRow;
 import com.evefarm.ui.column.ColumnDef;
 import com.evefarm.ui.column.ColumnTableModel;
+import com.evefarm.ui.column.Count;
 
 import java.util.List;
 
@@ -17,7 +18,7 @@ public final class KillsTableModel extends ColumnTableModel<KillDayTypeRow> {
                     "The NPC ship type"),
             new ColumnDef<>("system", "System", String.class, KillDayTypeRow::solarSystem,
                     "The solar system of the kills"),
-            new ColumnDef<>("count", "Kills", Integer.class, KillDayTypeRow::count,
+            new ColumnDef<>("count", "Kills", Count.class, r -> new Count(r.count()),
                     "How many your characters killed")
     );
 

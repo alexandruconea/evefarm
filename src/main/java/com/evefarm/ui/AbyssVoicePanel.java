@@ -24,7 +24,7 @@ final class AbyssVoicePanel extends JPanel {
 
     private final AppContext appContext;
     private final JCheckBox aggroCheck = new JCheckBox("Say who gets aggro");
-    private final JLabel aggroLabel = new JLabel(" ");
+    private final JLabel aggroLabel = new ClippedLabel();
     private final JSlider volumeSlider = new JSlider(0, 100, 100);
     private final JLabel volumeLabel = new JLabel(" ");
     private final Timer volumeSample = new Timer(400, e -> volumeChosen());
@@ -64,6 +64,7 @@ final class AbyssVoicePanel extends JPanel {
         aggroLabel.setPreferredSize(new Dimension(340, aggroLabel.getPreferredSize().height));
         AbyssPanel.addStatusRow(this, c, 0, "Aggro voice", aggroCheck, aggroLabel);
         volumeSlider.setPreferredSize(new Dimension(180, volumeSlider.getPreferredSize().height));
+        volumeSlider.setMinimumSize(new Dimension(120, volumeSlider.getPreferredSize().height));
         AbyssPanel.addStatusRow(this, c, 1, "Volume", volumeSlider, volumeLabel);
     }
 

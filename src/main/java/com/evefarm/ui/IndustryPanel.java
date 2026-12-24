@@ -17,6 +17,7 @@ import com.evefarm.service.IndustryCalculator;
 import com.evefarm.service.IndustryCalculator.Invention;
 import com.evefarm.service.IndustryCalculator.MaterialLine;
 import com.evefarm.service.IndustryCalculator.Structure;
+import com.evefarm.service.ItemIconService.EveImage;
 import com.evefarm.service.StructureRigs;
 import com.evefarm.service.BlueprintService;
 import com.evefarm.service.IndustryService;
@@ -75,6 +76,7 @@ import java.util.stream.Collectors;
 public final class IndustryPanel extends TabPanel {
 
     private static final Logger LOG = Logger.getLogger(IndustryPanel.class.getName());
+    private static final int BLUEPRINT_SIZE = 40;
     private static final String MATERIALS_KEY = "industryMaterials";
     private static final String DECRYPTORS_KEY = "industryDecryptors";
     private static final String BUILD_KEY = "industryBuildOrBuy";
@@ -172,7 +174,7 @@ public final class IndustryPanel extends TabPanel {
 
     private static JSpinner percentSpinner(double value) {
         JSpinner spinner = Inputs.decimal(new SpinnerNumberModel(value, 0.0, 100.0, 0.1));
-        ComboSizing.fix(spinner, 70);
+        ComboSizing.fix(spinner, 78);
         return spinner;
     }
 
@@ -251,7 +253,7 @@ public final class IndustryPanel extends TabPanel {
         });
         rigsButton.addActionListener(e -> chooseRigs());
         refineryButton.addActionListener(e -> chooseRefinery());
-        SuggestionPopup.install(systemField,
+        SuggestionPopup.install(systemField, InlineCompletion.Use.KNOWN_NAME,
                 text -> appContext.industryCatalogService.suggestSystems(text, SYSTEM_SUGGESTIONS),
                 SolarSystem::name, IndustryPanel::systemDetail);
         systemField.addActionListener(e -> changed());
@@ -272,6 +274,7 @@ public final class IndustryPanel extends TabPanel {
         stockCombo.addActionListener(e -> changed());
         TableRowSorter<ChainTableModel> chainSorter = SortableTables.withColumnChooser(chainTable, chainModel,
                 CHAIN_KEY, appContext.tableColumnStateDao);
+        chainTable.showAsCards();
         for (int column = 0; column < chainModel.getColumnCount(); column++) {
             chainSorter.setSortable(column, false);
         }
@@ -294,6 +297,9 @@ public final class IndustryPanel extends TabPanel {
                 showOption();
             }
         });
+        for (JTable table : List.of(materialsTable, buildTable, chainTable, shoppingTable, decryptorTable)) {
+            EveEntityCells.install(table, appContext.itemIconService);
+        }
         reloadCharacters(true);
     }
 
@@ -403,6 +409,7 @@ public final class IndustryPanel extends TabPanel {
 
     private void chooseBlueprint() {
         BlueprintChoice choice = new BlueprintChooserDialog(SwingUtilities.getWindowAncestor(this),
+                appContext.itemIconService,
                 appContext.industryCatalogService.manufacturingChoices()).choose();
         if (choice != null) {
             setBlueprint(choice);
@@ -414,12 +421,8 @@ public final class IndustryPanel extends TabPanel {
         blueprint = choice;
         buildChoices.clear();
         blueprintLabel.setText(choice.productName());
-        blueprintLabel.setIcon(null);
-        appContext.itemIconService.loadBlueprintAsync(choice.blueprintId(), icon -> {
-            if (blueprint == choice) {
-                blueprintLabel.setIcon(icon);
-            }
-        });
+        blueprintLabel.setIcon(appContext.itemIconService.liveImage(EveImage.blueprint(choice.blueprintId(), false),
+                BLUEPRINT_SIZE));
         changed();
         loadOwned(choice);
     }
@@ -854,8 +857,7 @@ public final class IndustryPanel extends TabPanel {
 
     private void buildUi() {
         setLayout(new BorderLayout());
-        blueprintLabel.setFont(blueprintLabel.getFont().deriveFont(Font.BOLD,
-                blueprintLabel.getFont().getSize2D() + 2f));
+        Titles.headline(blueprintLabel);
         blueprintLabel.putClientProperty("html.disable", Boolean.TRUE);
         blueprintLabel.setIconTextGap(10);
         ComboSizing.fix(runsSpinner, 90);
@@ -960,7 +962,7 @@ public final class IndustryPanel extends TabPanel {
         JPanel facilitySection = new KeepsItsSize(new BorderLayout());
         facilitySection.add(section("Facility", facility), BorderLayout.CENTER);
         JPanel resultSection = new JPanel(new BorderLayout(0, 6));
-        resultSection.add(bold(new JLabel("Result")), BorderLayout.NORTH);
+        resultSection.add(Titles.section("Result"), BorderLayout.NORTH);
         resultSection.add(resultCard.component(), BorderLayout.CENTER);
 
         JPanel cards = new JPanel(new GridBagLayout());
@@ -1000,16 +1002,10 @@ public final class IndustryPanel extends TabPanel {
                 + "the price you pay for each and whether you build it or buy it");
         productionTabs.addTab("Build or buy", null, buildPanel, "Every item you could make, with its market price "
                 + "and build cost. Tick Build to make an item yourself.");
-        JButton expandAll = new JButton("Expand all", Icons.DROPDOWN);
-        expandAll.setToolTipText("Show what every job uses");
-        expandAll.addActionListener(e -> chainTable.setAllExpanded(true));
-        JButton collapseAll = new JButton("Collapse all", Icons.EXPAND);
-        collapseAll.setToolTipText("Show only the jobs");
-        collapseAll.addActionListener(e -> chainTable.setAllExpanded(false));
         JPanel chainHeader = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
-        chainHeader.add(expandAll);
-        chainHeader.add(collapseAll);
-        chainHeader.add(UiColors.mutedLabel("Click the arrow, or double-click a job, to see what it uses"));
+        chainHeader.add(chainTable.openAll("Show what every job uses"));
+        chainHeader.add(chainTable.closeAll("Show only the jobs"));
+        chainHeader.add(UiColors.mutedLabel("Click a job to see what it uses"));
         chainPanel.add(chainHeader, BorderLayout.NORTH);
         chainPanel.add(new JScrollPane(chainTable), BorderLayout.CENTER);
         productionTabs.addTab("Chain", null, chainPanel, "The order to build in: buy the Shopping list, then run "
@@ -1063,18 +1059,13 @@ public final class IndustryPanel extends TabPanel {
                 BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0),
                         BorderFactory.createMatteBorder(1, 0, 0, 0, IndustryResultCard.faintLine())),
                 BorderFactory.createEmptyBorder(8, 0, 0, 0)));
-        heading.add(bold(new JLabel(title)));
+        heading.add(Titles.section(title));
         for (JComponent component : after) {
             heading.add(Box.createHorizontalStrut(8));
             heading.add(component);
         }
         heading.add(Box.createHorizontalGlue());
         return heading;
-    }
-
-    private static JLabel bold(JLabel label) {
-        label.setFont(label.getFont().deriveFont(Font.BOLD));
-        return label;
     }
 
     private static JPanel section(String title, JPanel form) {
@@ -1087,7 +1078,7 @@ public final class IndustryPanel extends TabPanel {
         CardPanel card = new CardPanel(new BorderLayout());
         card.add(form, BorderLayout.NORTH);
         JPanel section = new JPanel(new BorderLayout(0, 6));
-        section.add(bold(new JLabel(title)), BorderLayout.NORTH);
+        section.add(Titles.section(title), BorderLayout.NORTH);
         section.add(card, BorderLayout.CENTER);
         return section;
     }

@@ -23,7 +23,6 @@ import java.util.zip.ZipInputStream;
 
 final class AppArchive {
 
-    static final String APP_FOLDER = "EVEFarm";
     private static final long MAX_EXTRACTED_BYTES = 2L * 1024 * 1024 * 1024;
     private static final int MAX_ENTRIES = 10_000;
     private static final int BLOCK = 512;
@@ -41,15 +40,16 @@ final class AppArchive {
     private AppArchive() {
     }
 
-    static void extract(Path archive, Path target) throws IOException {
+    static void extract(Path archive, String appFolder, Path target) throws IOException {
         if (archive.getFileName().toString().endsWith(".tar.gz")) {
-            extractTarGz(archive, target, MAX_EXTRACTED_BYTES, MAX_ENTRIES);
+            extractTarGz(archive, appFolder, target, MAX_EXTRACTED_BYTES, MAX_ENTRIES);
         } else {
-            extractZip(archive, target, MAX_EXTRACTED_BYTES, MAX_ENTRIES);
+            extractZip(archive, appFolder, target, MAX_EXTRACTED_BYTES, MAX_ENTRIES);
         }
     }
 
-    static void extractZip(Path zip, Path target, long maxExtractedBytes, int maxEntries) throws IOException {
+    static void extractZip(Path zip, String appFolder, Path target, long maxExtractedBytes, int maxEntries)
+            throws IOException {
         checkLimits(maxExtractedBytes, maxEntries);
         Path root = createRoot(target);
         Budget budget = new Budget(maxExtractedBytes, maxEntries);
@@ -58,7 +58,7 @@ final class AppArchive {
             ZipEntry entry;
             while ((entry = in.getNextEntry()) != null) {
                 budget.countEntry();
-                Optional<Path> destination = destination(root, entry.getName());
+                Optional<Path> destination = destination(root, appFolder, entry.getName());
                 if (destination.isEmpty()) {
                     continue;
                 }
@@ -79,7 +79,8 @@ final class AppArchive {
         }
     }
 
-    static void extractTarGz(Path archive, Path target, long maxExtractedBytes, int maxEntries) throws IOException {
+    static void extractTarGz(Path archive, String appFolder, Path target, long maxExtractedBytes, int maxEntries)
+            throws IOException {
         checkLimits(maxExtractedBytes, maxEntries);
         Path root = createRoot(target);
         Budget budget = new Budget(maxExtractedBytes, maxEntries);
@@ -107,7 +108,7 @@ final class AppArchive {
                     size = parseSize(extended.get("size"));
                 }
                 extended.clear();
-                Optional<Path> destination = destination(root, name);
+                Optional<Path> destination = destination(root, appFolder, name);
                 switch (type) {
                     case '0', '\0', '7' -> writeFile(in, size, destination, budget,
                             posix ? octal(header, MODE, 8) : -1);
@@ -145,12 +146,12 @@ final class AppArchive {
         return root;
     }
 
-    private static Optional<Path> destination(Path root, String entryName) throws IOException {
+    private static Optional<Path> destination(Path root, String appFolder, String entryName) throws IOException {
         String name = entryName.replace('\\', '/');
-        if (!name.startsWith(APP_FOLDER + "/")) {
+        if (!name.startsWith(appFolder + "/")) {
             throw new IOException("Unexpected file in the update: " + entryName);
         }
-        String relative = name.substring(APP_FOLDER.length() + 1);
+        String relative = name.substring(appFolder.length() + 1);
         if (relative.isEmpty() || relative.equals("/")) {
             return Optional.empty();
         }

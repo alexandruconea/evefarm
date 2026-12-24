@@ -6,6 +6,7 @@ import com.evefarm.ui.column.Isk;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.ImageIcon;
+import javax.swing.JTable;
 import javax.swing.RowFilter;
 import java.util.Arrays;
 import java.util.List;
@@ -247,6 +248,6 @@ class ConditionMatcherTest {
 
     @Test
     void theSearchAndTheFiltersStartEmpty() {
-        assertNull(new FilterBarPanel("journal", COLUMNS, null).buildRowFilter());
+        assertNull(new FilterBarPanel("journal", COLUMNS, new JTable(), null, null).buildRowFilter());
     }
 }

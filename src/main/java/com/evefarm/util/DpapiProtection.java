@@ -22,7 +22,7 @@ final class DpapiProtection implements TokenCipher.Protection {
 
     @Override
     public String unavailableMessage() {
-        return "Windows DPAPI isn't available, so EVE Farm won't store or read your EVE logins.";
+        return "Windows DPAPI isn't available, so Isolated Tech won't store or read your EVE logins.";
     }
 
     @Override

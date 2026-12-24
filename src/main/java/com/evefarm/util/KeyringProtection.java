@@ -35,9 +35,9 @@ final class KeyringProtection implements TokenCipher.Protection {
     private static final int NONCE_BYTES = 12;
     private static final int TAG_BITS = 128;
     private static final String ADD_AGAIN = " - add the character again (File > Characters... > Add Character...).";
-    private static final String DAMAGED_KEY = "The EVE Farm key in your keyring is damaged. Delete \"EVE Farm login "
-            + "key\" in your keyring app (for example Passwords and Keys or KWallet Manager), then add your "
-            + "characters again.";
+    private static final String DAMAGED_KEY = "The Isolated Tech key in your keyring is damaged. Delete \"Isolated "
+            + "Tech login key\", or \"EVE Farm login key\" if it has the app's old name, in your keyring app (for "
+            + "example Passwords and Keys or KWallet Manager), then add your characters again.";
 
     private final KeyStore keyStore;
     private final Clock clock;
@@ -67,8 +67,8 @@ final class KeyringProtection implements TokenCipher.Protection {
 
     @Override
     public String unavailableMessage() {
-        return "EVE Farm keeps your EVE logins in your desktop keyring, but libsecret isn't installed. Install "
-                + "libsecret and a keyring such as GNOME Keyring or KWallet, then start EVE Farm again.";
+        return "Isolated Tech keeps your EVE logins in your desktop keyring, but libsecret isn't installed. Install "
+                + "libsecret and a keyring such as GNOME Keyring or KWallet, then start Isolated Tech again.";
     }
 
     @Override
@@ -162,19 +162,19 @@ final class KeyringProtection implements TokenCipher.Protection {
             return stored.get();
         }
         if (keyStore.exists()) {
-            throw new IllegalStateException("Your keyring is locked, so EVE Farm can't read your EVE logins. "
-                    + "Unlock it, or allow EVE Farm when your desktop asks, and try again.");
+            throw new IllegalStateException("Your keyring is locked, so Isolated Tech can't read your EVE logins. "
+                    + "Unlock it, or allow Isolated Tech when your desktop asks, and try again.");
         }
         if (!createIfMissing) {
-            throw new ForeignSecretException("Your keyring has no EVE Farm key, so saved logins can't be read"
+            throw new ForeignSecretException("Your keyring has no Isolated Tech key, so saved logins can't be read"
                     + ADD_AGAIN);
         }
         byte[] fresh = new byte[KEY_BYTES];
         random.nextBytes(fresh);
         keyStore.save(Base64.getEncoder().encodeToString(fresh));
-        LOG.info("Created the EVE Farm key in the desktop keyring");
+        LOG.info("Created the Isolated Tech key in the desktop keyring");
         return keyStore.load().orElseThrow(() -> new IllegalStateException(
-                "Your keyring didn't keep EVE Farm's key. Check that it is unlocked and try again."));
+                "Your keyring didn't keep Isolated Tech's key. Check that it is unlocked and try again."));
     }
 
     private static SecretKeySpec decode(String encoded) {

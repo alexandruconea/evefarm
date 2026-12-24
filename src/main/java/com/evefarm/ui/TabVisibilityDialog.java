@@ -2,19 +2,14 @@ package com.evefarm.ui;
 
 import com.evefarm.db.dao.SettingsDao;
 
-import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
-import javax.swing.JCheckBox;
 import javax.swing.JDialog;
 import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import java.awt.BorderLayout;
-import java.awt.FlowLayout;
 import java.awt.Window;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -43,7 +38,7 @@ public final class TabVisibilityDialog extends JDialog {
     private final List<Group> groups;
     private final Set<String> shown = new HashSet<>();
     private final DefaultListModel<Row> rows = new DefaultListModel<>();
-    private final JList<Row> list = new JList<>(rows);
+    private final JList<Row> list = TileList.ofChecks(rows, this::check, this::toggle);
 
     TabVisibilityDialog(Window owner, SettingsDao settingsDao, List<Group> groupsInOrder, Runnable onSaved) {
         super(owner, "Show Tabs", ModalityType.APPLICATION_MODAL);
@@ -55,26 +50,6 @@ public final class TabVisibilityDialog extends JDialog {
         groups.forEach(group -> group.pages().stream().map(Page::key).filter(key -> !hidden.contains(key))
                 .forEach(shown::add));
         fillRows(null);
-        list.setCellRenderer((jList, row, index, isSelected, cellHasFocus) -> {
-            JCheckBox box = new JCheckBox(row.page() == null || !row.group().hasSubTabs() ? row.group().label()
-                    : row.page().label(), isShown(row));
-            if (row.page() != null && row.group().hasSubTabs()) {
-                box.setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createEmptyBorder(0, SUB_TAB_INDENT, 0, 0), box.getBorder()));
-            }
-            box.setBackground(isSelected ? jList.getSelectionBackground() : jList.getBackground());
-            box.setForeground(isSelected ? jList.getSelectionForeground() : jList.getForeground());
-            return box;
-        });
-        list.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                int index = list.locationToIndex(e.getPoint());
-                if (index >= 0) {
-                    toggle(rows.get(index));
-                }
-            }
-        });
         list.setToolTipText("Tick the tabs to show. A tab with tabs inside shows only the ones you tick. "
                 + "Move Up and Move Down change the order of the tab bar. Hidden tabs still refresh their data "
                 + "with Update.");
@@ -86,20 +61,11 @@ public final class TabVisibilityDialog extends JDialog {
         JPanel sideButtons = new JPanel(new BorderLayout());
         sideButtons.add(ButtonSizing.column(4, up, down), BorderLayout.NORTH);
 
-        JButton save = new JButton("Save", Icons.SAVE);
-        save.addActionListener(e -> save());
-        JButton cancel = new JButton("Cancel", Icons.CANCEL);
-        cancel.addActionListener(e -> dispose());
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        buttonPanel.add(ButtonSizing.row(6, save, cancel));
-
-        JPanel content = new JPanel(new BorderLayout(8, 8));
-        content.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        JPanel content = new JPanel(new BorderLayout(8, 0));
         content.add(new JScrollPane(list), BorderLayout.CENTER);
         content.add(sideButtons, BorderLayout.EAST);
-        content.add(buttonPanel, BorderLayout.SOUTH);
-        setContentPane(content);
 
+        Dialogs.fill(this, content, Dialogs.confirming(this, Dialogs.save(this::save), Dialogs.cancel(this)));
         setSize(380, 520);
         setLocationRelativeTo(owner);
     }
@@ -127,6 +93,12 @@ public final class TabVisibilityDialog extends JDialog {
         return -1;
     }
 
+    private TileList.Check check(Row row) {
+        return row.page() != null && row.group().hasSubTabs()
+                ? new TileList.Check(row.page().label(), isShown(row), SUB_TAB_INDENT, null)
+                : new TileList.Check(row.group().label(), isShown(row), 0, null);
+    }
+
     private boolean isShown(Row row) {
         return row.page() == null ? row.group().pages().stream().anyMatch(page -> shown.contains(page.key()))
                 : shown.contains(row.page().key());
@@ -142,7 +114,6 @@ public final class TabVisibilityDialog extends JDialog {
         } else {
             row.group().pages().forEach(page -> shown.add(page.key()));
         }
-        list.repaint();
     }
 
     private void move(int delta) {

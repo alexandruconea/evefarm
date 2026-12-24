@@ -13,7 +13,8 @@ import java.util.Locale;
 public final class WhatToBuildTableModel extends ColumnTableModel<Ranked> {
 
     private static final List<ColumnDef<Ranked>> COLUMNS = List.of(
-            new ColumnDef<>("product", "Product", String.class, Ranked::productName,
+            new ColumnDef<>("product", "Product", EveEntity.class,
+                    r -> EveEntity.item(r.productName(), r.productId()),
                     "What the blueprint makes. Double-click to open it in the Calculator"),
             new ColumnDef<>("tech", "Tech", String.class, r -> r.techLevel().label(),
                     "T1, T2, T3, Faction, Storyline or Other, such as officer and deadspace items"),
@@ -21,7 +22,7 @@ public final class WhatToBuildTableModel extends ColumnTableModel<Ranked> {
                     "The product's group, such as Frigate or Hybrid Charge"),
             new ColumnDef<>("category", "Category", String.class, false, r -> r.choice().categoryName(),
                     "The product's category, such as Ship or Module"),
-            new ColumnDef<>("owner", "Owner", String.class, r -> r.owned() == null ? "" : r.owned().ownerName(),
+            new ColumnDef<>("owner", "Owner", EveEntity.class, WhatToBuildTableModel::owner,
                     "Who has the blueprint: one of your characters or corporations. Empty when you don't have it"),
             new ColumnDef<>("blueprint", "Blueprint", String.class, WhatToBuildTableModel::kind,
                     "The blueprint the numbers count with: yours, or for one you don't have, an original "
@@ -59,6 +60,12 @@ public final class WhatToBuildTableModel extends ColumnTableModel<Ranked> {
 
     public WhatToBuildTableModel() {
         super(COLUMNS);
+    }
+
+    private static EveEntity owner(Ranked ranked) {
+        BlueprintRow owned = ranked.owned();
+        return owned == null ? EveEntity.NONE
+                : EveEntity.owner(owned.ownerName(), owned.ownerId(), owned.corporation());
     }
 
     static String kind(Ranked ranked) {

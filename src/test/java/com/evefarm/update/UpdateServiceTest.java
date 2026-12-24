@@ -3,6 +3,7 @@ package com.evefarm.update;
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.SettingsDao;
+import com.evefarm.util.Platform;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
@@ -23,17 +24,22 @@ class UpdateServiceTest {
     private static final String RELEASE = """
             {
               "tag_name": "v1.4.0",
-              "name": "EVE Farm 1.4.0",
+              "name": "Isolated Tech 1.4.0",
               "body": "- Officer drops\\n- Backups",
               "html_url": "https://github.com/alexandruconea/evefarm/releases/tag/v1.4.0",
               "draft": false,
               "prerelease": false,
               "assets": [
-                {"name": "EVEFarm-1.4.0-win64.zip.sha256", "browser_download_url": "https://example/sha", "size": 90},
-                {"name": "EVEFarm-1.4.0-win64.zip", "browser_download_url": "https://example/zip", "size": 76600000},
-                {"name": "EVEFarm-1.4.0-win64.zip.sig", "browser_download_url": "https://example/sig", "size": 89},
-                {"name": "EVEFarm-1.4.0-linux-x64.tar.gz", "browser_download_url": "https://example/tgz", "size": 71200000},
-                {"name": "EVEFarm-1.4.0-linux-x64.tar.gz.sig", "browser_download_url": "https://example/tgz-sig", "size": 89}
+                {"name": "EVEFarm-1.4.0-win64.zip", "browser_download_url": "https://example/former", "size": 1},
+                {"name": "EVEFarm-1.4.0-win64.zip.sig", "browser_download_url": "https://example/former-sig"},
+                {"name": "EVEFarm-1.4.0-linux-x64.tar.gz", "browser_download_url": "https://example/former-tgz"},
+                {"name": "IsolatedTech-1.4.0-win64.zip.sha256", "browser_download_url": "https://example/sha"},
+                {"name": "IsolatedTech-1.4.0-win64.zip", "browser_download_url": "https://example/zip",
+                 "size": 76600000},
+                {"name": "IsolatedTech-1.4.0-win64.zip.sig", "browser_download_url": "https://example/sig"},
+                {"name": "IsolatedTech-1.4.0-linux-x64.tar.gz", "browser_download_url": "https://example/tgz",
+                 "size": 71200000},
+                {"name": "IsolatedTech-1.4.0-linux-x64.tar.gz.sig", "browser_download_url": "https://example/tgz-sig"}
               ]
             }
             """;
@@ -55,6 +61,11 @@ class UpdateServiceTest {
             exchange.getResponseBody().write(bytes);
             exchange.close();
         });
+        server.createContext("/former-name/latest", exchange -> {
+            exchange.getResponseHeaders().add("Location", "/latest");
+            exchange.sendResponseHeaders(301, -1);
+            exchange.close();
+        });
         server.start();
     }
 
@@ -64,7 +75,11 @@ class UpdateServiceTest {
     }
 
     private UpdateService service() {
-        return new UpdateService(settings, "http://127.0.0.1:" + server.getAddress().getPort() + "/latest",
+        return service("/latest");
+    }
+
+    private UpdateService service(String path) {
+        return new UpdateService(settings, "http://127.0.0.1:" + server.getAddress().getPort() + path,
                 AppLayout.WINDOWS);
     }
 
@@ -73,7 +88,7 @@ class UpdateServiceTest {
         ReleaseInfo release = service().findNewerRelease("1.3.0").orElseThrow();
 
         assertEquals("1.4.0", release.version());
-        assertEquals("EVEFarm-1.4.0-win64.zip", release.assetName());
+        assertEquals("IsolatedTech-1.4.0-win64.zip", release.assetName());
         assertEquals("https://example/zip", release.assetUrl());
         assertEquals("https://example/sig", release.signatureUrl());
         assertEquals(76_600_000, release.assetSize());
@@ -81,14 +96,37 @@ class UpdateServiceTest {
     }
 
     @Test
+    void updatesGoOnAfterTheRepositoryIsRenamed() throws Exception {
+        String download = "https://github.com/alexandruconea/isolated-tech/releases/download/v1.4.0/"
+                + "IsolatedTech-1.4.0-win64.zip";
+        body = RELEASE.replace("https://example/zip", download).replace("https://example/sig", download + ".sig");
+
+        ReleaseInfo release = service("/former-name/latest").findNewerRelease("1.3.0").orElseThrow();
+
+        assertEquals(download, release.assetUrl());
+        assertTrue(UpdateInstaller.isOwnDownload(release.assetUrl()));
+        assertTrue(UpdateInstaller.isOwnDownload(release.signatureUrl()));
+    }
+
+    @Test
     void linuxGetsTheSignedTarGzOfTheSameRelease() throws Exception {
         ReleaseInfo release = UpdateService.parseRelease(new ObjectMapper().readTree(RELEASE), AppLayout.LINUX)
                 .orElseThrow();
 
-        assertEquals("EVEFarm-1.4.0-linux-x64.tar.gz", release.assetName());
+        assertEquals("IsolatedTech-1.4.0-linux-x64.tar.gz", release.assetName());
         assertEquals("https://example/tgz", release.assetUrl());
         assertEquals("https://example/tgz-sig", release.signatureUrl());
         assertEquals(71_200_000, release.assetSize());
+    }
+
+    @Test
+    void aCopyInstalledUnderTheFormerNameGetsThePackageWithThatName() throws Exception {
+        ReleaseInfo release = UpdateService.parseRelease(new ObjectMapper().readTree(RELEASE),
+                new AppLayout(Platform.WINDOWS, AppLayout.FORMER_NAME)).orElseThrow();
+
+        assertEquals("EVEFarm-1.4.0-win64.zip", release.assetName());
+        assertEquals("https://example/former", release.assetUrl());
+        assertEquals("https://example/former-sig", release.signatureUrl());
     }
 
     @Test
@@ -123,7 +161,8 @@ class UpdateServiceTest {
                 .isPresent());
 
         ReleaseInfo manual = UpdateService.parseRelease(mapper.readTree(
-                "{\"tag_name\":\"1.3\",\"html_url\":\"https://x\",\"assets\":[{\"name\":\"EVEFarm-1.3.0-win64.zip\"}]}"),
+                "{\"tag_name\":\"1.3\",\"html_url\":\"https://x\",\"assets\":[{\"name\":"
+                        + "\"IsolatedTech-1.3.0-win64.zip\"}]}"),
                 AppLayout.WINDOWS).orElseThrow();
         assertEquals("1.3", manual.version());
         assertNull(manual.assetUrl(), "a hand-made release without the expected zip name can't be installed automatically");

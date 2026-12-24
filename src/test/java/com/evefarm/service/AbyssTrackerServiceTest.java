@@ -182,7 +182,7 @@ class AbyssTrackerServiceTest {
         tracker.poll();
 
         assertEquals(AbyssTrackerService.Phase.STOPPED, tracker.status().phase());
-        assertEquals("Tracking stopped - Abyss Runner was removed from EVE Farm", tracker.status().message());
+        assertEquals("Tracking stopped - Abyss Runner was removed from Isolated Tech", tracker.status().message());
     }
 
     @Test

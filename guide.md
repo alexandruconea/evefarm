@@ -1,6 +1,8 @@
-# EVE Farm Guide
+# Isolated Tech Guide
 
-EVE Farm is an app for Windows and Linux that keeps all your EVE Online characters in one place. It reads your data through EVE's official API, saves it on your computer and keeps it for as long as you keep the app, even after EVE stops showing it.
+Isolated Tech is an app for Windows and Linux that keeps all your EVE Online characters in one place. It reads your data through EVE's official API, saves it on your computer and keeps it for as long as you keep the app, even after EVE stops showing it.
+
+The app was called EVE Farm until version 1.0.51. If you have that version, just update it: your characters and your data stay as they are. The folder with your data and the files of the copy you already have, such as `EVEFarm.exe`, keep their old names.
 
 This guide walks through every part of the app. Menu and button names are written exactly as they appear in the app, for example **File > Characters...**.
 
@@ -15,6 +17,7 @@ This guide walks through every part of the app. Menu and button names are writte
    - [LP Store](#lp-store)
    - [NPC Kills](#npc-kills)
    - [Abyss](#abyss)
+   - [Map](#map)
    - [Industry](#industry): [Calculator](#calculator), [What to Build](#what-to-build), [Jobs](#jobs), [Blueprints](#blueprints), [Mining](#mining)
    - [Standings](#standings): [Standings](#standings-1), [Agents](#agents)
    - [Skills](#skills)
@@ -29,34 +32,34 @@ This guide walks through every part of the app. Menu and button names are writte
 
 ## Getting started
 
-1. Download EVE Farm from the [latest release](https://github.com/alexandruconea/evefarm/releases/latest):
-   - **Windows:** `EVEFarm-<version>-win64.zip`. Unzip it anywhere, for example `C:\Games\EVEFarm`, and run `EVEFarm.exe`.
-   - **Linux:** `EVEFarm-<version>-linux-x64.tar.gz`. Extract it anywhere and run `EVEFarm/bin/EVEFarm`; `EVEFarm/add-to-menu.sh` adds it to your applications menu. Your EVE logins are protected with a key kept in your desktop keyring, so EVE Farm needs `libsecret` and a keyring such as GNOME Keyring or KWallet (on Ubuntu, Debian or Mint: `sudo apt install libsecret-1-0 gnome-keyring`).
+1. Download Isolated Tech from the [latest release](https://github.com/alexandruconea/evefarm/releases/latest):
+   - **Windows:** `IsolatedTech-<version>-win64.zip`. Unzip it anywhere, for example `C:\Games\IsolatedTech`, and run `IsolatedTech.exe`.
+   - **Linux:** `IsolatedTech-<version>-linux-x64.tar.gz`. Extract it anywhere and run `IsolatedTech/bin/IsolatedTech`; `IsolatedTech/add-to-menu.sh` adds it to your applications menu. Your EVE logins are protected with a key kept in your desktop keyring, so Isolated Tech needs `libsecret` and a keyring such as GNOME Keyring or KWallet (on Ubuntu, Debian or Mint: `sudo apt install libsecret-1-0 gnome-keyring`).
 
    Java is included, so there is nothing else to install.
 2. The first time, the **Characters** window opens by itself. Click **Add Character...** and log in with your EVE account in the browser.
 3. Open **Update > Update...** and click **Update** to load everything for the first time.
 
-Only one copy of EVE Farm runs at a time. Starting it again brings the open window to the front.
+Only one copy of Isolated Tech runs at a time. Starting it again brings the open window to the front.
 
 ## Characters
 
 Open **File > Characters...** to manage your characters.
 
-- **Add Character...** opens EVE's login page in your browser. Log in, pick the character and approve the permissions. EVE Farm never sees your password. You can add as many characters as you like, from any number of accounts. **Cancel Login** stops a login you don't want to finish.
-- **Also read the corporation**, next to **Add Character...**, also asks EVE for your corporation's data when you log in. Most of it EVE only gives to a character with a corporation role: **Director** (the CEO counts as one) for the assets, the blueprints and the names of the hangars and wallets, **Accountant** or **Junior Accountant** for the wallets with their journal and transactions, **Accountant** or **Trader** for the market orders and **Factory Manager** for the industry jobs. The corporation's contracts need no role. A Director can read all of it. For a character you already have, tick it and add the character again. The box is ticked at first and stays as you leave it, so adding a character again keeps its corporation. The **Corporation** column shows each character's corporation and the roles EVE Farm can use; **Not asked** means the character was added without it.
+- **Add Character...** opens EVE's login page in your browser. Log in, pick the character and approve the permissions. Isolated Tech never sees your password. You can add as many characters as you like, from any number of accounts. **Cancel Login** stops a login you don't want to finish.
+- **Also read the corporation**, next to **Add Character...**, also asks EVE for your corporation's data when you log in. Most of it EVE only gives to a character with a corporation role: **Director** (the CEO counts as one) for the assets, the blueprints and the names of the hangars and wallets, **Accountant** or **Junior Accountant** for the wallets with their journal and transactions, **Accountant** or **Trader** for the market orders and **Factory Manager** for the industry jobs. The corporation's contracts need no role. A Director can read all of it. For a character you already have, tick it and add the character again. The box is ticked at first and stays as you leave it, so adding a character again keeps its corporation. The **Corporation** column shows each character's corporation and the roles Isolated Tech can use; **Not asked** means the character was added without it.
 - **Set as Main** marks your main character. It is listed first and is selected first in the Values and LP Store tabs, and it has a star next to its name.
 - **Industry** and **Selling**, under the list, choose which character does what. The **Industry** character builds and invents: the Industry calculator starts with its skills. The **Selling** character sells what you make: its sales tax and broker fee count in Industry (the Result and the Markets tab), in LP Store and in LP Sales. **Main character** leaves the job to your main character. The **Used For** column shows who does what.
 - **Remove** removes a character. Its login and its current assets, orders, contracts and jobs are removed. Its history (journal, transactions, Tracker, NPC kills and officers) is kept.
 - **Copy EVE Settings...** copies window positions and other in-game settings between characters. See [Copy EVE Settings](#copy-eve-settings).
 
-Each character shows their EVE portrait in this list and in the **Character**, **Owner** and **Wallet** columns of the tables. EVE Farm downloads the portraits when it starts and when you add a character, and keeps them on your computer.
+Each character shows their EVE portrait in this list and in the **Character**, **Owner** and **Wallet** columns of the tables. Isolated Tech downloads the portraits when it starts and when you add a character, and keeps them on your computer.
 
-If a character changes owner (it was sold or transferred to another account), EVE Farm refuses to log it in again under the new owner. Remove it and add it again to keep tracking it. Its history so far is kept.
+If a character changes owner (it was sold or transferred to another account), Isolated Tech refuses to log it in again under the new owner. Remove it and add it again to keep tracking it. Its history so far is kept.
 
-If EVE no longer accepts a character's login, for example after you revoked EVE Farm's access to the account, its updates fail with a message that asks you to add it again, and EVE Farm stops sending that login to EVE until you do. Click **Add Character...** and log in with that character. Its history is kept.
+If EVE no longer accepts a character's login, for example after you revoked Isolated Tech's access to the account, its updates fail with a message that asks you to add it again, and Isolated Tech stops sending that login to EVE until you do. Click **Add Character...** and log in with that character. Its history is kept.
 
-When a new version of EVE Farm needs a new permission from EVE, the release notes say so, and characters added before that version must be added again.
+When a new version of Isolated Tech needs a new permission from EVE, the release notes say so, and characters added before that version must be added again.
 
 ## Updating your data
 
@@ -90,7 +93,7 @@ While a line is waiting, its **Now** button shows the time left. The waits follo
 
 Some things happen by themselves:
 
-- when EVE Farm starts, it updates the assets and skills and takes a Tracker snapshot of every character. If EVE's servers can't be reached for some of them, for example while your internet connection comes back after sleep, it tries those again every 5 minutes for an hour;
+- when Isolated Tech starts, it updates the assets and skills and takes a Tracker snapshot of every character. If EVE's servers can't be reached for some of them, for example while your internet connection comes back after sleep, it tries those again every 5 minutes for an hour;
 - the LP of every character is read once an hour, as soon as EVE renews it, for **LP per Day** in the LP Store tab;
 - market prices refresh once a day;
 - the Gamelogs are scanned for new kills every 10 minutes;
@@ -100,7 +103,7 @@ During EVE's daily downtime the servers don't answer. The update says so; try ag
 
 ## The tabs
 
-The tabs sit in the top bar, between **File** and the **Update**, **Options** and **Help** menus: **Values**, **Wallet**, **LP Store**, **NPC Kills**, **Abyss**, **Industry**, **Standings** and **Skills**. When the window is too narrow for their names, they show only their icons; hover one to see its name. A tab with an arrow next to its name holds several pages: click it to open the page you used last there and a list of its pages, with the one you are on in bold, then pick another page from the list or click anywhere else to stay.
+The tabs sit in the top bar, between **File** and the **Update**, **Options** and **Help** menus: **Values**, **Wallet**, **LP Store**, **NPC Kills**, **Abyss**, **Map**, **Industry**, **Standings** and **Skills**. When the window is too narrow for their names, they show only their icons; hover one to see its name. A tab with an arrow next to its name holds several pages: click it to open the page you used last there and a list of its pages, with the one you are on in bold, then pick another page from the list or click anywhere else to stay.
 
 You can hide tabs you don't use and change their order in **Options > Show Tabs...**: tick a tab to show it, also the pages of **Values**, **Wallet**, **Industry** and **Standings** (ticking or clearing one of these shows or hides all its pages), and use **Move Up** and **Move Down** to reorder. To hide a tab quickly, right-click it and choose **Close Tab**; it comes back when you tick it again in **Show Tabs...**.
 
@@ -108,7 +111,11 @@ To keep the screens tidy, the explanations sit behind the mouse: hover a tab, a 
 
 Long lists, such as characters, corporations, factions, systems and columns, can be filtered: open the list or just start typing, and it keeps only the lines with every word you typed, in any order. Use the arrow keys and Enter, or click, to pick a line. Backspace removes the last letter, and Esc closes the list without changing anything.
 
-Fields that expect a set format, such as a date or an ISK amount, show an example in gray while they are empty. A value EVE Farm can't read gets a red border as you type, and if you save it anyway, a short note under the field says what to write. The decimals of a number can follow a point or a comma: `1.5` and `1,5` are the same.
+Fields that expect a set format, such as a date or an ISK amount, show an example in gray while they are empty. A value Isolated Tech can't read gets a red border as you type, and if you save it anyway, a short note under the field says what to write. The decimals of a number can follow a point or a comma: `1.5` and `1,5` are the same.
+
+In the windows the app opens, such as **Settings**, Enter presses the main button and Esc closes the window, like **Cancel** or **Close**.
+
+Isolated Tech completes the names it knows while you type. Type `Capital A` in a search, and the rest of a name that starts like that, such as `Capital Armor Plates`, appears in gray after what you typed. **Tab**, the right arrow, **End** or Enter write it, and Esc hides it. If you ignore it and go on typing, nothing changes: the gray part doesn't count until you take it. This works in the searches and the filters of every table, for items, ships, blueprints, skills and belts, and for the systems in the **Map** and the **Calculator**. When you leave **From:**, **To:** or **System:** with a name typed halfway, the whole name is written for you. Amounts, dates, notes and names you make up yourself aren't completed.
 
 ### Values
 
@@ -131,11 +138,11 @@ If you added a character with **Also read the corporation**, a third card shows 
 
 #### Tracker
 
-A chart of your net worth over time. Each point is a snapshot, taken when EVE Farm starts and when you run **Tracker Snapshot** in the Update window.
+A chart of your net worth over time. Each point is a snapshot, taken when Isolated Tech starts and when you run **Tracker Snapshot** in the Update window.
 
-- **Quick Date** picks a range: 1 Day, 1 Week, 2 Weeks, 1 Month, 3 Months, 6 Months, 1 Year or 2 Years. **From** and the date next to it set any range you like.
+- **Quick Date** picks a range: 1 Day, 1 Week, 2 Weeks, 1 Month, 3 Months, 6 Months, 1 Year or 2 Years. For any other range, set **From** and **To** and click **Show**.
 - **All Profiles** shows all characters together. Clear it and pick characters in the **Characters** list to see only some of them.
-- **Series** lists the lines in the chart. Click a series to hide it, click again to show it. **Total** adds up only the series that are shown:
+- **Series** lists the lines in the chart. Clear a series to hide it and tick it to show it again, or click its name under the chart. **Total** adds up only the series that are shown:
   - Total, Wallet Balance, Assets, Sell Orders;
   - Implants (the implants in every clone: the one you are in and all your jump clones, so jumping between clones doesn't move the total);
   - Escrows (ISK held for your buy orders) and Escrows To Cover (ISK still needed for them);
@@ -146,11 +153,11 @@ A chart of your net worth over time. Each point is a snapshot, taken when EVE Fa
 - **Skill Point Filters...** chooses, per character, whether its skill points count in the total. The value counted is what you would get by extracting the skill points above 5,000,000: the number of 500,000 SP extractions times the price of a Large Skill Injector minus the price of a Skill Extractor. **Extra SP kept** raises that floor if you never want to extract below a certain amount.
 - **LP Value** is the LP you hold with your favorite corporation in the LP Store tab, times your **Set ISK/LP Target...**, the same as **Estimated Value** in the LP Store. It goes up when you earn LP and down when you spend it, not with the market. A snapshot keeps the target it was taken with.
 - **Manage Snapshots...** lists every snapshot. Select some and click **Delete Selected** to remove wrong points. You can also right-click a point in the chart and choose **Delete Snapshot**.
-- **Corporations**, under **Characters**, adds your corporations to the chart. It shows once a corporation has a snapshot, when a character was added with **Also read the corporation**. A corporation has one snapshot a day: each **Update > Corporation**, and each time EVE Farm reads the corporations by itself, replaces that day's snapshot with a newer one. Until the next snapshot, the chart keeps the corporation's last value. A corporation snapshot has the ISK in all its wallets, its assets, its open sell orders, the escrow of its buy orders, what its running jobs will make, its open contracts and the collateral of its couriers. It has no implants, skill points or LP. A corporation EVE Farm hasn't read for a day gets no new snapshots. Clear the corporations you don't want in the list to see only your characters.
+- **Corporations**, under **Characters**, adds your corporations to the chart. It shows once a corporation has a snapshot, when a character was added with **Also read the corporation**. A corporation has one snapshot a day: each **Update > Corporation**, and each time Isolated Tech reads the corporations by itself, replaces that day's snapshot with a newer one. Until the next snapshot, the chart keeps the corporation's last value. A corporation snapshot has the ISK in all its wallets, its assets, its open sell orders, the escrow of its buy orders, what its running jobs will make, its open contracts and the collateral of its couriers. It has no implants, skill points or LP. A corporation Isolated Tech hasn't read for a day gets no new snapshots. Clear the corporations you don't want in the list to see only your characters.
 
 #### Forecast
 
-Where your ISK is heading. The chart shows the days so far, the expected value ahead as a dashed line and a band around it of what is likely. Above it, EVE Farm says where you end up and how sure that is.
+Where your ISK is heading. The chart shows the days so far, the expected value ahead as a dashed line and a band around it of what is likely. Above it, Isolated Tech says where you end up and how sure that is.
 
 - **View:** a view keeps all the choices below together, so you can switch between, for example, *Main to the end of the year* and *All alts, 90 days, goal 500b*. Every change is kept in the view you are on. **New...** starts a new view from the one you are on; **Rename...** and **Delete** change it.
 - **Characters:** your favorite character (**Set as Main**), all characters, a group or one character. **Groups...** makes groups of characters, such as your mission alts or your miners.
@@ -179,10 +186,14 @@ How it is worked out:
 
 #### Assets
 
-Every item your characters own: location, quantity, unit price, total value, volume, ISK per m3, group, category, and the ship a module is fitted to.
+Everything your characters own, station by station, with the most valuable one first. Each station, structure or system shows its picture and its name, how many items you have there, and their volume and value added up.
 
-- **Show:** chooses what you see. **Current assets** is the list from the last update. EVE Farm also saves your whole asset list as it was at the end of each month, so you can pick a past month to see what you owned then.
-- The total value of what's shown is at the bottom.
+- Click a station to see the items in it: owner, group, category, quantity, the ship a module is fitted to, volume, unit price, total value and ISK per m3. Click it again, or press Space, to close it. **Expand all** and **Collapse all** open and close all of them.
+- When you search or filter, only the stations with matching items stay, already open. The line at the bottom says how much ISK was found and in how many places.
+- Click **Total Value** or **Total Volume** in the header to put the stations in that order too. Any other column only sorts the items inside each station.
+- Right-click a station and choose **Copy Location** to copy its name. The **Location** column, hidden at first, writes it on every line.
+- **Show:** chooses what you see. **Current assets** is the list from the last update. Isolated Tech also saves your whole asset list as it was at the end of each month, so you can pick a past month to see what you owned then.
+- The total value of everything in the list is at the bottom.
 - Blueprint copies have **(Blueprint Copy)** after their name and count as 0 ISK, as copies can't be sold on the market.
 - Your corporations' items are listed too, when a character was added with **Also read the corporation**: **Owner** shows the corporation's logo and name, and **Flag** the hangar with its name, such as **Hangar 3: Ore**.
 
@@ -192,19 +203,19 @@ Where your ISK came from and went: **Journal**, **Transactions**, **Market Order
 
 #### Journal
 
-Your wallet journal: date, type, amount, balance, description and the two parties of every entry. EVE only shows the last 30 days; EVE Farm keeps every entry it has seen. The two parties show a portrait for characters and agents and a logo for corporations, alliances and factions; the pictures load as the rows come into view. Your corporations' wallets are listed too: **Wallet** shows the corporation and which of its wallets, such as **Master Wallet**.
+Your wallet journal: date, type, amount, balance, description and the two parties of every entry. EVE only shows the last 30 days; Isolated Tech keeps every entry it has seen. The two parties show a portrait for characters and agents and a logo for corporations, alliances and factions; the pictures load as the rows come into view. Your corporations' wallets are listed too: **Wallet** shows the corporation and which of its wallets, such as **Master Wallet**.
 
 #### Transactions
 
-Your market purchases and sales: date, item, group, quantity, price, total, buy or sell, client and location. EVE Farm keeps every transaction it has seen. The trades of your corporations' wallets are listed too, with the corporation and the wallet in **Wallet**.
+Your market purchases and sales: date, item, group, quantity, price, total, buy or sell, client and location. Isolated Tech keeps every transaction it has seen. The trades of your corporations' wallets are listed too, with the corporation and the wallet in **Wallet**.
 
 #### Market Orders
 
 Your buy and sell orders with price, quantity, location, issue and expiry date, status and range.
 
-- **Show closed orders** adds the orders that were filled, cancelled or expired. EVE only shows those for 90 days; EVE Farm keeps them.
-- **Outbid** says whether someone else has a better price than you at the same station: a cheaper sell order or a higher buy order. Orders of your own characters don't count. EVE Farm checks every 15 minutes while it runs, so the column fills in about a minute after it starts. **Competitor Price** (hidden at first) shows that best price.
-- **Broker's Fee** and **Broker's Fee %** show what you paid to place the order: the broker's fee in your wallet journal from the second the order was issued. They stay empty when the journal has no fee from that second, for example for orders placed before EVE Farm saved your journal.
+- **Show closed orders** adds the orders that were filled, cancelled or expired. EVE only shows those for 90 days; Isolated Tech keeps them.
+- **Outbid** says whether someone else has a better price than you at the same station: a cheaper sell order or a higher buy order. Orders of your own characters don't count. Isolated Tech checks every 15 minutes while it runs, so the column fills in about a minute after it starts. **Competitor Price** (hidden at first) shows that best price.
+- **Broker's Fee** and **Broker's Fee %** show what you paid to place the order: the broker's fee in your wallet journal from the second the order was issued. They stay empty when the journal has no fee from that second, for example for orders placed before Isolated Tech saved your journal.
 - Hidden columns (right-click a column header and choose **Choose Columns...** to show them): **Market Sell Min**, **Market Buy Max**, **Market Price**, **Market Margin %** and **Market Profit +**, which compare your price with the market.
 - Your corporations' orders are listed too, when a character with **Accountant** or **Trader** was added with **Also read the corporation**: **Owner** shows the corporation's logo, its name and the wallet that pays for the order. An order you placed for the corporation is listed once, as the corporation's. **Outbid** and **Broker's Fee** stay empty for them.
 
@@ -225,13 +236,13 @@ In **Offers**:
 1. Pick a **Character:** and a **Corporation:**. **Your LP** at the bottom shows the character's LP with that corporation.
 2. Click **Show Offers** to load and price the store.
 
-For each offer you see the item, quantity, LP cost, ISK cost, the other items it requires and what they cost, and the market prices. When the offer is a blueprint, EVE Farm prices the item it builds and adds the build materials and their cost.
+For each offer you see the item, quantity, LP cost, ISK cost, the other items it requires and what they cost, and the market prices. When the offer is a blueprint, Isolated Tech prices the item it builds and adds the build materials and their cost.
 
 - **ISK/LP (Sell)** and **ISK/LP (Buy)**: the ISK you make per LP, selling at the lowest sell price or to the highest buy order, after the ISK cost and the other costs.
 - **Profit (Sell)** and **Profit (Buy)**: the ISK you make on the whole offer.
-- **Net ISK/LP** and **Net Profit**: the same after the fees your selling character pays when selling in Jita 4-4 (choose it in **Characters**; until you do, it is your main character). Selling with a sell order pays the sales tax and the broker fee; selling to buy orders pays only the sales tax. The sales tax is 7.5% less 11% for each level of Accounting. The broker fee is 3% less 0.3% for each level of Broker Relations, less 0.03% for each point of standing with the Caldari State and 0.02% for each point with the Caldari Navy, and at least 100 ISK. The line under the table shows the character and the fees used. Skills EVE Farm has not read yet count as level IV.
+- **Net ISK/LP** and **Net Profit**: the same after the fees your selling character pays when selling in Jita 4-4 (choose it in **Characters**; until you do, it is your main character). Selling with a sell order pays the sales tax and the broker fee; selling to buy orders pays only the sales tax. The sales tax is 7.5% less 11% for each level of Accounting. The broker fee is 3% less 0.3% for each level of Broker Relations, less 0.03% for each point of standing with the Caldari State and 0.02% for each point with the Caldari Navy, and at least 100 ISK. The line under the table shows the character and the fees used. Skills Isolated Tech has not read yet count as level IV.
 - With **CCP** as your **Price provider** (see [Settings](#settings)), every price here is CCP's average over all of EVE, the same for selling and buying, and it can be far from the prices in Jita 4-4. A red line under the table says so. For Jita 4-4 prices choose **Fuzzwork** in **Options > Settings...**, then click **Show Offers** again.
-- **Sold per Day**: how many units people buy from sell orders per day in The Forge, the region of Jita, over the last 30 days. EVE's market history doesn't say which side each sale was on, so EVE Farm estimates it from each day's average, lowest and highest price; sales into buy orders are left out. It is refreshed once a day. For a blueprint, it is the item the blueprint builds. Check it before you buy an offer, so you don't end up with items nobody buys.
+- **Sold per Day**: how many units people buy from sell orders per day in The Forge, the region of Jita, over the last 30 days. EVE's market history doesn't say which side each sale was on, so Isolated Tech estimates it from each day's average, lowest and highest price; sales into buy orders are left out. It is refreshed once a day. For a blueprint, it is the item the blueprint builds. Check it before you buy an offer, so you don't end up with items nobody buys.
 - **Days to Sell**: the units of the offer divided by **Sold per Day**, that is how many days of sales the whole offer equals. **No sales** means nobody bought from sell orders in the last 30 days. You share the market with other sellers, so expect it to take longer.
 - **For Sale** (hidden at first): how many units are for sale in Jita 4-4 right now, with Fuzzwork prices.
 - **Set ISK/LP Target...** sets the ISK per LP you aim for. ISK/LP cells at or above it turn green, those below it turn red. **Estimated Value** at the bottom is your LP times that target, and the Tracker's **LP Value** uses it too.
@@ -242,7 +253,7 @@ For each offer you see the item, quantity, LP cost, ISK cost, the other items it
   - **What you get** shows the **Profit** and **ISK/LP** of all the offers, before and after the fees of the **Net** columns, when you list everything at the lowest sell price (**Sell order**) or sell it right away to the buy orders (**Buy orders**). The buy orders are taken best price first, every order whose range reaches Jita 4-4: those in Jita 4-4, those elsewhere in Jita or within their range of jumps from Jita, and those with region range in The Forge. A buy order with a minimum volume takes only that many or more at once.
   - A red line tells you when Jita 4-4 hasn't enough of an item or the buy orders don't take everything. Profit is then left empty.
   - **Your LP is enough for** says how many times the character's LP buys the offer. **Refresh** reads the orders again.
-- **LP History...** shows every change in your LP that EVE Farm has seen, per character and corporation.
+- **LP History...** shows every change in your LP that Isolated Tech has seen, per character and corporation.
 - **Record Purchase...** saves what you bought from the selected offer, so **Purchases** can tell you when selling it pays.
 
 **Purchases** is what you bought in LP stores and what it is worth now, so you know when you can sell without losing ISK. Buy the same item at different ISK/LP over time and each purchase is kept apart.
@@ -266,21 +277,21 @@ The top table has one row per item, with its icon. The bottom table shows each p
 - **ISK/LP Now** (bottom table): the ISK/LP the purchase makes at today's lowest sell price.
 - The bottom table also has **Corporation**, **Offers**, **Used**, **LP Spent**, **ISK Spent** and **Other Cost**, hidden at first. Right-click a header and choose **Choose Columns...** to show them.
 
-Your market sales come from **Update**: each sale of the item by any of your characters counts against the oldest purchase made before it. Sales of the same item that did not come from an LP store count too. Used some units yourself? Select the purchase, click **Edit...** and set **Units used**. **Show sold** also lists what you have sold or used up. The sales tax and the broker fee are those of the character who made the purchase, worked out as for the **Net** columns of **Offers**: from its Accounting and Broker Relations skills and its standings with the Caldari State and the Caldari Navy (skills EVE Farm has not read yet count as level IV).
+Your market sales come from **Update**: each sale of the item by any of your characters counts against the oldest purchase made before it. Sales of the same item that did not come from an LP store count too. Used some units yourself? Select the purchase, click **Edit...** and set **Units used**. **Show sold** also lists what you have sold or used up. The sales tax and the broker fee are those of the character who made the purchase, worked out as for the **Net** columns of **Offers**: from its Accounting and Broker Relations skills and its standings with the Caldari State and the Caldari Navy (skills Isolated Tech has not read yet count as level IV).
 
 **LP per Day** is a calendar of the last year, one square per day, like the contributions chart on GitHub. The darker the square, the more LP your characters earned that day.
 
 - Pick a **Character:** and a **Corporation:** to see only theirs.
 - Hover a day to see its LP, where it came from and what it is worth at your ISK/LP target. Click it to list it under the calendar.
 - The line under the calendar adds up the last 7 and 30 days and shows your best day.
-- EVE only shows how much LP you have, not when you earned it, and it renews that number once an hour. EVE Farm reads it as soon as EVE has new data, counts what went up since the read before, and puts it at the time EVE's data is from. Reading more often wouldn't bring anything new, so **Update** doesn't read it again before EVE renews it either. The line under the summary says how fresh your LP is and when the next read is; hover **Your LP** in **Offers** to see the same.
-- LP you earned while EVE Farm was closed shows on the day it reads it next, with a mark in the corner of the square, and the hover tip says since when. LP you spend between two reads isn't seen.
-- Squares with only an outline are days before EVE Farm started saving your LP.
+- EVE only shows how much LP you have, not when you earned it, and it renews that number once an hour. Isolated Tech reads it as soon as EVE has new data, counts what went up since the read before, and puts it at the time EVE's data is from. Reading more often wouldn't bring anything new, so **Update** doesn't read it again before EVE renews it either. The line under the summary says how fresh your LP is and when the next read is; hover **Your LP** in **Offers** to see the same.
+- LP you earned while Isolated Tech was closed shows on the day it reads it next, with a mark in the corner of the square, and the hover tip says since when. LP you spend between two reads isn't seen.
+- Squares with only an outline are days before Isolated Tech started saving your LP.
 
-**Report** adds up the LP you earned and the ISK your missions brought in over a day, a week, a month, 3 or 6 months, a year or all the time EVE Farm has data for.
+**Report** adds up the LP you earned and the ISK your missions brought in over a day, a week, a month, 3 or 6 months, a year or all the time Isolated Tech has data for.
 
 - Pick **Day**, **Week**, **Month**, **3 Months**, **6 Months** or **Year**, then use the arrows on each side of the dates to go to the one before or after. **Today** goes back to the one you are in. Weeks start on the first day of the week of your computer's settings, as in **LP per Day**. **3 Months** are the quarters of the year (January to March, April to June, and so on), **6 Months** its halves (January to June and July to December).
-- **All Time** adds up everything, from the first day EVE Farm has ISK or LP for to today.
+- **All Time** adds up everything, from the first day Isolated Tech has ISK or LP for to today.
 - Pick a **Character:** to see only theirs.
 - The first card shows the total: **ISK and LP together**, or **ISK from missions** when you have no ISK/LP target. Under it are the missions you completed and what one brought in on average. A mission that pays only a time bonus counts too. The two cards below split the total into ISK and LP.
 - **ISK from missions** is the mission rewards, the time bonuses and the bounties of the NPCs you killed in missions, after corporation tax:
@@ -288,20 +299,20 @@ Your market sales come from **Update**: each sale of the item by any of your cha
   - **Other bounties near a turn-in**: other NPCs, such as those of level 5 missions, when EVE paid their bounty up to 30 minutes after or an hour before a mission turn-in of the same character. EVE pays bounties every 20 minutes, so the last kills of a mission are often paid just after you turn it in.
   - **Not counted: other bounties** are bounties far from any turn-in, such as ratting. They are shown, but not added to the mission ISK.
 - **LP earned** is the LP your characters earned with each corporation, counted as in **LP per Day**. **Worth at** values it at your **Set ISK/LP Target...**, and **ISK and LP together** adds it to the mission ISK.
-- **By day** lists each day of the report, and **By agent** below it each agent you ran missions for. For **3 Months** the days are added up **By week**, and for **6 Months**, **Year** and **All Time** **By month**; **Save Report...** still lists every day. Drag the bar between them to make one taller; EVE Farm remembers where you leave it. A bounty counts for the agent of the turn-in closest to it; mission NPC bounties far from any turn-in are listed as **No turn-in nearby**.
-- **By agent** shows each agent's portrait, and the corporation and faction they work for with their logos. Click an agent, a corporation or a faction to see it in **Standings**: the faction or corporation is picked on the left, and an agent on the right, under their corporation. With **All characters**, it shows the character with the best standing. The corporation and faction come from the agent list of **Standings > Agents**, which EVE Farm downloads by itself the first time it needs it.
+- **By day** lists each day of the report, and **By agent** below it each agent you ran missions for. For **3 Months** the days are added up **By week**, and for **6 Months**, **Year** and **All Time** **By month**; **Save Report...** still lists every day. Drag the bar between them to make one taller; Isolated Tech remembers where you leave it. A bounty counts for the agent of the turn-in closest to it; mission NPC bounties far from any turn-in are listed as **No turn-in nearby**.
+- **By agent** shows each agent's portrait, and the corporation and faction they work for with their logos. Click an agent, a corporation or a faction to see it in **Standings**: the faction or corporation is picked on the left, and an agent on the right, under their corporation. With **All characters**, it shows the character with the best standing. The corporation and faction come from the agent list of **Standings > Agents**, which Isolated Tech downloads by itself the first time it needs it.
 - **Save Report...** saves the report as a text file.
-- The ISK comes from your wallet journal, so run **Update** with **Journal** ticked first. EVE shows only the last 30 days of the journal, and EVE Farm keeps it from then on. LP is counted only since EVE Farm started saving it. A note under the cards, and in **Save Report...**, says when that was.
+- The ISK comes from your wallet journal, so run **Update** with **Journal** ticked first. EVE shows only the last 30 days of the journal, and Isolated Tech keeps it from then on. LP is counted only since Isolated Tech started saving it. A note under the cards, and in **Save Report...**, says when that was.
 
 ### NPC Kills
 
-Everything EVE Farm learns from your Gamelogs: the combat logs EVE writes on your computer. It finds them by itself; if not, set the folder in **Options > Settings...**. New kills show up within 10 minutes.
+Everything Isolated Tech learns from your Gamelogs: the combat logs EVE writes on your computer. It finds them by itself; if not, set the folder in **Options > Settings...**. New kills show up within 10 minutes.
 
 It has three pages.
 
 **All Kills** counts your kills by date, faction, ship type and system.
 
-- Filter by date (**Quick Date** or **From**), characters (**All Profiles** or the **Characters** list), **Faction**, **Ship Types** and **System**.
+- Choose the dates (**Quick Date**, or **From** and **To** and then **Show**), the characters (**All Profiles** or the **Characters** list), **Faction**, **System** and **Ship Types**.
 - **Export PDF...** saves a kills report with the totals, active days, and the kills per ship type, system and date.
 
 **Officers** lists every officer NPC your characters met in asteroid belts.
@@ -309,12 +320,12 @@ It has three pages.
 - Each row shows when and where it was seen, which characters fought it, whether it was killed, the escort kills and the officer bounty.
 - **Journal** shows whether the bounty was confirmed by your wallet journal. Run **Update > Journal** within 30 days of the kill, or EVE's journal will no longer show it.
 - Select an officer to see its whole spawn, the belt it was in, and your notes.
-- **Drops** records what it dropped. Click **Add...**, search for the item, set the quantity and check the price; EVE Farm suggests the market price, and you can type the price you actually sold it for.
+- **Drops** records what it dropped. Click **Add...**, search for the item, set the quantity and check the price; Isolated Tech suggests the market price, and you can type the price you actually sold it for.
 - **Scan Gamelogs** checks the logs right away instead of waiting. The first scan also downloads EVE's NPC list, which needs the internet.
 
 **Spawns** groups the NPCs you fought into spawns: when and where, how long the fight took, how many NPCs were killed, the bounty and which characters fought them. Select a spawn to see each NPC with the damage dealt and taken. **Save as .txt...** saves the spawns shown in the list to a text file, each with its NPCs; use the filter to choose which spawns go in.
 
-Every 1,000 NPCs your characters kill in asteroid belts, EVE Farm shows a notification.
+Every 1,000 NPCs your characters kill in asteroid belts, Isolated Tech shows a notification.
 
 ### Abyss
 
@@ -326,23 +337,23 @@ Tracks your Abyssal Deadspace runs with a timer that starts and stops by itself,
 2. Set the **Filament:** (tier and weather) and the **Fleet:** (1 Cruiser, 2 Destroyers or 3 Frigates). These are remembered.
 3. Click **Start Tracking**, then take the filament in EVE.
 
-EVE Farm checks where the character is every 10 seconds. When it enters the Abyss the timer starts; when it leaves, the run is saved with its time and ship. If the character comes back in a capsule, the run is saved as lost. The fleet is set from the ship you fly when EVE Farm recognizes its class. Click **Stop Tracking** when you are done.
+Isolated Tech checks where the character is every 10 seconds. When it enters the Abyss the timer starts; when it leaves, the run is saved with its time and ship. If the character comes back in a capsule, the run is saved as lost. The fleet is set from the ship you fly when Isolated Tech recognizes its class. Click **Stop Tracking** when you are done.
 
 **Counting the loot**
 
-EVE Farm counts loot from what you copy in EVE. In EVE, open your cargo hold, press Ctrl+A, then Ctrl+C.
+Isolated Tech counts loot from what you copy in EVE. In EVE, open your cargo hold, press Ctrl+A, then Ctrl+C.
 
-- Before the run, copy your cargo. EVE Farm takes it as the **cargo before** the next run. **Paste Cargo Before** uses what is on the clipboard if you copied it earlier.
-- After the run, copy your cargo again. EVE Farm takes it as the **cargo after**, and the difference is the loot. It is priced and saved with the run.
+- Before the run, copy your cargo. Isolated Tech takes it as the **cargo before** the next run. **Paste Cargo Before** uses what is on the clipboard if you copied it earlier.
+- After the run, copy your cargo again. Isolated Tech takes it as the **cargo after**, and the difference is the loot. It is priced and saved with the run.
 - **Open the run window after each run** opens the run so you can check the loot.
 - In the run window, right-click an item that isn't loot (your own ammo, for example) and choose **Always Ignore**. **Ignored Items...** lists those items, and **Stop Ignoring** brings one back.
 
-While tracking, EVE Farm reads the clipboard every second, but only a list of EVE items is used. Anything else is ignored and never saved.
+While tracking, Isolated Tech reads the clipboard every second, but only a list of EVE items is used. Anything else is ignored and never saved.
 
 **Runs and statistics**
 
 - The runs table shows each run: start, time, tier, weather, fleet, ship, result, loot, filament cost, profit, ISK per hour and notes.
-- **Add Run...** adds a run by hand. **Edit...** changes one, for example to paste the cargo, fix the time or add notes. **Delete** removes it.
+- **Add Run...** adds a run by hand. **Edit...**, or a double-click on a run, opens it to change it, for example to paste the cargo, fix the time or add notes. **Delete** removes it.
 - The filament cost counts one filament per ship in the fleet, at the market price.
 - **Statistics** sums up your runs: runs, ships lost, loot, filaments, profit, average profit, average time and ISK per hour. **Group by:** groups them by Tier, Filament or Fleet.
 
@@ -353,26 +364,73 @@ It reads your characters' Gamelogs and speaks with Windows' own voice. On Linux 
 - **Say who gets aggro** says a character's name as soon as NPCs start shooting at it.
 - **Volume** sets how loud it is.
 
+### Map
+
+All of New Eden on one map: who holds each system, where ships are being lost, where your assets and your characters are, and the way from one system to another. The first time you open the tab, Isolated Tech downloads the systems, the stargates and the NPC stations with their services (about 5 MB, refreshed once a month). After that the map opens at once, even without internet.
+
+**Finding your way**
+
+- Drag the map to move it, and turn the mouse wheel to zoom in where the pointer is; a double-click on an empty place zooms in there too. The buttons in the corner zoom in, zoom out and show the whole map. After a click on the map, the arrow keys, **+**, **-** and **Home** do the same.
+- Type a system, a constellation or a region in the search field and press Enter, or pick it from the list. The map flies there.
+- The two arrows before the search field take you back to where you were on the map, and forward again, with the system, the region or the route you had open there. **Alt+Left** and **Alt+Right**, or the side buttons of the mouse, do the same. If you closed a system by mistake, going back opens it again.
+- Point at a system to see what Isolated Tech knows about it and where its stargates lead. Click it, and the map zooms in on it and opens it in the **System** tab on the right. A click on an empty place closes it.
+- Right-click a system to plan a route from it or to it, to avoid it on routes, to copy its name, or to open it on zKillboard or Dotlan.
+
+Wormhole systems aren't on the map, because no stargate leads to them.
+
+**Show:** chooses what the colors mean:
+
+- **Security**: the security status of each system;
+- **Sovereignty**: the alliance or faction that holds each system;
+- **Ship jumps**, **Ship and pod kills** and **NPC kills**: what happened in each system in the last hour. The larger the dot and the stronger its color, the more of it. EVE counts these once an hour and doesn't show older ones; the line under the map says until when they count;
+- **Incursions**: the systems under a Sansha incursion, with its influence and its staging system;
+- **Faction warfare**: who occupies each system and how contested it is;
+- **My assets**: what your characters and your corporations own in each system, as in **Values > Assets**;
+- **My NPC kills**: the NPCs your characters killed in each system, as in **NPC Kills**.
+
+The line under the name of a region is its total, or who holds most of it. The **Ranking** tab on the right lists the systems, holders or regions with the most; click one to fly there.
+
+To make the tabs on the right wider, drag the edge between them and the map. Isolated Tech remembers how wide you leave them.
+
+**My characters** puts the portraits of your characters on the map. While it is ticked and the map is open, Isolated Tech asks EVE once a minute where they are. It is off until you tick it.
+
+**System** shows the system you clicked: who holds it and when it can be attacked, what happened there in the last hour, what you own there, its stargates and its NPC stations. **Jump range** puts a ring around the systems a capital ship can jump to from there with Jump Drive Calibration V: 6 light-years for a Supercarrier or a Titan, 7 for a Carrier, a Dreadnought or a Force Auxiliary, 8 for a Black Ops or a Lancer Dreadnought and 10 for a Jump Freighter or a Rorqual. High-sec, Pochven and Zarzakh are left out, because no cynosural field can be lit there. The colors stay those you chose under **Show:**. While the rings are on, a button above the map says from which system; click it to turn them off.
+
+The **NPC stations** of the system are at the end of the **System** tab, in the order of its planets and moons. Each has its picture, the planet or the moon it is at and how many agents it has. Click a station to open it, and click it again to close it:
+
+- the corporation and the faction it belongs to, and what your assets there are worth;
+- its services, such as the repair shop, the clone bay, the market, manufacturing or the LP store;
+- its agents, each with their portrait, division, kind of missions and level, and whether they are a locator agent.
+
+Point at a station to read its full name, and right-click a station or an agent to copy the name. Double-click an agent to see them in **Standings > Agents**. To go the other way, from an agent to their station, click the pin before the station there.
+
+**Route** finds the way between two systems through the stargates:
+
+- Type **From:** and **To:**, or click **Route From** and **Route To** on a system. **Shorter**, **Safer** and **Less secure** choose the way like the autopilot in EVE does.
+- Each step shows the security of the system or, in red, how many ships were lost there in the last hour. Click a step to fly there.
+- **Avoid on Routes**, on a system or in its right-click menu, keeps it out of every route. The **Avoid** button above the map shows how many systems you avoid and opens their list: type a system to add it, click one to fly there, click its **×** to allow it again, or **Avoid Nothing** to allow them all.
+- A route can start or end in Zarzakh but never goes through it, because EVE doesn't let you leave through another stargate right after you arrive.
+
 ### Industry
 
 What you build and mine: the **Calculator**, **What to Build** with the blueprints you have, your industry **Jobs**, your **Blueprints** and your **Mining**.
 
 #### Calculator
 
-Works out what it costs to build an item and what you make selling it. The first time you open the tab, EVE Farm downloads EVE's blueprint and solar system data (about 27 MB, refreshed once a month). If a refresh fails, it keeps using the data it has and says from when that is.
+Works out what it costs to build an item and what you make selling it. The first time you open the tab, Isolated Tech downloads EVE's blueprint and solar system data (about 27 MB, refreshed once a month). If a refresh fails, it keeps using the data it has and says from when that is.
 
 1. Click **Choose...** and search for what you want to build, for example `Jaguar`.
-2. Pick the **Character:** whose skills build and invent it (your **Industry** character from **Characters** at first), the number of **Runs:**, and the blueprint's **ME:** and **TE:**. When your characters or your corporations have the blueprint, EVE Farm fills in the ME and TE of the best one (the highest ME, then TE, an original before a copy) and names it under **Runs**, such as `Isolated Tech [ISOTE]: original, ME 10, TE 20`; you can still change them. If you have a copy of an item you would otherwise invent, the note under the settings says so: clear **Include invention** to build from it. The blueprints are those of the last **Update > Blueprints** and **Corporation**.
-3. Type the **System:** you build in. As you type, EVE Farm suggests matching systems with their security and region; pick one with the arrow keys and Enter, or click it. EVE Farm then shows the system's security and its manufacturing cost index, refreshed every hour.
+2. Pick the **Character:** whose skills build and invent it (your **Industry** character from **Characters** at first), the number of **Runs:**, and the blueprint's **ME:** and **TE:**. When your characters or your corporations have the blueprint, Isolated Tech fills in the ME and TE of the best one (the highest ME, then TE, an original before a copy) and names it under **Runs**, such as `Isolated Tech [ISOTE]: original, ME 10, TE 20`; you can still change them. If you have a copy of an item you would otherwise invent, the note under the settings says so: clear **Include invention** to build from it. The blueprints are those of the last **Update > Blueprints** and **Corporation**.
+3. Type the **System:** you build in. As you type, Isolated Tech suggests matching systems with their security and region; pick one with the arrow keys and Enter, or click it. Isolated Tech then shows the system's security and its manufacturing cost index, refreshed every hour.
 4. Choose where you build: an NPC station, or a Raitaru, Azbel or Sotiyo, and the structure's **Facility tax %**. Click **Rigs** to fit up to three rigs, as in the game: M-Set rigs in a Raitaru, L-Set in an Azbel and XL-Set in a Sotiyo, such as Basic Small Ship ME II, Advanced Component TE I, Equipment Efficiency II or the Thukker rigs. Under each rig you see what it takes off the materials and the time in your system and which items it covers. A rig counts only for those items, the components you build in the chain too, and you can't fit two of a kind, such as the T1 and the T2. The bonus grows 1.9 times in low-sec and 2.1 times in null-sec and wormholes, as in the game. The button then says how many rigs are fitted and how many of them count for the item, such as `3 fitted, 2 used`; hover it for their names. Each structure keeps its own rigs. **Reactions in** chooses the Athanor or Tatara that runs the reactions when you build the chain from them, with its reactor rigs: Composite, Hybrid or Biochemical Reactor ME and TE in an Athanor, Reactor Efficiency in a Tatara, which also takes 25% off the reaction time. Reactor rigs count 1.1 times in null-sec.
-5. **Selling** names your selling character from **Characters**, whose fees count. The **Sales tax** comes from its Accounting skill: 7.5% less 11% for each level. The **Broker fee %** is its fee in Jita 4-4: 3% less 0.3% for each level of Broker Relations, less 0.03% for each point of standing with the Caldari State and 0.02% for each point with the Caldari Navy. If you sell somewhere else, type your fee, for example in a player structure the owner's fee plus 0.5%; EVE Farm keeps it, and the arrows button next to the character's name goes back to its fee in Jita.
+5. **Selling** names your selling character from **Characters**, whose fees count. The **Sales tax** comes from its Accounting skill: 7.5% less 11% for each level. The **Broker fee %** is its fee in Jita 4-4: 3% less 0.3% for each level of Broker Relations, less 0.03% for each point of standing with the Caldari State and 0.02% for each point with the Caldari Navy. If you sell somewhere else, type your fee, for example in a player structure the owner's fee plus 0.5%; Isolated Tech keeps it, and the arrows button next to the character's name goes back to its fee in Jita.
 
 The **Materials** tab lists what the job uses, with the price you pay for each and whether you build it or buy it. The **Result** at the top right shows, in groups, what the product sells for and the sales tax and broker fee; the materials, the job fees, the invention, the total cost and **To spend** (the ISK you still pay out: what is left to buy, the job fees and the invention); the profit and the ISK per hour; and the build time. When the window is wide enough, it shows them in two columns: what the item sells for and costs on the left, and To spend, the profit and the times on the right. Hover a line for more, such as the price per unit, the chance of invention or what the surplus is worth.
 
 **Building components.** The **Components:** setting decides what you make yourself:
 
 - **Buy all**: every component is bought;
-- **Build when cheaper** (the default): EVE Farm works out what each component would cost you to make, all the way down: Tech II components from their blueprints, advanced materials from reactions, fuel blocks from their blueprints. Whatever costs less to make than to buy is built; the rest is bought;
+- **Build when cheaper** (the default): Isolated Tech works out what each component would cost you to make, all the way down: Tech II components from their blueprints, advanced materials from reactions, fuel blocks from their blueprints. Whatever costs less to make than to buy is built; the rest is bought;
 - **Build all from reactions**: the whole chain is built, from the fuel blocks and the reactions to the finished item, even where buying would cost less. Only the raw materials are bought, such as moon materials, gas, ice products and planetary materials.
 
 The **Build or buy** tab lists every item you could make with its market price, build cost and job time; **More profitable** says whether building or buying it costs you less, and **Saving** how much you save that way; tick or clear **Build** to decide yourself. Set the ME and TE of your component blueprints above the table (reactions have none). Reactions run in a refinery and only in low-sec, null-sec or a wormhole, so in high-sec their products are bought. The **Shopping list** tab shows everything left to buy, and its **Copy for Multibuy** button copies it to paste into Multibuy in EVE.
@@ -383,9 +441,9 @@ The **Build or buy** tab lists every item you could make with its market price, 
 - **In the build system**: only items in the system typed in **System:** count;
 - **Anywhere**: items anywhere count.
 
-The items of all your characters count, in hangars, containers and cargo holds; fitted modules and assembled items don't. What you have is taken first at every step of the chain: the **Shopping list** shows **Needed**, **In Stock** and **To Buy**, the **Build or buy** and **Chain** tabs show what comes from stock, and an item you have enough of needs no job at all, so a surplus you kept from an earlier build is used up first. **To spend** in the Result drops by what you have; it can be higher than the total cost when you keep a surplus, as you pay for whole runs now and use the rest later. The total cost and the profit stay the same, as the items you have are worth their market price too. Run **Update > Update...** for **Assets** after buying or moving items, so EVE Farm sees them.
+The items of all your characters count, in hangars, containers and cargo holds; fitted modules and assembled items don't. What you have is taken first at every step of the chain: the **Shopping list** shows **Needed**, **In Stock** and **To Buy**, the **Build or buy** and **Chain** tabs show what comes from stock, and an item you have enough of needs no job at all, so a surplus you kept from an earlier build is used up first. **To spend** in the Result drops by what you have; it can be higher than the total cost when you keep a surplus, as you pay for whole runs now and use the rest later. The total cost and the profit stay the same, as the items you have are worth their market price too. Run **Update > Update...** for **Assets** after buying or moving items, so Isolated Tech sees them.
 
-**The production chain.** The **Chain** tab shows the order to build in, from the raw materials to the finished item. Step 1 is buying the Shopping list. Each next step lists its jobs, for a ship for example the fuel blocks, the simple reactions, the complex reactions, the components and last the ship itself, with the runs, what the job makes, what the chain needs and the job time. Click the arrow next to a job, or double-click it, to see what it uses in the rows under it: how many, and where each comes from, **Step 2** and so on when another job makes it, **Bought** when it is on the Shopping list and **In stock** when your assets cover it. **Expand all** and **Collapse all** open or close every job. The jobs keep the order to build in, so the table doesn't sort by its columns; the **Uses** column, with everything a job uses on one line, can be turned on from the column menu. The jobs of one step run side by side on the character's manufacturing and reaction lines, and the step takes as long as its slowest job. What the whole chain needs of one item is made in one job, so a fuel block used by five reactions is built once. To see the whole chain from the reactions, choose **Build all from reactions**. The time of all the steps before the final build is shown as **Component time** and counts in the ISK per hour.
+**The production chain.** The **Chain** tab shows the order to build in, from the raw materials to the finished item. Step 1 is buying the Shopping list. Each next step lists its jobs, for a ship for example the fuel blocks, the simple reactions, the complex reactions, the components and last the ship itself, with the runs, what the job makes, what the chain needs and the job time. Click a job to see what it uses in the rows under it: how many, and where each comes from, **Step 2** and so on when another job makes it, **Bought** when it is on the Shopping list and **In stock** when your assets cover it. Click it again, or press Space, to close it. **Expand all** and **Collapse all** open or close every job. The jobs keep the order to build in, so the table doesn't sort by its columns; the **Uses** column, with everything a job uses on one line, can be turned on from the column menu. The jobs of one step run side by side on the character's manufacturing and reaction lines, and the step takes as long as its slowest job. What the whole chain needs of one item is made in one job, so a fuel block used by five reactions is built once. To see the whole chain from the reactions, choose **Build all from reactions**. The time of all the steps before the final build is shown as **Component time** and counts in the ISK per hour.
 
 **Surplus.** A job makes whole runs, so it often makes more than you need: a reaction makes 100 or more units per run, and a chain may need only a few of them. The **Surplus** column shows what is left over, and the **Surplus** setting above the Build or buy table decides how it counts:
 
@@ -409,7 +467,7 @@ The numbers follow EVE's rules:
 
 **Tech III items.** Strategic cruisers, tactical destroyers and their subsystems are invented from Sleeper relics instead of a Tech I copy. With **Include invention** ticked, the **Invention** tab compares each relic (Intact, Malfunctioning and Wrecked) without a decryptor and with each decryptor; **Invented With** names both. An Intact relic has the best chance and gives the most runs, but costs the most. The relic is used up on every try, so its price is part of the invention cost, with the datacores and the invention job fee; there is no copying fee. The chance uses the same formula, with Sleeper Encryption Methods as the encryption skill.
 
-**Where to sell.** The **Markets** tab shows what the item sells for in the five trade hubs: Jita 4-4, Amarr VIII (Oris), Dodixie IX-20, Hek VIII-12 and Rens VI-8. EVE Farm reads their orders from EVE when you open the tab, and again after 5 minutes. For each hub you see how many jumps it is from the system you build in, the lowest sell order and how many are listed in the hub's station, the highest buy order you can sell to there and, as **Sellable Now**, how many its buy orders take for no less than 90% of that price (lowball orders at a few ISK don't count), and about how many are bought from sell orders each day in its region. Two profits follow, both after the total cost: **Sell Order Profit** lists everything you build at the lowest sell order and pays the broker fee and the sales tax; **Buy Order Profit** sells it all to the buy orders right away, the best price first, and pays only the sales tax. It stays empty when the buy orders can't take everything. The line above the table names the hub and the way of selling that pay most, how much more that is than in Jita, and whether fewer sell there a day than you build. That hub is in bold. Every hub uses your selling character's sales tax and its broker fee in that hub, which drops with its standing with the faction and the corporation that own the station: the Caldari State and the Caldari Navy in Jita, the Amarr Empire and the Emperor Family in Amarr, the Gallente Federation and the Federation Navy in Dodixie, the Minmatar Republic and Boundless Creation in Hek, the Minmatar Republic and the Brutor Tribe in Rens. A broker fee you typed in Selling doesn't count here. Moving the items there is up to you, so the jumps are only shown.
+**Where to sell.** The **Markets** tab shows what the item sells for in the five trade hubs: Jita 4-4, Amarr VIII (Oris), Dodixie IX-20, Hek VIII-12 and Rens VI-8. Isolated Tech reads their orders from EVE when you open the tab, and again after 5 minutes. For each hub you see how many jumps it is from the system you build in, the lowest sell order and how many are listed in the hub's station, the highest buy order you can sell to there and, as **Sellable Now**, how many its buy orders take for no less than 90% of that price (lowball orders at a few ISK don't count), and about how many are bought from sell orders each day in its region. Two profits follow, both after the total cost: **Sell Order Profit** lists everything you build at the lowest sell order and pays the broker fee and the sales tax; **Buy Order Profit** sells it all to the buy orders right away, the best price first, and pays only the sales tax. It stays empty when the buy orders can't take everything. The line above the table names the hub and the way of selling that pay most, how much more that is than in Jita, and whether fewer sell there a day than you build. That hub is in bold. Every hub uses your selling character's sales tax and its broker fee in that hub, which drops with its standing with the faction and the corporation that own the station: the Caldari State and the Caldari Navy in Jita, the Amarr Empire and the Emperor Family in Amarr, the Gallente Federation and the Federation Navy in Dodixie, the Minmatar Republic and Boundless Creation in Hek, the Minmatar Republic and the Brutor Tribe in Rens. A broker fee you typed in Selling doesn't count here. Moving the items there is up to you, so the jumps are only shown.
 
 If the character's skills aren't saved yet, they count as level IV; run **Update > Skills** for the real ones. If the character lacks a skill needed to build or invent the item, a note under the settings says so.
 
@@ -417,13 +475,13 @@ If the character's skills aren't saved yet, they count as level IV; run **Update
 
 Ranks blueprints by what they earn, so you can see what is worth building: the ones your characters and your corporations have, or every blueprint in EVE. Each kind of blueprint is ranked once, for one run.
 
-The choices at the top decide what you see, and EVE Farm keeps them:
+The choices at the top decide what you see, and Isolated Tech keeps them:
 
 - **Blueprints**: **Yours and your corporations'** ranks what you have, with the best one of each kind (the highest ME, then TE, an original before a copy). **All in EVE** ranks every blueprint that makes an item, about 4,000. A blueprint you don't have counts as a Tech I original researched to ME 10 and TE 20, as a Tech II or Tech III copy invented with the most profitable decryptor (and relic), or, for faction, storyline and other items, as a copy whose own price isn't counted, since those copies come from LP stores, missions and loot.
 - **Tech**: tick **T1**, **T2**, **T3**, **Faction**, **Storyline** or **Other** (officer, deadspace and similar items) to show them.
 - **Category**: one category of products, such as **Ship**, **Module** or **Charge**, or all of them.
 
-The first time you open the page, and the first time you choose **All in EVE**, EVE Farm works out the blueprints with the **Calculator**'s settings: its character, system, structure, rigs, facility tax, **Components** and **Surplus**, and the fees of your selling character. Your blueprints take a few seconds, all of EVE's about a minute; a bar shows how far it is. **Tech** and **Category** only filter what was worked out, so they change the list at once. **Rank Again** works the blueprints out again, for example after you change the Calculator's settings, run **Update > Blueprints** or want today's prices. The line at the top says when the ranking was made and with which settings.
+The first time you open the page, and the first time you choose **All in EVE**, Isolated Tech works out the blueprints with the **Calculator**'s settings: its character, system, structure, rigs, facility tax, **Components** and **Surplus**, and the fees of your selling character. Your blueprints take a few seconds, all of EVE's about a minute; a bar shows how far it is. **Tech** and **Category** only filter what was worked out, so they change the list at once. **Rank Again** works the blueprints out again, for example after you change the Calculator's settings, run **Update > Blueprints** or want today's prices. The line at the top says when the ranking was made and with which settings.
 
 For each blueprint you see the product, its tech and group, who has the blueprint, which blueprint the numbers count with (the **Original** or a copy and the runs it has left, or **Researched original**, **Invented** or **Copy, price not counted** for one you don't have), its ME and TE, how many one run makes, the **Cost** and **Profit** of one run, the **All Runs Profit** of a copy you have, the **Margin** (the profit as a share of the cost), the **ISK/h** with the components' time included, the **Time** of one run, and how many are **Sold per Day** in The Forge, read for the 200 most profitable ones shown. **Skills** says **Missing** when the Calculator's character lacks a skill to build it. What that character can build comes first, the most ISK per hour at the top; click a column to sort by it, and search or filter as in any table. Reaction formulas aren't ranked.
 
@@ -439,7 +497,7 @@ Your corporations' jobs are listed too, when a character with **Factory Manager*
 
 Your blueprints and your corporations' in one list: owner, blueprint, **Original** or **Copy**, ME, TE, the runs a copy has left, how many sit in one stack, location, container and where it sits, such as the hangar. **Owner** shows the character's portrait or the corporation's logo.
 
-- Run **Update > Blueprints** for your characters' blueprints. Characters added before EVE Farm read blueprints must be added again (**File > Characters... > Add Character...**); until then their update says so. Tick **Also read the corporation** again for the characters that had it, or their corporation's data stops.
+- Run **Update > Blueprints** for your characters' blueprints. Characters added before Isolated Tech read blueprints must be added again (**File > Characters... > Add Character...**); until then their update says so. Tick **Also read the corporation** again for the characters that had it, or their corporation's data stops.
 - Run **Update > Corporation** for your corporations' blueprints. EVE only gives them to a **Director** added with **Also read the corporation**.
 
 #### Mining
@@ -451,7 +509,7 @@ Everything your characters mined, kept for as long as you keep the app (EVE only
 - **Value:** chooses how the ore is valued: at the ore price, at the compressed ore price, or as the refined minerals. For refined minerals, set your **Refining yield (%)**; **Refined Into** then shows the minerals each row gives, and hovering it shows what each one is worth.
 - **Statistics** shows the totals for what's in the table: volume, value, days mined and ISK per day. **Group by:** splits them by day, character, ore, kind or system, with each group's share of the total, and grouped by ore also shows the quantity. Valued as refined minerals, **Group by: Material** shows how much of each mineral your mining gives; what can't be refined, like gas or mission ore, is listed as it is.
 
-A character added before EVE Farm 1.0.14 must be added again (**File > Characters... > Add Character...**) so EVE Farm may read its mining ledger.
+A character added before version 1.0.14 must be added again (**File > Characters... > Add Character...**) so Isolated Tech may read its mining ledger.
 
 ### Standings
 
@@ -461,26 +519,27 @@ Who you can work for: your **Standings** and the list of all **Agents**.
 
 Your characters' standings with EVE's factions, NPC corporations and agents. Run **Update > Standings** to fill it.
 
-The tab has two sides. Drag the bar between them to make one wider; EVE Farm remembers where you leave it.
+The tab has two sides. Drag the bar between them to make one wider; Isolated Tech remembers where you leave it.
 
 - **Factions and corporations** (left): each faction, best standing first, with its corporations just below it, indented. Corporations whose faction you have no standing with come after, then those whose faction isn't known. Each has its logo.
-- **Agents** (right): each agent with their portrait, standing, corporation, level, division and system. The corporation and faction show their logos.
+- **Agents** (right): each agent with their portrait, standing, corporation, level, division and system. The corporation and faction show their logos. Click the pin before the system, or double-click the agent, to see their station on the **Map**.
 - Click a faction on the left to see only its agents on the right, or a corporation to see only that corporation's agents, for the same character. **Show All Agents**, Esc, or a click below the rows shows every agent again.
 - A click on an agent, a corporation or a faction in **LP Store > Report** opens this page with it selected.
 - Positive standings are blue, negative ones red.
 - Each side has its own filters and columns. Click a column header to sort another way; the grouping on the left comes back when the tab is opened again.
 
-The corporation, faction, level, division and system of an agent, and the faction of a corporation, come from the agent list of **Standings > Agents**. EVE Farm downloads it by itself the first time you open **Standings** or **LP Store > Report** without it, and fills these in when it is done.
+The corporation, faction, level, division and system of an agent, and the faction of a corporation, come from the agent list of **Standings > Agents**. Isolated Tech downloads it by itself the first time you open **Standings** or **LP Store > Report** without it, and fills these in when it is done.
 
 EVE's API gives the standing without the bonus from the Connections, Diplomacy and Criminal Connections skills, so it can differ a little from the value the game shows with your skills applied.
 
-A character added before EVE Farm 1.0.16 must be added again (**File > Characters... > Add Character...**) so EVE Farm may read its standings.
+A character added before version 1.0.16 must be added again (**File > Characters... > Add Character...**) so Isolated Tech may read its standings.
 
 #### Agents
 
 A searchable list of all of EVE's NPC agents: name, corporation, faction, division, level, type, whether it is a locator agent, and its station, system, constellation, region and security status. Each agent shows their portrait, and their corporation and faction their logos; the pictures load as the rows come into view.
 
-- EVE Farm downloads the list by itself the first time **Standings** or **LP Store > Report** needs it. It changes rarely; click **Refresh Agent Data...** to download it again.
+- Click the pin before the station of an agent to open the **Map** at that system, with the station open and the agent marked in it. A double-click on the agent, or **Show on Map** for the selected one, does the same. On the map, a double-click on an agent brings you back here.
+- Isolated Tech downloads the list by itself the first time **Standings**, **LP Store > Report** or the **Map** needs it. It changes rarely; click **Refresh Agent Data...** to download it again.
 - System, constellation and region names have a zKillboard icon. Click it to see the recent kills there, so you can judge how dangerous the area is.
 
 ### Skills
@@ -491,25 +550,25 @@ Run **Update > Skills** first. The first time, it also downloads the list of EVE
 
 **At the top** you see the character's attributes, total and unallocated skill points, and when the next attribute remap is available. The attributes are the ones EVE reports, with implants and any active cerebral accelerator.
 
-**Cerebral accelerators.** EVE Farm works out from the attributes how much an active accelerator adds, recognizes which accelerator gives that bonus, and how long it lasts with your Biology skill. EVE doesn't say when it was injected, so EVE Farm counts from the first time it sees it; skills are read every time EVE Farm starts, so start it soon after you inject one. The end date is shown next to the skill points, marked "about" while it is an estimate. Click **Accelerator...** to type the time left that EVE shows when you hover the booster icon under Active Boosters (for example `505:31:31`, hours:minutes:seconds), a time like `6d 4h`, or the end date. Training times use the accelerator until it ends and the normal speed after that, splitting a level that is in training when it runs out.
+**Cerebral accelerators.** Isolated Tech works out from the attributes how much an active accelerator adds, recognizes which accelerator gives that bonus, and how long it lasts with your Biology skill. EVE doesn't say when it was injected, so Isolated Tech counts from the first time it sees it; skills are read every time Isolated Tech starts, so start it soon after you inject one. The end date is shown next to the skill points, marked "about" while it is an estimate. Click **Accelerator...** to type the time left that EVE shows when you hover the booster icon under Active Boosters (for example `505:31:31`, hours:minutes:seconds), a time like `6d 4h`, or the end date. Training times use the accelerator until it ends and the normal speed after that, splitting a level that is in training when it runs out.
 
 **Plans** (left): **New...**, **Rename...**, **Copy...** and **Delete**. A character can have as many plans as you like.
 
 **The plan** (right) lists each skill level in training order: training time, finish date, how much is already done, skill points, attributes, group and notes. **Prerequisite** marks levels added because a planned skill needs them. Below the list are the total training time, the finish date, the skill books you still have to buy with their price, and how many skill injectors would finish the plan right away, with their price.
 
-**Skill injectors.** EVE Farm counts the cheapest mix of Large and Small Skill Injectors that gives the skill points the plan still needs, after your unallocated skill points. It follows EVE's rule that an injector gives fewer skill points the more the character has: a Large Skill Injector gives 500,000 SP under 5 million, 400,000 up to 50 million, 300,000 up to 80 million and 150,000 above that, and a Small one a fifth of that. The count goes up a threshold as soon as the injected points cross it. Prices come from your price provider.
+**Skill injectors.** Isolated Tech counts the cheapest mix of Large and Small Skill Injectors that gives the skill points the plan still needs, after your unallocated skill points. It follows EVE's rule that an injector gives fewer skill points the more the character has: a Large Skill Injector gives 500,000 SP under 5 million, 400,000 up to 50 million, 300,000 up to 80 million and 150,000 above that, and a Small one a fifth of that. The count goes up a threshold as soon as the injected points cross it. Prices come from your price provider.
 
-- **Add Skills...** opens the skill browser: skills by group, with a search box, each with its description, rank, attributes and what it requires (trained, planned or missing). Click **Plan to I** ... **Plan to V**; the levels and prerequisites it needs are added for you.
-- **Remove** takes the selected levels off. Levels that need them, and prerequisites nothing else needs, go too; EVE Farm asks first.
+- **Add Skills...** opens the skill browser, with a search box and the skills by group. Each group says how many of its skills are trained; click it to open it, then click a skill to see its description, rank, attributes and what it requires (trained, planned or missing). Click **Plan to I** ... **Plan to V**; the levels and prerequisites it needs are added for you.
+- **Remove** takes the selected levels off. Levels that need them, and prerequisites nothing else needs, go too; Isolated Tech asks first.
 - **Move Up** and **Move Down** change the order. A skill can't go above something it needs.
 - **Notes...** adds a note to a level.
-- **Import...** adds skills from text: a skill list, one per line (for example `Caldari Cruiser 4` or `Caldari Cruiser IV`), or a ship fit copied from EVE. For a fit, EVE Farm adds every skill the ship, modules, charges and drones need.
+- **Import...** adds skills from text: a skill list, one per line (for example `Caldari Cruiser 4` or `Caldari Cruiser IV`), or a ship fit copied from EVE. For a fit, Isolated Tech adds every skill the ship, modules, charges and drones need.
 - **From Skill Queue** adds the skills in the character's training queue in EVE, in the same order.
 - **Copy as Text** copies the plan as a skill list, one level per line, to paste anywhere.
 
 Training times use the character's attributes as of the last update and assume an Omega clone. Levels you have trained leave the plan by themselves after the next update.
 
-A character added before EVE Farm 1.0.16 must be added again (**File > Characters... > Add Character...**) so EVE Farm may read its skill queue.
+A character added before version 1.0.16 must be added again (**File > Characters... > Add Character...**) so Isolated Tech may read its skill queue.
 
 ## Working with tables
 
@@ -517,10 +576,14 @@ Most pages show a table, and all of them work the same way.
 
 **Search and filters**
 
-- Type in the **Search** field to show only the rows that contain the text in any column. The **x** at its end clears it.
+- Type in the **Search** field to show only the rows that contain the text in any column. As you type, the rest of a name from the table appears in gray; **Tab** writes it. The **x** at its end clears the field.
 - Click **Filters** to filter by column. Each line has a tick box to turn it on or off, **And**/**Or** to combine it with the line above, the column to look in (**All** looks in every column), the condition (Contains, Equals, Not Equals, Starts With, Ends With, Greater Than, Less Than) and the value, such as `1.5b` for an amount or `2h 30m` for a time; **+** adds a line and **-** removes it. Click **Filters** again to hide the lines: the filters keep working, and the button shows how many there are, such as **Filters (2)**.
 - **Clear** removes the search and all filters. **Showing X of Y** says how many rows match.
 - **Save...** saves the search and the filters under a name; **Load...** brings them back. Saved filters belong to their page.
+
+**Pictures**
+
+- Items, characters, agents, corporations, alliances and factions show their picture before the name, and so do the stations in **Assets** and on the **Map**. Isolated Tech downloads a picture the first time it comes into view and keeps it on your computer.
 
 **Amounts**
 
@@ -532,7 +595,7 @@ Most pages show a table, and all of them work the same way.
 - Hover a column header to see what the column shows and how it is worked out. **Choose Columns...** shows the same when you hover a column in its list.
 - Click a column header to sort by it; click again to reverse. Numbers and amounts sort as numbers.
 - Drag a header to move the column. The order is remembered.
-- Drag the edge of a header to make a column wider or narrower. The widths are remembered, in every table of EVE Farm. Right-click a header and choose **Reset Column Widths** to fit the columns to what they show again.
+- Drag the edge of a header to make a column wider or narrower. The widths are remembered, in every table of Isolated Tech. Right-click a header and choose **Reset Column Widths** to fit the columns to what they show again.
 - Columns that only show an icon are as wide as the icon and can't be resized.
 - Right-click a header and choose **Choose Columns...** to show or hide columns. Some useful columns are hidden at first, such as the IDs.
 
@@ -544,7 +607,7 @@ Most pages show a table, and all of them work the same way.
 
 Open **Options > Settings...**.
 
-- **Theme:** Light, in the style of Windows 11, Dark, EVE or Adwaita, the dark look of GNOME apps such as Files. On Windows, **Windows Classic** brings back the older Windows look. Restart EVE Farm to see the new theme.
+- **Theme:** Light, in the style of Windows 11, Dark, EVE or Adwaita, the dark look of GNOME apps such as Files. On Windows, **Windows Classic** brings back the older Windows look. Restart Isolated Tech to see the new theme.
 - **Price provider:** where prices come from:
   - **CCP (ESI, global average)**: EVE's own average price across all markets;
   - **Fuzzwork (Jita 4-4 sell price)**: prices from the Jita 4-4 market;
@@ -552,7 +615,7 @@ Open **Options > Settings...**.
 - **Default price:** which price is used to value items: Sell Maximum, Sell Average, Sell Median, Sell Percentile, Sell Minimum, Midpoint, Buy Maximum, Buy Average, Buy Median, Buy Percentile or Buy Minimum. It only applies to Fuzzwork and Janice; CCP has a single average price.
 - **Gamelogs folder:** where EVE writes its Gamelogs, used by NPC Kills and the Abyss voice. Usually found by itself, also for EVE run through Steam (Proton), Lutris, Bottles, Heroic or Wine on Linux. If EVE is in more than one place, the folder EVE used last is picked; **Browse...** sets it by hand.
 - **Extra backup copy folder:** a second folder for the automatic backups, such as a cloud-synced one.
-- **Backup password** and **Repeat password:** every backup also keeps your EVE logins protected with this password, so a backup restored on another computer needs no characters added again. Leave it empty and the logins in a backup work only on this computer. Use at least 8 characters; EVE Farm can't recover a forgotten password.
+- **Backup password** and **Repeat password:** every backup also keeps your EVE logins protected with this password, so a backup restored on another computer needs no characters added again. Leave it empty and the logins in a backup work only on this computer. Use at least 8 characters; Isolated Tech can't recover a forgotten password.
 - **Updates:** **Check for new versions automatically**.
 - **Notifications:** which desktop notifications you get. See [Tray icon and notifications](#tray-icon-and-notifications).
 - **Sounds:** **Play a sound when the mouse moves over or clicks a button** gives a short, soft tick when the mouse moves over a button, a tab, a menu or a list, and a click when you press it. **Volume** sets how loud; moving it plays the click so you can hear it. It is off at first and works as soon as you click **Save**.
@@ -563,78 +626,78 @@ After changing the price provider or the default price, click **Now** next to **
 
 Copies EVE's in-game settings (window positions, overview, chat channels and so on) from one character to another, so a new character looks like your main straight away. Open it from **File > Characters... > Copy EVE Settings...**. Close EVE before you copy.
 
-1. Check the **EVE settings folder:**. It is the folder ending in `_tranquility` inside `%LOCALAPPDATA%\CCP\EVE` on Windows, or inside `AppData/Local/CCP/EVE` in EVE's Proton or Wine folder on Linux. EVE Farm finds it by itself for Steam (also when the launcher was added as a non-Steam game), Lutris, Bottles, Heroic and Wine. If there are several, it picks the one EVE used last. **Browse...** picks another one and **Rescan** reads it again.
+1. Check the **EVE settings folder:**. It is the folder ending in `_tranquility` inside `%LOCALAPPDATA%\CCP\EVE` on Windows, or inside `AppData/Local/CCP/EVE` in EVE's Proton or Wine folder on Linux. Isolated Tech finds it by itself for Steam (also when the launcher was added as a non-Steam game), Lutris, Bottles, Heroic and Wine. If there are several, it picks the one EVE used last. **Browse...** picks another one and **Rescan** reads it again.
 2. Pick the **Source character:** to copy from and the **Target character:** to copy to. If you use several launcher profiles, pick the source and target launcher profile too.
-3. Keyboard shortcuts are saved per account, not per character. Tick **Also copy keyboard shortcuts** to copy them too, together with the other account-wide settings. EVE Farm picks the account files of the chosen characters for you.
+3. Keyboard shortcuts are saved per account, not per character. Tick **Also copy keyboard shortcuts** to copy them too, together with the other account-wide settings. Isolated Tech picks the account files of the chosen characters for you.
 4. Click **Copy Settings** and confirm.
 
-Before replacing anything, EVE Farm makes a backup of the target files and checks it. If the copy fails, the files are left unchanged or put back from the backup. The backups stay in a `.evefarm-backups` folder inside EVE's settings folder.
+Before replacing anything, Isolated Tech makes a backup of the target files and checks it. If the copy fails, the files are left unchanged or put back from the backup. The backups stay in a `.evefarm-backups` folder inside EVE's settings folder.
 
 ## Backups and restoring
 
-- EVE Farm backs up your data automatically once a day. It keeps the last 7 days and one backup per month for a year, in `%USERPROFILE%\.evefarm\backups` (`~/.evefarm/backups` on Linux).
+- Isolated Tech backs up your data automatically once a day. It keeps the last 7 days and one backup per month for a year, in `%USERPROFILE%\.evefarm\backups` (`~/.evefarm/backups` on Linux).
 - **Options > Settings... > Extra backup copy folder** copies every automatic backup to a second folder too.
 - **Options > Backup Data...** saves a backup wherever you like.
-- **Options > Restore Data...** restores a backup. EVE Farm checks the file first, then puts it in place the next time it starts. Your current data is saved beside it before it's replaced, so you can go back.
-- Before installing an app update, EVE Farm also backs up your data. It keeps the backups of the last 3 updates.
-- Every backup also keeps EVE's Gamelogs from the folder set in **Options > Settings... > Gamelogs folder**, compressed. They are the history of your fights and officers, and EVE Farm reads them again when it learns to read more from them. **Restore Data...** puts them back in the Gamelogs folder of the computer you restore to, creating it if EVE hasn't run there yet, and says how many it put back. A Gamelog that is already there is kept when it holds more than the one in the backup.
+- **Options > Restore Data...** restores a backup. Isolated Tech checks the file first, then puts it in place the next time it starts. Your current data is saved beside it before it's replaced, so you can go back.
+- Before installing an app update, Isolated Tech also backs up your data. It keeps the backups of the last 3 updates.
+- Every backup also keeps EVE's Gamelogs from the folder set in **Options > Settings... > Gamelogs folder**, compressed. They are the history of your fights and officers, and Isolated Tech reads them again when it learns to read more from them. **Restore Data...** puts them back in the Gamelogs folder of the computer you restore to, creating it if EVE hasn't run there yet, and says how many it put back. A Gamelog that is already there is kept when it holds more than the one in the backup.
 
 A backup restored on another computer, user account or system keeps all the history. Its logins can only be read where they were saved, unless a **Backup password** was set in **Options > Settings...** when the backup was made: **Restore Data...** then asks for that password and the characters work right away. Characters already added on the computer you restore to keep their logins, and any other character is listed once to be added again, which keeps all its history. A backup keeps the password it was made with, so after you change the password, older backups still open with the old one. Restoring on the same computer never asks for it.
 
 ## App updates
 
-- EVE Farm checks for a new version when it starts and once a day. When there is one, an **Update available** button appears at the top right.
+- Isolated Tech checks for a new version when it starts and once a day. When there is one, an **Update available** button appears at the top right; in a small window it shows only the number of the new version.
 - **Help > Check for Updates...** checks right away.
-- The update window shows the release notes. **Update Now** downloads and installs the update and restarts EVE Farm; until it restarts, **Cancel** stops the update and nothing changes. **Later** asks again next time. **Skip This Version** stops asking until a newer version comes out.
-- An update is only downloaded from EVE Farm's GitHub releases and only installed when its signature matches the release key built into the app. Your data is backed up first.
-- When EVE Farm is in a folder only an administrator can change, such as `C:\Program Files`, the update window says so and **Update Now** asks Windows to allow the update. Choose **Yes**, and EVE Farm closes, puts the new version in place and starts again, as you, not as administrator. Choose **No**, and nothing changes: EVE Farm stays open and tells you why it couldn't update. The part that runs as administrator checks the signed download and its own script again before using them, so another program can't swap them in the meantime.
-- On Linux, when EVE Farm can't change its folder, the update window says so and **Download** opens the release page instead.
+- The update window shows the release notes. **Update Now** downloads and installs the update and restarts Isolated Tech; until it restarts, **Cancel** stops the update and nothing changes. **Later** asks again next time. **Skip This Version** stops asking until a newer version comes out.
+- An update is only downloaded from Isolated Tech's GitHub releases and only installed when its signature matches the release key built into the app. Your data is backed up first.
+- When Isolated Tech is in a folder only an administrator can change, such as `C:\Program Files`, the update window says so and **Update Now** asks Windows to allow the update. Choose **Yes**, and Isolated Tech closes, puts the new version in place and starts again, as you, not as administrator. Choose **No**, and nothing changes: Isolated Tech stays open and tells you why it couldn't update. The part that runs as administrator checks the signed download and its own script again before using them, so another program can't swap them in the meantime.
+- On Linux, when Isolated Tech can't change its folder, the update window says so and **Download** opens the release page instead.
 - To stop the automatic check, clear **Check for new versions automatically** in **Options > Settings...**.
 
 If you go back to an older version, it won't open data a newer version has already saved; install the newest version again.
 
-**Help > About EVE Farm** shows the version you have.
+**Help > About Isolated Tech** shows the version you have.
 
 ## Tray icon and notifications
 
-- Minimizing EVE Farm hides it in the tray, next to the clock. Click the tray icon, or right-click it and choose **Open**, to bring it back. **Exit** closes the app. On Linux, EVE Farm minimizes to the taskbar like any other window, because Java's tray icon doesn't respond to clicks on many Linux desktops.
-- EVE Farm shows desktop notifications (on Linux through `notify-send`) for Abyss runs (entering the Abyss, a run saved, the loot counted, a ship lost), for every 1,000 NPCs killed in belts, and for a new version while the window is hidden or minimized.
-- Every 15 minutes while it runs, EVE Farm also checks your characters and tells you about:
+- Minimizing Isolated Tech hides it in the tray, next to the clock. Double-click the tray icon, or right-click it and choose **Open**, to bring it back; on Linux one click is enough. **Exit** closes the app. While a dialog is open, such as **Settings**, it minimizes to the taskbar instead, so you don't lose what you were doing there. The same happens on a Linux desktop without a tray, such as GNOME without its AppIndicator extension.
+- Isolated Tech shows desktop notifications (on Linux through `notify-send`) for Abyss runs (entering the Abyss, a run saved, the loot counted, a ship lost), for every 1,000 NPCs killed in belts, and for a new version while the window is hidden or minimized.
+- Every 15 minutes while it runs, Isolated Tech also checks your characters and tells you about:
   - **industry jobs** that are ready to deliver;
   - **market orders** that someone else has outbid at the same station: a cheaper sell order or a higher buy order. Orders of your own characters don't count;
   - **skill queues** that end within 24 hours or are empty;
   - **your contracts** that someone accepted in the last day, or that expire within 24 hours. Contracts for your corporation don't count;
   - **LP Store purchases** whose lowest sell price climbs back to their **Target Price** after being below it. See **Purchases** in the [LP Store](#lp-store).
 
-  Each event is shown once. An order that is outbid again after leading is shown again. The market order check runs even when its notification is off, as it keeps the **Outbid** column of Market Orders up to date. When several things happen at once, they come in one notification per kind. Turn each kind on or off under **Notifications** in **Options > Settings...**. Skill queue notifications need the character added with EVE Farm 1.0.16 or later.
+  Each event is shown once. An order that is outbid again after leading is shown again. The market order check runs even when its notification is off, as it keeps the **Outbid** column of Market Orders up to date. When several things happen at once, they come in one notification per kind. Turn each kind on or off under **Notifications** in **Options > Settings...**. Skill queue notifications need the character added with Isolated Tech 1.0.16 or later.
 
 ## Your data and privacy
 
-Everything stays on your computer, in `%USERPROFILE%\.evefarm` on Windows and `~/.evefarm` on Linux:
+Everything stays on your computer, in `%USERPROFILE%\.evefarm` on Windows and `~/.evefarm` on Linux, a folder that still has the old name of the app:
 
 - `evefarm.db` holds your characters, history and settings;
 - `backups` holds the automatic backups;
 - `logs` holds the log files.
 
-EVE Farm logs in through EVE's official login (EVE SSO), so it never sees your password. Logins and the Janice key are encrypted: on Windows with Windows' own protection, so only your Windows account can read them; on Linux with a key kept in your desktop keyring. The short-lived access EVE hands out for a login lasts 20 minutes and is only kept in memory, never saved.
+Isolated Tech logs in through EVE's official login (EVE SSO), so it never sees your password. Logins and the Janice key are encrypted: on Windows with Windows' own protection, so only your Windows account can read them; on Linux with a key kept in your desktop keyring. The short-lived access EVE hands out for a login lasts 20 minutes and is only kept in memory, never saved.
 
-EVE Farm has no telemetry and sends nothing to its developer. It only connects to:
+Isolated Tech has no telemetry and sends nothing to its developer. It only connects to:
 
-- EVE's official login and API, for the characters you add;
-- Fuzzwork, for market prices and EVE's static data (items, NPCs, agents);
+- EVE's official login and API, for the characters you add and for what EVE shows to everyone, such as prices and who holds each system;
+- Fuzzwork, for market prices and EVE's static data (items, NPCs, agents, the map);
 - Janice, only if you choose it as your price provider;
-- EVE's image server, for item icons, the portraits of your characters and of agents, and the logos of corporations and factions;
+- EVE's image server, for the pictures of the items, stations, characters, agents, corporations, alliances and factions you see in the app;
 - GitHub, to check for and download updates;
-- zKillboard, only when you click one of its links.
+- zKillboard and Dotlan, only when you click one of their links.
 
-A character's location and ship are only read while you track Abyss runs for it. EVE Farm saves the runs it detects, not where the character has been.
+A character's ship is only read while you track Abyss runs for it. Its location is only read then and, if you tick **My characters** in the **Map** tab, while the map is open. Isolated Tech saves the runs it detects, not where the character has been.
 
 Your corporation's wallets, journal, transactions, assets, market orders, contracts, industry jobs and blueprints are only read for the characters you add with **Also read the corporation**, and only as far as their corporation roles allow.
 
-**Uninstalling:** close EVE Farm and delete the folder you unzipped it into. To remove your data too, delete `%USERPROFILE%\.evefarm` (`~/.evefarm` on Linux); copy any backups you want to keep first. On Linux, also delete **EVE Farm login key** from your keyring. EVE Farm installs nothing else and doesn't change system settings.
+**Uninstalling:** close Isolated Tech and delete the folder you unzipped it into. To remove your data too, delete `%USERPROFILE%\.evefarm` (`~/.evefarm` on Linux); copy any backups you want to keep first. On Linux, also delete **Isolated Tech login key** from your keyring (**EVE Farm login key** if you added your first character before version 1.1.0). Isolated Tech installs nothing else and doesn't change system settings.
 
 ## Trademarks
 
 © 2014 CCP hf. All rights reserved. "EVE", "EVE Online", "CCP", and all related logos and images are trademarks or registered trademarks of CCP hf.
 
-EVE Farm is an independent, fan-made application that uses the official EVE Online APIs under the EVE Developer License Agreement. It is not made, endorsed or supported by Fenris Creations (formerly CCP Games), is not affiliated with it in any way, and Fenris Creations is not responsible for its content or functioning.
+Isolated Tech is an independent, fan-made application that uses the official EVE Online APIs under the EVE Developer License Agreement. It is not made, endorsed or supported by Fenris Creations (formerly CCP Games), is not affiliated with it in any way, and Fenris Creations is not responsible for its content or functioning.

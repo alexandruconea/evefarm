@@ -12,10 +12,10 @@ import javax.swing.JDialog;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
+import javax.swing.ScrollPaneConstants;
 import javax.swing.Timer;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Window;
 import java.time.Duration;
 import java.time.Instant;
@@ -26,7 +26,8 @@ import java.util.Locale;
 final class UpdateDialog extends JDialog {
 
     private static final Dimension NOW_BUTTON_SIZE = new Dimension(100, 26);
-    private static final Dimension BOTTOM_BUTTON_SIZE = new Dimension(130, 28);
+    private static final Dimension LARGEST_LIST = new Dimension(420, 460);
+    private static final int SCROLL_BAR_ROOM = 12;
 
     private record Row(Category category, JCheckBox box, JButton nowButton) {
     }
@@ -57,14 +58,9 @@ final class UpdateDialog extends JDialog {
         scopeGroup.add(firstCharacterRadio);
         scopeGroup.add(allCharactersRadio);
 
-        JPanel topRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        topRow.add(allBox);
-        topRow.add(firstCharacterRadio);
-        topRow.add(allCharactersRadio);
-
         JPanel list = new JPanel();
         list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
-        list.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        list.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, SCROLL_BAR_ROOM));
         for (Category category : updater.categories()) {
             list.add(row(category));
         }
@@ -77,26 +73,21 @@ final class UpdateDialog extends JDialog {
             }
         });
 
-        fixSize(updateButton, BOTTOM_BUTTON_SIZE);
         updateButton.setDisabledIcon(Icons.disabled(Icons.REFRESH));
         updateButton.setToolTipText("Updates the ticked lines in the background and closes this window. The round "
                 + "button at the right of the tabs spins until it's done");
         updateButton.addActionListener(e -> runUpdate());
-        JButton closeButton = new JButton("Close", Icons.CANCEL);
-        fixSize(closeButton, BOTTOM_BUTTON_SIZE);
-        closeButton.addActionListener(e -> dispose());
 
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        buttonPanel.add(updateButton);
-        buttonPanel.add(closeButton);
+        JScrollPane scrollPane = new JScrollPane(list, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        scrollPane.setBorder(BorderFactory.createEmptyBorder());
+        scrollPane.setPreferredSize(new Dimension(LARGEST_LIST.width,
+                Math.min(list.getPreferredSize().height, LARGEST_LIST.height)));
 
-        JScrollPane scrollPane = new JScrollPane(list);
-        scrollPane.setPreferredSize(new Dimension(440, 300));
-
-        setLayout(new BorderLayout());
-        add(topRow, BorderLayout.NORTH);
-        add(scrollPane, BorderLayout.CENTER);
-        add(buttonPanel, BorderLayout.SOUTH);
+        JPanel content = new JPanel(new BorderLayout(0, 8));
+        content.add(Rows.of(12, allBox, firstCharacterRadio, allCharactersRadio), BorderLayout.NORTH);
+        content.add(scrollPane, BorderLayout.CENTER);
+        Dialogs.fill(this, content, Dialogs.confirming(this, updateButton, Dialogs.close(this)));
     }
 
     private JPanel row(Category category) {
@@ -106,23 +97,16 @@ final class UpdateDialog extends JDialog {
             box.setToolTipText("Wallet, net worth, skill points and the other values of the Tracker");
         }
         JButton nowButton = new JButton("Now", Icons.PLAY);
-        fixSize(nowButton, NOW_BUTTON_SIZE);
+        nowButton.setPreferredSize(NOW_BUTTON_SIZE);
         nowButton.setDisabledIcon(Icons.disabled(Icons.PLAY));
         nowButton.addActionListener(e -> updater.update(List.of(category.key()), firstCharacterRadio.isSelected()));
         rows.add(new Row(category, box, nowButton));
 
-        JPanel buttonsPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
-        buttonsPanel.add(nowButton);
         JPanel panel = new JPanel(new BorderLayout());
+        panel.setBorder(BorderFactory.createEmptyBorder(1, 0, 1, 0));
         panel.add(box, BorderLayout.CENTER);
-        panel.add(buttonsPanel, BorderLayout.EAST);
+        panel.add(nowButton, BorderLayout.EAST);
         return panel;
-    }
-
-    private static void fixSize(JButton button, Dimension size) {
-        button.setPreferredSize(size);
-        button.setMinimumSize(size);
-        button.setMaximumSize(size);
     }
 
     private void refresh() {

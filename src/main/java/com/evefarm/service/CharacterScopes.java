@@ -12,7 +12,7 @@ final class CharacterScopes {
                 .orElseThrow(() -> new IllegalStateException("Character " + characterId + " isn't added"));
         if (character.scopes() == null || !character.scopes().contains(scope)) {
             throw new IllegalStateException("Add " + character.characterName() + " again (File > Characters... > "
-                    + "Add Character...) so EVE Farm may read its " + purpose + ".");
+                    + "Add Character...) so Isolated Tech may read its " + purpose + ".");
         }
     }
 

@@ -70,6 +70,24 @@ class AbyssalRunDaoTest {
     }
 
     @Test
+    void theShipsYouFlyInTheAbyssAreNamedFirst() throws SQLException {
+        for (String ship : List.of("Gila", "gila", "Stormbringer")) {
+            runs.save(new AbyssalRun(0, PILOT, "Abyss Runner", Instant.parse("2026-09-28T18:00:00Z"), null, null, null,
+                    null, null, ship, true, 0, null, null), List.of());
+        }
+        runs.save(run(PILOT, "2026-09-28T19:00:00Z", null, null, 0), List.of());
+        try (Statement statement = database.connection().createStatement()) {
+            statement.execute("INSERT INTO type_cache(type_id, name, category_name, cached_at) VALUES "
+                    + "(17715, 'Gila', 'Ship', ''), (587, 'Rifter', 'Ship', ''), (34, 'Tritanium', 'Material', '')");
+            statement.execute("INSERT INTO sde_industry_type(type_id, name, category_name, published) VALUES "
+                    + "(587, 'Rifter', 'Ship', 1), (12005, 'Ishtar', 'Ship', 1), (1, 'Old Ship', 'Ship', 0), "
+                    + "(681, 'Rifter Blueprint', 'Blueprint', 1)");
+        }
+
+        assertEquals(List.of("Gila", "Stormbringer", "Ishtar", "Rifter"), runs.listShipNames());
+    }
+
+    @Test
     void deletingARunDeletesItsLoot() throws SQLException {
         long id = runs.save(run(PILOT, "2026-09-28T18:00:00Z", null, null, 0),
                 List.of(new AbyssalLoot(34, "Tritanium", 10, 4.0)));

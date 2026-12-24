@@ -17,10 +17,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JViewport;
-import javax.swing.Scrollable;
 import java.awt.BorderLayout;
-import java.awt.Dimension;
-import java.awt.Rectangle;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -194,25 +191,10 @@ public final class ValuesPanel extends TabPanel {
                 summary -> characterColumn.setSummary(selected.characterName(), summary), "the character's values");
     }
 
-    private static final class FillViewportPanel extends JPanel implements Scrollable {
+    private static final class FillViewportPanel extends ScrolledPanel {
 
         FillViewportPanel() {
             super(new BorderLayout(0, 20));
-        }
-
-        @Override
-        public Dimension getPreferredScrollableViewportSize() {
-            return getPreferredSize();
-        }
-
-        @Override
-        public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) {
-            return 16;
-        }
-
-        @Override
-        public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) {
-            return Math.max(16, visibleRect.height - 16);
         }
 
         @Override

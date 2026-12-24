@@ -5,6 +5,7 @@ import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.IndustryJobRow;
 import com.evefarm.service.BuildRankingService;
 import com.evefarm.service.CorporationService;
+import com.evefarm.tray.LinuxTray;
 import com.evefarm.update.ReleaseInfo;
 import com.evefarm.update.UpdateInstaller;
 import com.evefarm.util.AppInfo;
@@ -15,10 +16,8 @@ import com.evefarm.util.Text;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.FlatLaf;
 
-import javax.imageio.ImageIO;
 import javax.swing.Box;
 import javax.swing.Icon;
-import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JMenu;
@@ -37,20 +36,17 @@ import javax.swing.UIManager;
 import javax.swing.WindowConstants;
 import java.awt.AWTException;
 import java.awt.BorderLayout;
-import java.awt.Color;
+import java.awt.Dialog;
 import java.awt.Dimension;
-import java.awt.Image;
 import java.awt.MenuItem;
 import java.awt.PopupMenu;
 import java.awt.SystemTray;
-import java.awt.Taskbar;
 import java.awt.TrayIcon;
-import java.awt.Window;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
-import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.stream.Stream;
@@ -83,16 +79,21 @@ public final class MainFrame extends JFrame {
     private static final int NOTIFICATION_TRAY_MILLIS = 20_000;
     private static final String STANDINGS_GROUP = "group.standings";
     private static final String STANDINGS_PAGE = "standings";
+    private static final String AGENTS_PAGE = "agents";
     private static final String INDUSTRY_GROUP = "group.industry";
     private static final String CALCULATOR_PAGE = "industry";
+    private static final String MAP_PAGE = "map";
 
     private final AppContext appContext;
     private final Map<String, TabGroup> tabGroups = new LinkedHashMap<>();
-    private final JButton updateAvailableButton = new JButton();
     private ReleaseInfo availableRelease;
+    private final UpdateNotice updateNotice = new UpdateNotice(() -> showUpdateDialog(availableRelease));
     private TrayIcon trayIcon;
+    private LinuxTray linuxTray;
     private MarketOrdersPanel marketOrdersPanel;
     private StandingsPanel standingsPanel;
+    private AgentsPanel agentsPanel;
+    private StarMapPanel starMapPanel;
     private IndustryPanel industryPanel;
     private final MainTabs mainTabs = new MainTabs(TabPanel::onShown, this::showTabMenu);
     private DataUpdater dataUpdater;
@@ -106,8 +107,8 @@ public final class MainFrame extends JFrame {
 
     private void postInit() {
         setTitle(AppInfo.NAME + " " + AppInfo.version());
-        Image appIcon = loadAppIcon();
-        setupTrayIcon(appIcon);
+        setIconImages(AppIcon.ofWindows());
+        setupTrayIcon();
         fileMenu.setIcon(FontAwesome.bar("folder"));
         updateMenu.setIcon(FontAwesome.bar("arrows-rotate"));
         optionsMenu.setIcon(FontAwesome.bar("gear"));
@@ -122,7 +123,6 @@ public final class MainFrame extends JFrame {
             backupItem.setEnabled(enabled);
             restoreItem.setEnabled(enabled);
         }, this::exitApplication);
-        loadCharacterPortraits();
 
         marketOrdersPanel = new MarketOrdersPanel(appContext);
         group("group.values", "Values", "chart-column",
@@ -132,36 +132,44 @@ public final class MainFrame extends JFrame {
                 page("assets", "Assets", "box", new AssetsPanel(appContext)));
         group("group.wallet", "Wallet", "wallet",
                 page("journal", "Journal", "book", new DataTablePanel<>(appContext, "journal",
-                        new JournalTableModel(), "entries", () -> Stream.concat(
+                        new JournalTableModel(), "entries",
+                        "Nothing in the journal yet.\nRun Update > Journal to read it from EVE.", () -> Stream.concat(
                                 appContext.journalService.getJournalRows().stream(),
                                 appContext.corporationService.journalRows().stream()).toList())),
                 page("transactions", "Transactions", "right-left", new DataTablePanel<>(appContext,
-                        "transactions", new TransactionsTableModel(), "transactions", () -> Stream.concat(
+                        "transactions", new TransactionsTableModel(), "transactions",
+                        "No transactions yet.\nRun Update > Transactions to read them from EVE.", () -> Stream.concat(
                                 appContext.transactionService.getTransactionRows().stream(),
                                 appContext.corporationService.transactionRows().stream()).toList())),
                 page("marketOrders", "Market Orders", "tag", marketOrdersPanel),
                 page("contracts", "Contracts", "handshake", new ContractsPanel(appContext)));
-        standingsPanel = new StandingsPanel(appContext);
+        standingsPanel = new StandingsPanel(appContext, this::showOnMap);
         tab("lpStore", "LP Store", "star", new LpStoreTabs(appContext, this::showStandings));
         tab("kills", "NPC Kills", "crosshairs", new NpcKillsPanel(appContext));
         tab("abyss", "Abyss", "hurricane", new AbyssPanel(appContext, this::showTrayNotification));
+        starMapPanel = new StarMapPanel(appContext, this::showInAgents);
+        tab(MAP_PAGE, "Map", "map", starMapPanel);
         industryPanel = new IndustryPanel(appContext);
         group(INDUSTRY_GROUP, "Industry", "industry",
                 page(CALCULATOR_PAGE, "Calculator", "calculator", industryPanel),
                 page("whatToBuild", "What to Build", "arrow-trend-up", new WhatToBuildPanel(appContext,
                         industryPanel::rankingSettings, this::showInCalculator)),
                 page("industryJobs", "Jobs", "hammer", new DataTablePanel<>(appContext, "industryJobs",
-                        new IndustryJobsTableModel(), "jobs", () -> CorporationService.merged(
+                        new IndustryJobsTableModel(), "jobs",
+                        "No industry jobs yet.\nRun Update > Industry Jobs to read them from EVE.",
+                        () -> CorporationService.merged(
                                 appContext.industryJobService.getJobRows(null),
                                 appContext.corporationService.jobRows(), IndustryJobRow::jobId))),
                 page("blueprints", "Blueprints", "file-lines", new DataTablePanel<>(appContext, "blueprints",
-                        new BlueprintsTableModel(), "blueprints", () -> Stream.concat(
+                        new BlueprintsTableModel(), "blueprints",
+                        "No blueprints yet.\nRun Update > Blueprints to read them from EVE.", () -> Stream.concat(
                                 appContext.blueprintService.getBlueprintRows().stream(),
                                 appContext.corporationService.blueprintRows().stream()).toList())),
                 page("mining", "Mining", "gem", new MiningPanel(appContext)));
+        agentsPanel = new AgentsPanel(appContext, this::showOnMap);
         group(STANDINGS_GROUP, "Standings", "scale-balanced",
                 page(STANDINGS_PAGE, "Standings", "ranking-star", standingsPanel),
-                page("agents", "Agents", "id-badge", new AgentsPanel(appContext)));
+                page(AGENTS_PAGE, "Agents", "id-badge", agentsPanel));
         tab("skills", "Skills", "brain", new SkillsPanel(appContext));
 
         rebuildTabs();
@@ -177,13 +185,24 @@ public final class MainFrame extends JFrame {
             public void windowClosing(WindowEvent e) {
                 saveWindowState();
                 appContext.voiceService.close();
-                if (trayIcon != null) {
-                    SystemTray.getSystemTray().remove(trayIcon);
+                removeTrayIcon();
+            }
+
+            @Override
+            public void windowDeiconified(WindowEvent e) {
+                if (isVisible()) {
+                    removeLinuxTray();
                 }
             }
 
             @Override
             public void windowIconified(WindowEvent e) {
+                if (hasOpenDialog()) {
+                    return;
+                }
+                if (Platform.isLinux()) {
+                    minimizeToLinuxTray();
+                }
                 if (trayIcon == null) {
                     return;
                 }
@@ -281,23 +300,10 @@ public final class MainFrame extends JFrame {
         jMenuBar1.add(updateMenu);
         jMenuBar1.add(optionsMenu);
         jMenuBar1.add(helpMenu);
-
-        updateAvailableButton.putClientProperty("JButton.buttonType", "toolBarButton");
-        updateAvailableButton.setIcon(Icons.REFRESH);
-        updateAvailableButton.setFocusable(false);
-        updateAvailableButton.setVisible(false);
-        Color accent = UIManager.getColor("Component.accentColor");
-        if (accent != null) {
-            updateAvailableButton.setForeground(accent);
-        }
-        updateAvailableButton.addActionListener(e -> {
-            if (availableRelease != null) {
-                showUpdateDialog(availableRelease);
-            }
-        });
         jMenuBar1.add(Box.createHorizontalGlue());
-        jMenuBar1.add(updateAvailableButton);
+        jMenuBar1.add(updateNotice);
         jMenuBar1.add(new UpdateButton(dataUpdater));
+        jMenuBar1.setLayout(new TopBarLayout(jMenuBar1, mainTabs, updateNotice));
         getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_SHOW_TITLE, false);
         getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_SHOW_ICON, false);
         if (!(UIManager.getLookAndFeel() instanceof FlatLaf)) {
@@ -323,8 +329,7 @@ public final class MainFrame extends JFrame {
         String previous = appContext.settingsDao.get(SettingsDao.LAST_RUN_VERSION).orElse(null);
         appContext.settingsDao.set(SettingsDao.LAST_RUN_VERSION, current);
         if (previous != null && !AppInfo.isDevBuild() && AppInfo.compareVersions(current, previous) > 0) {
-            SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(this,
-                    AppInfo.NAME + " was updated from " + previous + " to " + current + ".",
+            SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(this, updated(previous, current),
                     "Updated", JOptionPane.INFORMATION_MESSAGE));
         }
         UpdateInstaller.takeUpdateFailure().ifPresent(reason -> SwingUtilities.invokeLater(() ->
@@ -334,6 +339,13 @@ public final class MainFrame extends JFrame {
                                 + "\n\nYou can try again from Help > Check for Updates. Details are in\n"
                                 + AppPaths.appDataDir().resolve("logs").resolve("updater.log"),
                         "Update Failed", JOptionPane.WARNING_MESSAGE)));
+    }
+
+    static String updated(String previous, String current) {
+        String updated = AppInfo.NAME + " was updated from " + previous + " to " + current + ".";
+        return AppInfo.compareVersions(previous, AppInfo.LAST_VERSION_WITH_FORMER_NAME) > 0 ? updated
+                : updated + "\n\n" + AppInfo.FORMER_NAME + " is now called " + AppInfo.NAME
+                + ". Your characters and all your data are here, as you left them.";
     }
 
     private void checkForUpdates(UpdateCheck check) {
@@ -374,13 +386,12 @@ public final class MainFrame extends JFrame {
                     return;
                 }
                 availableRelease = release.get();
-                updateAvailableButton.setText("Update available: " + availableRelease.version());
-                updateAvailableButton.setVisible(true);
+                updateNotice.announce(availableRelease.version());
                 if (userAsked || (check == UpdateCheck.STARTUP && isVisible())) {
                     showUpdateDialog(availableRelease);
                 } else if (!isVisible() || (getExtendedState() & JFrame.ICONIFIED) != 0) {
                     showTrayNotification(AppInfo.NAME + " " + availableRelease.version() + " is available",
-                            "Open EVE Farm to update.");
+                            "Open " + AppInfo.NAME + " to update.");
                 }
             }
         }.execute();
@@ -389,7 +400,7 @@ public final class MainFrame extends JFrame {
     private void showUpdateDialog(ReleaseInfo release) {
         new AppUpdateDialog(this, appContext, release, this::exitApplication).setVisible(true);
         if (appContext.updateService.isSkipped(release)) {
-            updateAvailableButton.setVisible(false);
+            updateNotice.setVisible(false);
         }
     }
 
@@ -411,31 +422,8 @@ public final class MainFrame extends JFrame {
         }
     }
 
-    private Image loadAppIcon() {
-        try (InputStream in = getClass().getResourceAsStream("/icons/app-icon.png")) {
-            if (in == null) {
-                return null;
-            }
-            Image icon = ImageIO.read(in);
-            if (icon == null) {
-                return null;
-            }
-            setIconImage(icon);
-            if (Taskbar.isTaskbarSupported()) {
-                Taskbar taskbar = Taskbar.getTaskbar();
-                if (taskbar.isSupported(Taskbar.Feature.ICON_IMAGE)) {
-                    taskbar.setIconImage(icon);
-                }
-            }
-            return icon;
-        } catch (Exception e) {
-            LOG.log(Level.WARNING, "Couldn't load the app icon", e);
-            return null;
-        }
-    }
-
-    private void setupTrayIcon(Image appIcon) {
-        if (Platform.isLinux() || !SystemTray.isSupported() || appIcon == null) {
+    private void setupTrayIcon() {
+        if (Platform.isLinux() || !SystemTray.isSupported()) {
             return;
         }
         PopupMenu popup = new PopupMenu();
@@ -447,9 +435,47 @@ public final class MainFrame extends JFrame {
         popup.addSeparator();
         popup.add(exit);
 
-        trayIcon = new TrayIcon(appIcon, AppInfo.NAME + " " + AppInfo.version(), popup);
+        int size = (int) Math.round(SystemTray.getSystemTray().getTrayIconSize().width
+                * getGraphicsConfiguration().getDefaultTransform().getScaleX());
+        trayIcon = new TrayIcon(AppIcon.ofTray(size), AppInfo.NAME + " " + AppInfo.version(), popup);
         trayIcon.setImageAutoSize(true);
         trayIcon.addActionListener(e -> restoreFromTray());
+    }
+
+    private boolean hasOpenDialog() {
+        return Arrays.stream(getOwnedWindows()).anyMatch(window -> window instanceof Dialog && window.isVisible());
+    }
+
+    private void minimizeToLinuxTray() {
+        removeLinuxTray();
+        linuxTray = LinuxTray.show(AppInfo.NAME, AppInfo.NAME + " " + AppInfo.version(), AppIcon.ofLinuxTray(),
+                (tray, event) -> SwingUtilities.invokeLater(() -> onLinuxTray(tray, event)));
+    }
+
+    private void onLinuxTray(LinuxTray tray, LinuxTray.Event event) {
+        if (tray != linuxTray) {
+            return;
+        }
+        switch (event) {
+            case SHOWN -> setVisible(false);
+            case LOST -> setVisible(true);
+            case OPEN -> restoreFromTray();
+            case EXIT -> exitApplication();
+        }
+    }
+
+    private void removeLinuxTray() {
+        if (linuxTray != null) {
+            linuxTray.close();
+            linuxTray = null;
+        }
+    }
+
+    private void removeTrayIcon() {
+        removeLinuxTray();
+        if (trayIcon != null) {
+            SystemTray.getSystemTray().remove(trayIcon);
+        }
     }
 
     public void bringToFront() {
@@ -457,9 +483,7 @@ public final class MainFrame extends JFrame {
     }
 
     private void restoreFromTray() {
-        if (trayIcon != null) {
-            SystemTray.getSystemTray().remove(trayIcon);
-        }
+        removeTrayIcon();
         setExtendedState(getExtendedState() & ~JFrame.ICONIFIED);
         setVisible(true);
         toFront();
@@ -532,38 +556,40 @@ public final class MainFrame extends JFrame {
     }
 
     private void showStandings(StandingTarget target) {
-        Set<String> hidden = TabVisibility.readHidden(appContext.settingsDao);
-        if (hidden.remove(STANDINGS_PAGE)) {
-            TabVisibility.writeHidden(appContext.settingsDao, hidden);
-            rebuildTabs();
-        }
-        if (!(tabGroups.get(STANDINGS_GROUP).panel() instanceof SubTabs subTabs)) {
-            return;
-        }
-        mainTabs.select(subTabs);
-        subTabs.pages().stream()
-                .filter(page -> page.key().equals(STANDINGS_PAGE))
-                .findFirst()
-                .ifPresent(subTabs::select);
+        open(STANDINGS_GROUP, STANDINGS_PAGE);
         standingsPanel.reveal(target);
     }
 
     private void showInCalculator(BuildRankingService.Ranked ranked) {
+        open(INDUSTRY_GROUP, CALCULATOR_PAGE);
+        industryPanel.open(ranked.choice().blueprintId(), ranked.source() == BuildRankingService.Source.INVENTED,
+                ranked.me(), ranked.te());
+    }
+
+    private void showInAgents(long agentId) {
+        open(STANDINGS_GROUP, AGENTS_PAGE);
+        agentsPanel.reveal(agentId);
+    }
+
+    private void showOnMap(long agentId) {
+        open(MAP_PAGE, MAP_PAGE);
+        starMapPanel.showAgent(agentId);
+    }
+
+    private void open(String groupKey, String pageKey) {
         Set<String> hidden = TabVisibility.readHidden(appContext.settingsDao);
-        if (hidden.remove(CALCULATOR_PAGE)) {
+        if (hidden.remove(pageKey)) {
             TabVisibility.writeHidden(appContext.settingsDao, hidden);
             rebuildTabs();
         }
-        if (!(tabGroups.get(INDUSTRY_GROUP).panel() instanceof SubTabs subTabs)) {
-            return;
+        TabPanel panel = tabGroups.get(groupKey).panel();
+        mainTabs.select(panel);
+        if (panel instanceof SubTabs subTabs) {
+            subTabs.pages().stream()
+                    .filter(page -> page.key().equals(pageKey))
+                    .findFirst()
+                    .ifPresent(subTabs::select);
         }
-        mainTabs.select(subTabs);
-        subTabs.pages().stream()
-                .filter(page -> page.key().equals(CALCULATOR_PAGE))
-                .findFirst()
-                .ifPresent(subTabs::select);
-        industryPanel.open(ranked.choice().blueprintId(), ranked.source() == BuildRankingService.Source.INVENTED,
-                ranked.me(), ranked.te());
     }
 
     private void closeTab(List<String> pageKeys) {
@@ -589,16 +615,7 @@ public final class MainFrame extends JFrame {
     }
 
     private void onCharactersChanged() {
-        loadCharacterPortraits();
         tabGroups.values().forEach(group -> group.panel().refreshCharacterFilter());
-    }
-
-    private void loadCharacterPortraits() {
-        appContext.characterPortraits.reload(() -> {
-            for (Window window : Window.getWindows()) {
-                window.repaint();
-            }
-        });
     }
 
     private List<TabGroup> orderedGroups() {
@@ -639,7 +656,7 @@ public final class MainFrame extends JFrame {
         restoreItem = new JMenuItem();
 
         setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-        setTitle("EVE Farm");
+        setTitle(AppInfo.NAME);
         setMinimumSize(new Dimension(1000, 650));
 
         fileMenu.setText("File");
@@ -730,8 +747,8 @@ public final class MainFrame extends JFrame {
         JPanel panel = new JPanel(new BorderLayout(0, 8));
         if (!needLogin.isEmpty()) {
             panel.add(new JLabel("<html><b>Add " + Text.escapeHtml(String.join(", ", needLogin)) + " again.</b><br>"
-                    + "EVE Farm can't use their saved logins here: EVE no longer accepts them, or they come from a "
-                    + "backup<br>restored without its backup password. Adding a character again keeps all its "
+                    + "Isolated Tech can't use their saved logins here: EVE no longer accepts them, or they come from "
+                    + "a backup<br>restored without its backup password. Adding a character again keeps all its "
                     + "history.</html>"), BorderLayout.NORTH);
         }
         if (!failures.isEmpty()) {

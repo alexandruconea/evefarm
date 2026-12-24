@@ -16,6 +16,7 @@ import javax.swing.DefaultComboBoxModel;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -30,7 +31,6 @@ import javax.swing.table.DefaultTableCellRenderer;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Window;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -87,9 +87,8 @@ public final class CharactersDialog extends JDialog {
                                                            boolean hasFocus, int row, int column) {
                 super.getTableCellRendererComponent(t, value, isSelected, hasFocus, row, column);
                 EveCharacter character = tableModel.rowAt(t.convertRowIndexToModel(row));
-                setIcon(IconRow.of(MainCharacterMarks.iconFor(tableModel.mainCharacterId, character.characterId()),
-                        appContext.characterPortraits.portrait(character.characterId(),
-                                MainCharacterMarks.LARGE_PORTRAIT_SIZE)));
+                setIcon(MainCharacterMarks.portrait(appContext.itemIconService, tableModel.mainCharacterId,
+                        character.characterId(), MainCharacterMarks.LARGE_PORTRAIT_SIZE));
                 setIconTextGap(8);
                 if (!isSelected) {
                     setBackground(TableStyler.rowBackground(t, row));
@@ -99,6 +98,7 @@ public final class CharactersDialog extends JDialog {
         };
         nameRenderer.putClientProperty("html.disable", Boolean.TRUE);
         table.getColumnModel().getColumn(0).setCellRenderer(nameRenderer);
+        EmptyHint.in(table, "No characters yet.\nAdd Character... opens EVE's login page in your browser.");
 
         JScrollPane scrollPane = new JScrollPane(table);
         scrollPane.setPreferredSize(new Dimension(480, 220));
@@ -117,9 +117,7 @@ public final class CharactersDialog extends JDialog {
         copySettingsButton.addActionListener(e -> onCopySettings());
         table.getSelectionModel().addListSelectionListener(e -> updateMainButton());
 
-        JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        toolbar.add(ButtonSizing.row(4, addButton, removeButton, mainButton, copySettingsButton));
-        corporationBox.setToolTipText("Also lets EVE Farm read your corporation's wallets, assets, market orders, "
+        corporationBox.setToolTipText("Also lets Isolated Tech read your corporation's wallets, assets, market orders, "
                 + "contracts, industry jobs and blueprints, as far as the character's corporation roles allow. For a "
                 + "character you already have, tick it and add the character again. It is ticked at first and stays "
                 + "as you leave it");
@@ -127,9 +125,8 @@ public final class CharactersDialog extends JDialog {
                 SettingsDao.ADD_WITH_CORPORATION, "true")));
         corporationBox.addActionListener(e -> appContext.settingsDao.set(SettingsDao.ADD_WITH_CORPORATION,
                 String.valueOf(corporationBox.isSelected())));
-        toolbar.add(corporationBox);
 
-        JPanel rolesPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
+        List<JComponent> roles = new ArrayList<>();
         for (CharacterRole role : CharacterRole.values()) {
             JComboBox<RoleChoice> combo = new JComboBox<>();
             combo.setToolTipText(role.description() + ". Main character uses your main character");
@@ -138,25 +135,22 @@ public final class CharactersDialog extends JDialog {
             roleCombos.put(role, combo);
             JLabel label = UiColors.mutedLabel(role.label());
             label.setToolTipText(role.description());
-            rolesPanel.add(label);
-            rolesPanel.add(combo);
+            roles.add(label);
+            roles.add(combo);
         }
 
-        JButton closeButton = new JButton("Close", Icons.CANCEL);
-        closeButton.addActionListener(e -> {
-            cancelPendingLogin();
-            dispose();
-        });
-        JPanel closePanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        closePanel.add(closeButton);
-        JPanel bottomPanel = new JPanel(new BorderLayout());
-        bottomPanel.add(rolesPanel, BorderLayout.CENTER);
-        bottomPanel.add(closePanel, BorderLayout.EAST);
+        JPanel content = new JPanel(new BorderLayout(0, 8));
+        content.add(Rows.of(8, ButtonSizing.row(4, addButton, removeButton, mainButton, copySettingsButton),
+                corporationBox), BorderLayout.NORTH);
+        content.add(scrollPane, BorderLayout.CENTER);
+        Dialogs.fill(this, content, Rows.of(8, roles.toArray(new JComponent[0])),
+                Dialogs.closing(this, Dialogs.close(this)));
+    }
 
-        setLayout(new BorderLayout());
-        add(toolbar, BorderLayout.NORTH);
-        add(scrollPane, BorderLayout.CENTER);
-        add(bottomPanel, BorderLayout.SOUTH);
+    @Override
+    public void dispose() {
+        cancelPendingLogin();
+        super.dispose();
     }
 
     private void onAddCharacter() {
@@ -207,12 +201,16 @@ public final class CharactersDialog extends JDialog {
         }
     }
 
+    private EveCharacter selectedCharacter() {
+        int viewRow = table.getSelectedRow();
+        return viewRow < 0 ? null : tableModel.rowAt(table.convertRowIndexToModel(viewRow));
+    }
+
     private void onRemoveCharacter() {
-        int selectedRow = table.getSelectedRow();
-        if (selectedRow < 0) {
+        EveCharacter selected = selectedCharacter();
+        if (selected == null) {
             return;
         }
-        EveCharacter selected = tableModel.rowAt(table.convertRowIndexToModel(selectedRow));
         int confirm = JOptionPane.showConfirmDialog(this,
                 "Remove " + selected.characterName() + "?\n\n"
                         + "Its login token and current assets, orders, contracts and jobs are removed.\n"
@@ -227,11 +225,10 @@ public final class CharactersDialog extends JDialog {
     }
 
     private void onSetMain() {
-        int selectedRow = table.getSelectedRow();
-        if (selectedRow < 0) {
+        EveCharacter selected = selectedCharacter();
+        if (selected == null) {
             return;
         }
-        EveCharacter selected = tableModel.rowAt(table.convertRowIndexToModel(selectedRow));
         appContext.characterService.setMainCharacter(selected.characterId());
         reloadCharacters();
         table.changeSelection(0, 0, false, false);
@@ -268,20 +265,14 @@ public final class CharactersDialog extends JDialog {
     }
 
     private void onCopySettings() {
-        int selectedRow = table.getSelectedRow();
-        Long preferredSourceId = selectedRow < 0 ? null
-                : tableModel.rowAt(table.convertRowIndexToModel(selectedRow)).characterId();
-        new EveSettingsCopyDialog(this, appContext, preferredSourceId).setVisible(true);
+        EveCharacter selected = selectedCharacter();
+        new EveSettingsCopyDialog(this, appContext, selected == null ? null : selected.characterId()).setVisible(true);
     }
 
     private void updateMainButton() {
-        int selectedRow = table.getSelectedRow();
-        boolean selectable = selectedRow >= 0;
-        if (selectable) {
-            EveCharacter selected = tableModel.rowAt(table.convertRowIndexToModel(selectedRow));
-            selectable = tableModel.mainCharacterId == null || tableModel.mainCharacterId != selected.characterId();
-        }
-        mainButton.setEnabled(selectable);
+        EveCharacter selected = selectedCharacter();
+        mainButton.setEnabled(selected != null
+                && (tableModel.mainCharacterId == null || tableModel.mainCharacterId != selected.characterId()));
     }
 
     private void reloadCharacters() {
@@ -337,11 +328,11 @@ public final class CharactersDialog extends JDialog {
     private static final class CharacterTableModel extends AbstractTableModel implements ColumnDescriptions {
         private final String[] columns = {"Character", "Used For", "Character ID", "Added", "Corporation"};
         private final String[] descriptions = {"The character's name",
-                "What EVE Farm uses the character for: Industry builds and invents in the Industry calculator, "
+                "What Isolated Tech uses the character for: Industry builds and invents in the Industry calculator, "
                         + "Selling pays the sales tax and broker fee. Choose them under the list",
                 "EVE's ID of the character",
-                "When you added the character to EVE Farm, in your local time",
-                "The character's corporation and the roles EVE Farm can use to read it. Not asked means the "
+                "When you added the character to Isolated Tech, in your local time",
+                "The character's corporation and the roles Isolated Tech can use to read it. Not asked means the "
                         + "character was added without Also read the corporation"};
         private List<EveCharacter> rows = new ArrayList<>();
         private Long mainCharacterId;

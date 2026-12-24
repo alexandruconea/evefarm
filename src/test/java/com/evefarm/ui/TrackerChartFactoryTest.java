@@ -1,12 +1,10 @@
 package com.evefarm.ui;
 
 import com.evefarm.model.TrackerSnapshot;
-import org.jfree.data.time.Minute;
 import org.jfree.data.time.TimeSeriesCollection;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
-import java.util.Date;
 import java.util.List;
 import java.util.Set;
 
@@ -28,7 +26,7 @@ class TrackerChartFactoryTest {
         TimeSeriesCollection dataset = factory.buildDataset(List.of(snapshot),
                 Set.of("Total", "Wallet Balance"));
 
-        double total = dataset.getSeries("Total").getValue(new Minute(Date.from(MINUTE))).doubleValue();
+        double total = dataset.getSeries("Total").getValue(0).doubleValue();
         assertEquals(100.0, total, "Total must only include the checked component (Wallet Balance)");
     }
 
@@ -40,7 +38,7 @@ class TrackerChartFactoryTest {
         TimeSeriesCollection dataset = factory.buildDataset(List.of(snapshot),
                 Set.of("Total", "Wallet Balance", "Escrows To Cover"));
 
-        double total = dataset.getSeries("Total").getValue(new Minute(Date.from(MINUTE))).doubleValue();
+        double total = dataset.getSeries("Total").getValue(0).doubleValue();
         assertEquals(100.0, total, "Escrows To Cover is ISK not yet owned - must never count toward Total");
     }
 
@@ -52,7 +50,7 @@ class TrackerChartFactoryTest {
         TimeSeriesCollection dataset = factory.buildDataset(List.of(char1, char2),
                 Set.of("Total", "Wallet Balance"));
 
-        double total = dataset.getSeries("Total").getValue(new Minute(Date.from(MINUTE))).doubleValue();
+        double total = dataset.getSeries("Total").getValue(0).doubleValue();
         assertEquals(350.0, total);
     }
 
@@ -64,7 +62,7 @@ class TrackerChartFactoryTest {
         TimeSeriesCollection dataset = factory.buildDataset(List.of(stale, fresh),
                 Set.of("Total", "Wallet Balance"));
 
-        double total = dataset.getSeries("Total").getValue(new Minute(Date.from(MINUTE))).doubleValue();
+        double total = dataset.getSeries("Total").getValue(0).doubleValue();
         assertEquals(999.0, total, "the later snapshot within the same minute must win, not be summed with the earlier one");
     }
 
@@ -107,7 +105,7 @@ class TrackerChartFactoryTest {
         TimeSeriesCollection dataset = factory.buildDataset(List.of(main, alt, mainLater),
                 Set.of("Total", "Wallet Balance"));
 
-        double later = dataset.getSeries("Total").getValue(new Minute(Date.from(mainLater.capturedAt()))).doubleValue();
+        double later = dataset.getSeries("Total").getValue(1).doubleValue();
         assertEquals(170.0, later, "a character that failed to update must not look like a drop to zero");
     }
 

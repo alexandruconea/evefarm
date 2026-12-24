@@ -9,7 +9,7 @@ public record AssetRow(
         String groupName,
         String categoryName,
         long quantity,
-        String locationName,
+        Place place,
         String containerName,
         String locationFlag,
         boolean singleton,
@@ -18,4 +18,11 @@ public record AssetRow(
         double totalValue,
         boolean corporation
 ) {
+
+    public record Place(Long id, String name, Long typeId) {
+    }
+
+    public double totalVolume() {
+        return volume * quantity;
+    }
 }

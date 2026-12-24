@@ -44,8 +44,8 @@ class ApplyUpdateScriptTest {
         finished.waitFor(10, TimeUnit.SECONDS);
         List<String> command = new ArrayList<>(List.of("powershell.exe", "-NoProfile", "-ExecutionPolicy",
                 "Bypass", "-File", script().toString(), "-ProcessId", String.valueOf(finished.pid()),
-                "-InstallDir", install.toString(), "-StagedDir", staged.toString(), "-LogFile", log.toString(),
-                "-NoLaunch"));
+                "-AppName", "IsolatedTech", "-InstallDir", install.toString(), "-StagedDir", staged.toString(),
+                "-LogFile", log.toString(), "-NoLaunch"));
         command.addAll(List.of(extra));
         Process process = UpdateInstaller.windowsPowerShellModules(new ProcessBuilder(command))
                 .directory(workingDirectory.toFile())
@@ -58,16 +58,16 @@ class ApplyUpdateScriptTest {
 
     @Test
     void theNewVersionReplacesTheOldOneWhichIsKeptAside() throws Exception {
-        Path install = Files.createDirectories(temp.resolve("EVEFarm"));
+        Path install = Files.createDirectories(temp.resolve("IsolatedTech"));
         Files.writeString(install.resolve("version.txt"), "old");
-        Path staged = Files.createDirectories(temp.resolve("EVEFarm.update"));
+        Path staged = Files.createDirectories(temp.resolve("IsolatedTech.update"));
         Files.writeString(staged.resolve("version.txt"), "new");
         Path log = temp.resolve("updater.log");
 
         run(install, staged, log);
 
         assertEquals("new", Files.readString(install.resolve("version.txt")));
-        assertEquals("old", Files.readString(temp.resolve("EVEFarm.old").resolve("version.txt")));
+        assertEquals("old", Files.readString(temp.resolve("IsolatedTech.old").resolve("version.txt")));
         assertFalse(Files.exists(staged));
         assertTrue(Files.readString(log).contains("installed the new version"));
         assertFalse(Files.exists(temp.resolve("update-failed.txt")));
@@ -75,9 +75,9 @@ class ApplyUpdateScriptTest {
 
     @Test
     void theSwapWorksWhenTheScriptStartsInsideTheAppFolder() throws Exception {
-        Path install = Files.createDirectories(temp.resolve("EVEFarm"));
+        Path install = Files.createDirectories(temp.resolve("IsolatedTech"));
         Files.writeString(install.resolve("version.txt"), "old");
-        Path staged = Files.createDirectories(temp.resolve("EVEFarm.update"));
+        Path staged = Files.createDirectories(temp.resolve("IsolatedTech.update"));
         Files.writeString(staged.resolve("version.txt"), "new");
         Path log = temp.resolve("updater.log");
 
@@ -90,27 +90,27 @@ class ApplyUpdateScriptTest {
 
     @Test
     void theFilesYouAddedToTheAppFolderSurviveTheUpdate() throws Exception {
-        Path install = Files.createDirectories(temp.resolve("EVEFarm"));
+        Path install = Files.createDirectories(temp.resolve("IsolatedTech"));
         Files.writeString(install.resolve("version.txt"), "old");
-        Files.writeString(install.resolve("EVEFarm.exe - Shortcut.lnk"), "shortcut");
-        Path staged = Files.createDirectories(temp.resolve("EVEFarm.update"));
+        Files.writeString(install.resolve("IsolatedTech.exe - Shortcut.lnk"), "shortcut");
+        Path staged = Files.createDirectories(temp.resolve("IsolatedTech.update"));
         Files.writeString(staged.resolve("version.txt"), "new");
 
         run(install, staged, temp.resolve("updater.log"));
 
         assertEquals("new", Files.readString(install.resolve("version.txt")));
-        assertEquals("shortcut", Files.readString(install.resolve("EVEFarm.exe - Shortcut.lnk")));
-        assertFalse(Files.exists(temp.resolve("EVEFarm.old").resolve("EVEFarm.exe - Shortcut.lnk")));
+        assertEquals("shortcut", Files.readString(install.resolve("IsolatedTech.exe - Shortcut.lnk")));
+        assertFalse(Files.exists(temp.resolve("IsolatedTech.old").resolve("IsolatedTech.exe - Shortcut.lnk")));
     }
 
     @Test
     void anAppFolderOpenInAnotherProgramIsUpdatedFileByFile() throws Exception {
-        Path install = Files.createDirectories(temp.resolve("EVEFarm"));
+        Path install = Files.createDirectories(temp.resolve("IsolatedTech"));
         Files.writeString(install.resolve("version.txt"), "old");
         Files.createDirectories(install.resolve("app"));
         Files.writeString(install.resolve("app").resolve("evefarm.jar"), "old jar");
         Files.writeString(install.resolve("notes.txt"), "mine");
-        Path staged = Files.createDirectories(temp.resolve("EVEFarm.update"));
+        Path staged = Files.createDirectories(temp.resolve("IsolatedTech.update"));
         Files.writeString(staged.resolve("version.txt"), "new");
         Files.createDirectories(staged.resolve("app"));
         Files.writeString(staged.resolve("app").resolve("evefarm.jar"), "new jar");
@@ -128,7 +128,8 @@ class ApplyUpdateScriptTest {
         assertEquals("new", Files.readString(install.resolve("version.txt")));
         assertEquals("new jar", Files.readString(install.resolve("app").resolve("evefarm.jar")));
         assertEquals("mine", Files.readString(install.resolve("notes.txt")));
-        assertEquals("old jar", Files.readString(temp.resolve("EVEFarm.old").resolve("app").resolve("evefarm.jar")));
+        assertEquals("old jar", Files.readString(temp.resolve("IsolatedTech.old").resolve("app")
+                .resolve("evefarm.jar")));
         String written = Files.readString(log);
         assertTrue(written.contains("replacing the files inside it"), written);
         assertTrue(written.contains("installed the new version"), written);
@@ -136,11 +137,11 @@ class ApplyUpdateScriptTest {
     }
 
     private Path releaseZip() throws IOException {
-        Path zip = temp.resolve("download").resolve("EVEFarm-1.4.0-win64.zip");
+        Path zip = temp.resolve("download").resolve("IsolatedTech-1.4.0-win64.zip");
         Files.createDirectories(zip.getParent());
         try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(zip))) {
-            for (String[] entry : new String[][]{{"EVEFarm/EVEFarm.exe", "new launcher"},
-                    {"EVEFarm/app/evefarm.jar", "new jar"}, {"EVEFarm/version.txt", "new"}}) {
+            for (String[] entry : new String[][]{{"IsolatedTech/IsolatedTech.exe", "new launcher"},
+                    {"IsolatedTech/app/evefarm.jar", "new jar"}, {"IsolatedTech/version.txt", "new"}}) {
                 out.putNextEntry(new ZipEntry(entry[0]));
                 out.write(entry[1].getBytes(StandardCharsets.UTF_8));
                 out.closeEntry();
@@ -150,9 +151,9 @@ class ApplyUpdateScriptTest {
     }
 
     private Path oldInstall() throws IOException {
-        Path install = Files.createDirectories(temp.resolve("Program Files").resolve("EVEFarm"));
+        Path install = Files.createDirectories(temp.resolve("Program Files").resolve("IsolatedTech"));
         Files.createDirectories(install.resolve("app"));
-        Files.writeString(install.resolve("EVEFarm.exe"), "old launcher");
+        Files.writeString(install.resolve("IsolatedTech.exe"), "old launcher");
         Files.writeString(install.resolve("app").resolve("evefarm.jar"), "old jar");
         Files.writeString(install.resolve("version.txt"), "old");
         return install;
@@ -177,11 +178,12 @@ class ApplyUpdateScriptTest {
         Process finished = new ProcessBuilder("cmd.exe", "/c", "exit").start();
         finished.waitFor(10, TimeUnit.SECONDS);
         UpdateInstaller.PreparedUpdate update = new UpdateInstaller.PreparedUpdate(install,
-                install.resolveSibling("EVEFarm.update"), zip, zipSha256);
+                install.resolveSibling("IsolatedTech.update"), zip, zipSha256);
         Path script = temp.resolve("work").resolve("apply-update-as-administrator.ps1");
         Files.createDirectories(script.getParent());
-        Files.writeString(script, UpdateInstaller.administratorScript(UpdateInstaller.scriptBytes("apply-update.ps1"),
-                update, temp.resolve("updater.log"), finished.pid()), StandardCharsets.UTF_8);
+        Files.writeString(script, UpdateInstaller.administratorScript(AppLayout.WINDOWS,
+                UpdateInstaller.scriptBytes("apply-update.ps1"), update, temp.resolve("updater.log"), finished.pid()),
+                StandardCharsets.UTF_8);
         String command = UpdateInstaller.elevatedCommand(script,
                 scriptSha256 == null ? ReleaseSignature.sha256Hex(script) : scriptSha256,
                 temp.resolve("update-failed.txt"));
@@ -216,17 +218,17 @@ class ApplyUpdateScriptTest {
     @Test
     void asAdministratorTheSignedZipIsUnpackedIntoPlaceAndTheOldVersionRemoved() throws Exception {
         Path install = oldInstall();
-        Files.writeString(install.resolve("EVEFarm.exe - Shortcut.lnk"), "shortcut");
+        Files.writeString(install.resolve("IsolatedTech.exe - Shortcut.lnk"), "shortcut");
         Path zip = releaseZip();
 
         runAsAdministratorWould(install, zip, null, ReleaseSignature.sha256Hex(zip));
 
         assertEquals("new", Files.readString(install.resolve("version.txt")));
         assertEquals("new jar", Files.readString(install.resolve("app").resolve("evefarm.jar")));
-        assertEquals("shortcut", Files.readString(install.resolve("EVEFarm.exe - Shortcut.lnk")));
-        assertFalse(Files.exists(install.resolveSibling("EVEFarm.old")), "the app can't remove it later itself");
-        assertFalse(Files.exists(install.resolveSibling("EVEFarm.update")));
-        assertFalse(Files.exists(install.resolveSibling("EVEFarm.unpack")));
+        assertEquals("shortcut", Files.readString(install.resolve("IsolatedTech.exe - Shortcut.lnk")));
+        assertFalse(Files.exists(install.resolveSibling("IsolatedTech.old")), "the app can't remove it later itself");
+        assertFalse(Files.exists(install.resolveSibling("IsolatedTech.update")));
+        assertFalse(Files.exists(install.resolveSibling("IsolatedTech.unpack")));
         assertTrue(Files.readString(temp.resolve("updater.log")).contains("installed the new version"));
         assertFalse(Files.exists(temp.resolve("update-failed.txt")));
     }
@@ -239,14 +241,14 @@ class ApplyUpdateScriptTest {
         runAsAdministratorWould(install, zip, null, "ab".repeat(32));
 
         assertEquals("old", Files.readString(install.resolve("version.txt")));
-        assertFalse(Files.exists(install.resolveSibling("EVEFarm.unpack")));
-        assertFalse(Files.exists(install.resolveSibling("EVEFarm.update")));
+        assertFalse(Files.exists(install.resolveSibling("IsolatedTech.unpack")));
+        assertFalse(Files.exists(install.resolveSibling("IsolatedTech.update")));
         String reason = UpdateInstaller.takeUpdateFailure(temp.resolve("update-failed.txt")).orElseThrow();
-        assertTrue(reason.contains("changed after EVE Farm checked its signature"), reason);
+        assertTrue(reason.contains("changed after Isolated Tech checked its signature"), reason);
     }
 
     @Test
-    void aSwapScriptChangedAfterEveFarmWroteItIsNotRun() throws Exception {
+    void aSwapScriptChangedAfterTheAppWroteItIsNotRun() throws Exception {
         Path install = oldInstall();
         Path zip = releaseZip();
 
@@ -255,12 +257,12 @@ class ApplyUpdateScriptTest {
         assertEquals("old", Files.readString(install.resolve("version.txt")));
         assertFalse(Files.exists(temp.resolve("updater.log")), "the swap script never started");
         String reason = UpdateInstaller.takeUpdateFailure(temp.resolve("update-failed.txt")).orElseThrow();
-        assertTrue(reason.contains("changed after EVE Farm wrote it"), reason);
+        assertTrue(reason.contains("changed after Isolated Tech wrote it"), reason);
     }
 
     @Test
     void ifTheNewVersionIsMissingTheOldOneIsLeftAlone() throws Exception {
-        Path install = Files.createDirectories(temp.resolve("EVEFarm"));
+        Path install = Files.createDirectories(temp.resolve("IsolatedTech"));
         Files.writeString(install.resolve("version.txt"), "old");
         Path log = temp.resolve("updater.log");
 

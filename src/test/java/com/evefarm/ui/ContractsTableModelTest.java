@@ -1,6 +1,7 @@
 package com.evefarm.ui;
 
 import com.evefarm.model.ContractRow;
+import com.evefarm.model.Party;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -13,7 +14,8 @@ class ContractsTableModelTest {
 
     private static ContractRow contract(String status, String expires) {
         return new ContractRow(1, "Trader", 2, "item_exchange", status, "", null, 100.0, null, null,
-                "2026-09-01T10:00:00Z", expires, null, "Trader", null, null, "Jita", "Jita", false);
+                "2026-09-01T10:00:00Z", expires, null, new Party(1L, "Trader", "character"),
+                new Party(null, null, null), new Party(null, null, null), "Jita", "Jita", false);
     }
 
     @Test

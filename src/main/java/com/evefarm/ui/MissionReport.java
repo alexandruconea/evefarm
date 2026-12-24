@@ -29,7 +29,7 @@ final class MissionReport {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US);
     private static final String GAP = "   ";
 
-    record Line(String label, String value, boolean detail, String tip) {
+    record Line(String label, String value, boolean detail, String tip, Long corporationId) {
     }
 
     record Card(Line total, List<Line> rows) {
@@ -50,14 +50,19 @@ final class MissionReport {
         }
     }
 
-    private record Amount(String label, double value, Unit unit, String tip) {
+    private record Amount(String label, double value, Unit unit, String tip, Long corporationId) {
+
+        Amount(String label, double value, Unit unit, String tip) {
+            this(label, value, unit, tip, null);
+        }
 
         Line full(boolean detail) {
-            return new Line(label, unit.full(value), detail, tip);
+            return new Line(label, unit.full(value), detail, tip, corporationId);
         }
 
         Line in(Unit cardUnit) {
-            return new Line(label, unit == cardUnit ? unit.plain(value) : unit.full(value), true, tip);
+            return new Line(label, unit == cardUnit ? unit.plain(value) : unit.full(value), true, tip,
+                    corporationId);
         }
     }
 
@@ -97,7 +102,7 @@ final class MissionReport {
     private static Parts parts(Report report, double targetIskPerLp) {
         Totals totals = report.totals();
         Line missions = new Line("Missions turned in", String.valueOf(totals.missions()), false,
-                "Counted from the rewards and time bonuses in your wallet journal");
+                "Counted from the rewards and time bonuses in your wallet journal", null);
         Section isk = new Section(new Amount("ISK from missions", totals.isk(), Unit.ISK,
                 "Mission rewards, time bonuses and the bounties of the NPCs killed in missions, after corporation "
                         + "tax, from your wallet journal"), List.of(
@@ -111,7 +116,7 @@ final class MissionReport {
         List<Amount> lpRows = new ArrayList<>();
         for (CorporationLp corporation : report.corporations()) {
             lpRows.add(new Amount(corporation.corporationName(), corporation.points(), Unit.LP,
-                    "The LP earned with " + corporation.corporationName()));
+                    "The LP earned with " + corporation.corporationName(), corporation.corporationId()));
         }
         Amount together = null;
         if (targetIskPerLp > 0) {
@@ -165,7 +170,7 @@ final class MissionReport {
     static List<String> lines(Report report, Period period, String characters, double targetIskPerLp,
                               List<String> notes, Instant saved) {
         List<String> lines = new ArrayList<>();
-        lines.add("EVE Farm - Mission Report");
+        lines.add("Isolated Tech - Mission Report");
         lines.add(period + ": " + periodName(period, report.from(), report.to()));
         lines.add("Characters: " + characters);
         lines.add("Saved " + DateUtil.formatEveMinute(saved) + " EVE");

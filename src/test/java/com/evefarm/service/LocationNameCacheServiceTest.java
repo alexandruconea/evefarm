@@ -23,6 +23,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 class LocationNameCacheServiceTest {
@@ -30,6 +31,9 @@ class LocationNameCacheServiceTest {
     private static final long PILOT = 2124165849L;
     private static final long ALT = 2124165850L;
     private static final long CITADEL = 1_035_466_617_946L;
+    private static final long JITA_4_4 = 60003760L;
+    private static final long ASSEMBLY_PLANT = 1531L;
+    private static final long KEEPSTAR = 35834L;
 
     private UniverseApi universe;
     private LocationCacheDao cache;
@@ -57,21 +61,21 @@ class LocationNameCacheServiceTest {
 
     @Test
     void stationsUseTheStationEndpoint() {
-        when(universe.getStation(60003760L)).thenReturn(new StationDto("Jita IV - Moon 4", 30000142L));
+        when(universe.getStation(JITA_4_4))
+                .thenReturn(new StationDto("Jita IV - Moon 4", 30000142L, ASSEMBLY_PLANT));
 
-        assertEquals("Jita IV - Moon 4", service.resolveLocation(60003760L, PILOT, "token"));
+        assertEquals("Jita IV - Moon 4", service.resolveLocation(JITA_4_4, PILOT, "token"));
 
-        verify(cache).upsert(60003760L, "Jita IV - Moon 4", "station", 30000142L);
+        verify(cache).upsert(JITA_4_4, "Jita IV - Moon 4", "station", 30000142L, ASSEMBLY_PLANT);
     }
 
     @Test
     void structuresUseTheAuthenticatedStructureEndpoint() {
-        when(universe.getStructure(1_035_466_617_946L, "token"))
-                .thenReturn(new StructureDto("Keepstar", 30000142L));
+        when(universe.getStructure(CITADEL, "token")).thenReturn(new StructureDto("Keepstar", 30000142L, KEEPSTAR));
 
-        assertEquals("Keepstar", service.resolveLocation(1_035_466_617_946L, PILOT, "token"));
+        assertEquals("Keepstar", service.resolveLocation(CITADEL, PILOT, "token"));
 
-        verify(cache).upsert(1_035_466_617_946L, "Keepstar", "structure", 30000142L);
+        verify(cache).upsert(CITADEL, "Keepstar", "structure", 30000142L, KEEPSTAR);
     }
 
     @Test
@@ -89,7 +93,7 @@ class LocationNameCacheServiceTest {
 
         assertEquals("Unknown Location #40009082", service.resolveLocation(40009082L, PILOT, "token"));
 
-        verify(cache).upsert(40009082L, "Unknown Location #40009082", "unknown", null);
+        verify(cache).saveUnknown(40009082L, "Unknown Location #40009082");
         verify(universe, never()).getStructure(anyLong(), anyString());
     }
 
@@ -99,7 +103,8 @@ class LocationNameCacheServiceTest {
 
         assertEquals("Location #30000142", service.resolveLocation(30000142L, PILOT, "token"));
 
-        verify(cache, never()).upsert(anyLong(), anyString(), anyString(), any());
+        verify(cache).findName(30000142L, PILOT);
+        verifyNoMoreInteractions(cache);
     }
 
     @Test
@@ -108,7 +113,8 @@ class LocationNameCacheServiceTest {
         LocationNameCacheService names = new LocationNameCacheService(universe, saved);
         when(universe.getStructure(CITADEL, "outsider"))
                 .thenThrow(new EsiException(403, "{\"error\":\"Forbidden\"}"));
-        when(universe.getStructure(CITADEL, "docked")).thenReturn(new StructureDto("Keepstar", 30000142L));
+        when(universe.getStructure(CITADEL, "docked"))
+                .thenReturn(new StructureDto("Keepstar", 30000142L, KEEPSTAR));
 
         names.resolveLocations(List.of(CITADEL), PILOT, "outsider");
         names.resolveLocations(List.of(CITADEL), PILOT, "outsider");

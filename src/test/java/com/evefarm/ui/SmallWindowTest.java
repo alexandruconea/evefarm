@@ -12,6 +12,7 @@ import javax.swing.AbstractButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JScrollPane;
+import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
@@ -92,8 +93,26 @@ class SmallWindowTest {
     }
 
     @Test
+    void tracker() throws Exception {
+        everythingIsInSight(TrackerPanel::new, "Show", "Skill Point Filters...", "Manage Snapshots...");
+    }
+
+    @Test
     void lpStoreOffers() throws Exception {
         everythingIsInSight(LpStorePanel::new, "Show Offers", "LP History...", "Record Purchase...", "Load...");
+    }
+
+    @Test
+    void lpStoreReport() throws Exception {
+        everythingIsInSight(context -> new MissionReportPanel(context, target -> {
+        }), "Today", "Save Report...");
+    }
+
+    @Test
+    void npcKills() throws Exception {
+        everythingIsInSight(KillsPanel::new, "Show", "Export PDF...", "All Profiles");
+        everythingIsInSight(SpawnsPanel::new, "Save as .txt...");
+        everythingIsInSight(OfficersPanel::new, "Scan Gamelogs", "Add...", "Save");
     }
 
     @Test
@@ -109,7 +128,41 @@ class SmallWindowTest {
 
     @Test
     void standings() throws Exception {
-        everythingIsInSight(StandingsPanel::new, "Save...", "Load...");
+        everythingIsInSight(context -> new StandingsPanel(context, agent -> {
+        }), "Save...", "Load...");
+    }
+
+    @Test
+    void agents() throws Exception {
+        everythingIsInSight(context -> new AgentsPanel(context, agent -> {
+        }), "Refresh Agent Data...", "Show on Map");
+    }
+
+    @Test
+    void map() throws Exception {
+        everythingIsInSight(SmallWindowTest::map, "My characters", "Avoid",
+                "JComboBox The security status of each system");
+        everythingIsInSight(context -> {
+            StarMapPanel map = map(context);
+            sideTabs(map).setSelectedIndex(2);
+            return map;
+        }, "Clear", "JComboBox The fewest jumps");
+    }
+
+    private static StarMapPanel map(AppContext context) {
+        return new StarMapPanel(context, agent -> {
+        });
+    }
+
+    private static JTabbedPane sideTabs(Container parent) {
+        for (Component child : parent.getComponents()) {
+            JTabbedPane found = child instanceof JTabbedPane tabs ? tabs
+                    : child instanceof Container container ? sideTabs(container) : null;
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
     }
 
     @Test

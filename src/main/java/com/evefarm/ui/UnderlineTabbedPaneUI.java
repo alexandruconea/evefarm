@@ -36,8 +36,7 @@ public final class UnderlineTabbedPaneUI extends BasicTabbedPaneUI {
     }
 
     private Color separator() {
-        Color shadow = UIManager.getColor("controlShadow");
-        return shadow == null ? new Color(0xD0D0D0) : shadow;
+        return UiColors.themed("controlShadow", new Color(0xD0D0D0));
     }
 
     @Override

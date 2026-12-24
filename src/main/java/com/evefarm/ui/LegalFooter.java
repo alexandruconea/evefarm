@@ -9,7 +9,6 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Cursor;
@@ -26,16 +25,16 @@ final class LegalFooter {
     static final String SIGNUP_URL =
             "https://www.eveonline.com/signup?invc=4f0a151b-7bdb-4115-85da-c1d675681afa";
 
-    static final String SHORT_NOTICE = "EVE Farm code: MIT License  ·  EVE Online names, images and game data "
-            + "© CCP hf.  ·  Not affiliated with Fenris Creations";
+    static final String SHORT_NOTICE = "Code: MIT License  ·  EVE Online names, images and game data © CCP hf.  ·  "
+            + "Not affiliated with Fenris Creations";
 
-    static final String FULL_NOTICE = "EVE Farm's own code is released under the MIT License. The license doesn't "
+    static final String FULL_NOTICE = "Isolated Tech's own code is released under the MIT License. The license doesn't "
             + "cover EVE Online's names, images or game data, which belong to their owners.\n\n"
             + "The icons are from Font Awesome Free by Fonticons, Inc., under the Creative Commons Attribution 4.0 "
             + "License.\n\n"
             + "© 2014 CCP hf. All rights reserved. \"EVE\", \"EVE Online\", \"CCP\", and all related logos and "
             + "images are trademarks or registered trademarks of CCP hf.\n\n"
-            + "EVE Farm is an independent, fan-made application that uses the official EVE Online APIs under the "
+            + "Isolated Tech is an independent, fan-made application that uses the official EVE Online APIs under the "
             + "EVE Developer License Agreement. It is not made, endorsed or supported by Fenris Creations (formerly "
             + "CCP Games), is not affiliated with it in any way, and Fenris Creations is not responsible for its "
             + "content or functioning.";
@@ -47,14 +46,13 @@ final class LegalFooter {
 
     static JPanel create() {
         Color muted = UiColors.muted();
-        Color separator = UIManager.getColor("Separator.foreground");
 
         JLabel notice = new JLabel(SHORT_NOTICE);
         notice.putClientProperty("html.disable", Boolean.TRUE);
         notice.setFont(smaller(notice.getFont()));
         notice.setForeground(muted);
 
-        JLabel signup = link("Free EVE account - supports EVE Farm", muted, () -> openSignupPage(notice));
+        JLabel signup = link("Free EVE account - supports Isolated Tech", muted, () -> openSignupPage(notice));
         JLabel details = link("Legal notice", muted, () -> showFullNotice(notice));
         JLabel dot = new JLabel("·");
         dot.setFont(smaller(dot.getFont()));
@@ -67,7 +65,7 @@ final class LegalFooter {
 
         JPanel footer = new JPanel(new BorderLayout(12, 0));
         footer.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(1, 0, 0, 0, separator != null ? separator : Color.LIGHT_GRAY),
+                BorderFactory.createMatteBorder(1, 0, 0, 0, UiColors.separator()),
                 BorderFactory.createEmptyBorder(3, 10, 4, 16)));
         footer.add(notice, BorderLayout.CENTER);
         footer.add(links, BorderLayout.EAST);
@@ -89,8 +87,7 @@ final class LegalFooter {
 
             @Override
             public void mouseEntered(MouseEvent e) {
-                Color accent = UIManager.getColor("Component.accentColor");
-                link.setForeground(accent != null ? accent : muted);
+                link.setForeground(UiColors.themed("Component.accentColor", muted));
             }
 
             @Override

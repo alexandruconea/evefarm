@@ -4,6 +4,7 @@ import com.evefarm.service.BackupRestoreService;
 import com.evefarm.util.AppInfo;
 import com.evefarm.util.AppPaths;
 import com.evefarm.util.Http;
+import com.evefarm.util.Platform;
 
 import java.io.File;
 import java.io.IOException;
@@ -26,14 +27,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 public final class UpdateInstaller {
 
-    public static final String TRUSTED_DOWNLOAD_PREFIX =
-            "https://github.com/" + AppInfo.REPOSITORY + "/releases/download/";
+    // Once the repository is renamed, GitHub gives the downloads with its new name.
+    private static final Pattern OWN_DOWNLOAD = Pattern.compile(
+            Pattern.quote(AppInfo.OWNER_PAGE) + "[\\w-][\\w.-]*/releases/download/[^/]+/[^/]+");
     private static final long MAX_DOWNLOAD_BYTES = 1024L * 1024 * 1024;
     private static final long MAX_SIGNATURE_BYTES = 4096;
     private static final Duration SILENCE_LIMIT = Duration.ofSeconds(30);
@@ -41,6 +44,8 @@ public final class UpdateInstaller {
     private static final Pattern BEFORE_UPDATE_BACKUP = Pattern.compile(
             Pattern.quote(BEFORE_UPDATE_PREFIX) + "(\\d+(?:\\.\\d+)*)\\.db");
     private static final int KEEP_BEFORE_UPDATE_BACKUPS = 3;
+    // If the menu changes while a window opens, KDE keeps the former icon of an app pinned to the taskbar.
+    private static final Duration UNTIL_THE_WINDOW_IS_OPEN = Duration.ofSeconds(10);
 
     public interface Progress {
         void report(String step, long done, long total);
@@ -59,23 +64,23 @@ public final class UpdateInstaller {
     private final BackupRestoreService backupRestoreService;
     private final AppLayout layout;
     private final String publicKey;
-    private final String trustedDownloadPrefix;
+    private final Predicate<String> trustedDownload;
     private final Path workDir;
     private final Path backupDir;
     private final Duration silenceLimit;
 
     public UpdateInstaller(BackupRestoreService backupRestoreService) {
         this(backupRestoreService, AppLayout.current().orElse(AppLayout.WINDOWS), ReleaseSignature.RELEASE_PUBLIC_KEY,
-                TRUSTED_DOWNLOAD_PREFIX, AppPaths.appDataDir().resolve("updates"), AppPaths.backupDir(),
+                UpdateInstaller::isOwnDownload, AppPaths.appDataDir().resolve("updates"), AppPaths.backupDir(),
                 SILENCE_LIMIT);
     }
 
     UpdateInstaller(BackupRestoreService backupRestoreService, AppLayout layout, String publicKey,
-                    String trustedDownloadPrefix, Path workDir, Path backupDir, Duration silenceLimit) {
+                    Predicate<String> trustedDownload, Path workDir, Path backupDir, Duration silenceLimit) {
         this.backupRestoreService = backupRestoreService;
         this.layout = layout;
         this.publicKey = publicKey;
-        this.trustedDownloadPrefix = trustedDownloadPrefix;
+        this.trustedDownload = trustedDownload;
         this.workDir = workDir;
         this.backupDir = backupDir;
         this.silenceLimit = silenceLimit;
@@ -90,11 +95,11 @@ public final class UpdateInstaller {
     }
 
     public boolean canInstall(Path installDir) {
-        return installDir.getParent() != null && (layout == AppLayout.WINDOWS || parentIsWritable(installDir));
+        return installDir.getParent() != null && (!layout.isLinux() || parentIsWritable(installDir));
     }
 
     public boolean needsAdministrator(Path installDir) {
-        return layout == AppLayout.WINDOWS && !parentIsWritable(installDir);
+        return !layout.isLinux() && !parentIsWritable(installDir);
     }
 
     private static boolean parentIsWritable(Path installDir) {
@@ -146,7 +151,7 @@ public final class UpdateInstaller {
         String signature = downloadSignature(release.signatureUrl(), progress);
         String sha256 = ReleaseSignature.sha256Hex(archive);
         if (!ReleaseSignature.verify(publicKey, release.version(), release.assetName(), sha256, signature)) {
-            throw new SecurityException("The downloaded update isn't signed by the EVE Farm release key - "
+            throw new SecurityException("The downloaded update isn't signed by the Isolated Tech release key - "
                     + "it was not installed.");
         }
         return sha256;
@@ -155,7 +160,7 @@ public final class UpdateInstaller {
     private void unpack(Path archive, Path staged, Progress progress) throws IOException {
         progress.report("Unpacking", 0, 0);
         deleteRecursively(staged);
-        AppArchive.extract(archive, staged);
+        AppArchive.extract(archive, layout.name(), staged);
         if (!layout.isAppFolder(staged)) {
             throw new IOException("The update doesn't contain " + layout.launcher() + " - it was not installed.");
         }
@@ -166,7 +171,7 @@ public final class UpdateInstaller {
         Path log = AppPaths.appDataDir().resolve("logs").resolve("updater.log");
         Files.createDirectories(log.getParent());
         long processId = ProcessHandle.current().pid();
-        if (layout == AppLayout.LINUX) {
+        if (layout.isLinux()) {
             Path script = workDir.resolve("apply-update.sh");
             Files.write(script, new String(scriptBytes("apply-update.sh"), StandardCharsets.UTF_8)
                     .replace("\r\n", "\n").getBytes(StandardCharsets.UTF_8));
@@ -180,7 +185,7 @@ public final class UpdateInstaller {
             return true;
         }
         Path script = workDir.resolve("apply-update-as-administrator.ps1");
-        byte[] swap = administratorScript(scriptBytes("apply-update.ps1"), update, log, processId)
+        byte[] swap = administratorScript(layout, scriptBytes("apply-update.ps1"), update, log, processId)
                 .getBytes(StandardCharsets.UTF_8);
         Files.write(script, swap);
         Path elevate = workDir.resolve("elevate-update.ps1");
@@ -189,8 +194,8 @@ public final class UpdateInstaller {
         Files.deleteIfExists(result);
         String command = elevatedCommand(script, ReleaseSignature.sha256Hex(swap),
                 log.resolveSibling("update-failed.txt"));
-        Process asking = elevateProcess(elevate, workDir, update, encodeCommand(command), log, result, processId)
-                .start();
+        Process asking = elevateProcess(layout, elevate, workDir, update, encodeCommand(command), log, result,
+                processId).start();
         boolean allowed = awaitElevation(asking, result);
         if (!allowed) {
             Files.deleteIfExists(update.archive());
@@ -207,9 +212,11 @@ public final class UpdateInstaller {
         }
     }
 
-    static String administratorScript(byte[] swapScript, PreparedUpdate update, Path log, long processId) {
+    static String administratorScript(AppLayout layout, byte[] swapScript, PreparedUpdate update, Path log,
+                                      long processId) {
         return "& {\r\n" + new String(swapScript, StandardCharsets.UTF_8) + "\r\n}"
                 + " -ProcessId " + processId
+                + " -AppName " + layout.name()
                 + " -InstallDir " + quoted(update.installDir())
                 + " -StagedDir " + quoted(update.stagedDir())
                 + " -LogFile " + quoted(log)
@@ -224,7 +231,7 @@ public final class UpdateInstaller {
                 "  $b = [IO.File]::ReadAllBytes(" + quoted(script) + ")",
                 "  $h = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b))",
                 "  if ($h.Replace('-', '') -ne '" + scriptSha256 + "') {",
-                "    throw 'the update script was changed after EVE Farm wrote it'",
+                "    throw 'the update script was changed after Isolated Tech wrote it'",
                 "  }",
                 "} catch {",
                 "  Set-Content -LiteralPath " + quoted(failureFile) + " -Value $_.Exception.Message -Encoding UTF8",
@@ -248,11 +255,12 @@ public final class UpdateInstaller {
         return out.append('\'').toString();
     }
 
-    static ProcessBuilder elevateProcess(Path script, Path workingDirectory, PreparedUpdate update,
+    static ProcessBuilder elevateProcess(AppLayout layout, Path script, Path workingDirectory, PreparedUpdate update,
                                          String encodedCommand, Path log, Path result, long processId) {
         return windowsPowerShellModules(new ProcessBuilder(AppPaths.powerShell(), "-NoProfile", "-ExecutionPolicy",
                 "Bypass", "-WindowStyle", "Hidden", "-File", script.toString(),
                 "-ProcessId", String.valueOf(processId),
+                "-AppName", layout.name(),
                 "-InstallDir", update.installDir().toString(),
                 "-SwapCommand", encodedCommand,
                 "-LogFile", log.toString(),
@@ -297,12 +305,13 @@ public final class UpdateInstaller {
 
     static ProcessBuilder swapProcess(AppLayout layout, Path script, Path workingDirectory, PreparedUpdate update,
                                       Path log, long processId) {
-        List<String> command = layout == AppLayout.LINUX
+        List<String> command = layout.isLinux()
                 ? List.of("/bin/sh", script.toString(), String.valueOf(processId), update.installDir().toString(),
-                update.stagedDir().toString(), log.toString())
+                update.stagedDir().toString(), log.toString(), layout.name())
                 : List.of(AppPaths.powerShell(), "-NoProfile", "-ExecutionPolicy", "Bypass",
                 "-WindowStyle", "Hidden", "-File", script.toString(),
                 "-ProcessId", String.valueOf(processId),
+                "-AppName", layout.name(),
                 "-InstallDir", update.installDir().toString(),
                 "-StagedDir", update.stagedDir().toString(),
                 "-LogFile", log.toString());
@@ -310,7 +319,7 @@ public final class UpdateInstaller {
                 .directory(workingDirectory.toFile())
                 .redirectErrorStream(true)
                 .redirectOutput(ProcessBuilder.Redirect.DISCARD);
-        if (layout == AppLayout.LINUX) {
+        if (layout.isLinux()) {
             swap.redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null")));
             return swap;
         }
@@ -344,6 +353,18 @@ public final class UpdateInstaller {
         });
         deleteQuietly(AppPaths.appDataDir().resolve("updates"));
         pruneBeforeUpdateBackups(AppPaths.backupDir(), KEEP_BEFORE_UPDATE_BACKUPS);
+        if (Platform.isLinux() && installDirectory().isPresent()) {
+            takeTheNewNameInTheMenu(Path.of(System.getProperty("jpackage.app-path")));
+        }
+    }
+
+    private static void takeTheNewNameInTheMenu(Path launcher) {
+        try {
+            Thread.sleep(UNTIL_THE_WINDOW_IS_OPEN);
+            LinuxMenuEntry.takeTheNewName(LinuxMenuEntry.file(), launcher);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private void download(String url, Path target, long expectedSize, Progress progress) throws IOException {
@@ -363,7 +384,7 @@ public final class UpdateInstaller {
     }
 
     private <T> T get(String url, HttpResponse.BodyHandler<T> body, Http.Received received) throws IOException {
-        if (!url.startsWith(trustedDownloadPrefix)) {
+        if (!trustedDownload.test(url)) {
             throw new IOException("Refusing to download an update from " + url);
         }
         HttpRequest request = HttpRequest.newBuilder(URI.create(url))
@@ -381,6 +402,10 @@ public final class UpdateInstaller {
             Thread.currentThread().interrupt();
             throw new IOException("Interrupted while downloading the update", e);
         }
+    }
+
+    static boolean isOwnDownload(String url) {
+        return OWN_DOWNLOAD.matcher(url).matches();
     }
 
     static void pruneBeforeUpdateBackups(Path directory, int keep) {

@@ -8,7 +8,6 @@ import com.evefarm.ui.column.ColumnTableModel;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.stream.Stream;
 
 public final class StandingsTableModel extends ColumnTableModel<StandingRow> {
 
@@ -48,8 +47,8 @@ public final class StandingsTableModel extends ColumnTableModel<StandingRow> {
                     "The agent's level, 1 to 5: higher levels give harder missions and bigger rewards"),
             new ColumnDef<>("division", "Division", String.class, r -> nullToEmpty(r.divisionName()),
                     "The kind of work the agent gives, such as Security, Distribution or Mining"),
-            new ColumnDef<>("system", "System", String.class, r -> nullToEmpty(r.systemName()),
-                    "The agent's solar system"),
+            new ColumnDef<>("system", "System", MapLink.class, r -> new MapLink(r.systemName(), r.fromId()),
+                    "The agent's solar system. Click the icon to see the agent's station on the map"),
             new ColumnDef<>("fromId", "Agent ID", Long.class, false, StandingRow::fromId,
                     "EVE's ID of the agent"),
             new ColumnDef<>("characterId", "Character ID", Long.class, false, StandingRow::characterId,
@@ -70,11 +69,6 @@ public final class StandingsTableModel extends ColumnTableModel<StandingRow> {
 
     static EveEntity faction(StandingRow row) {
         return new EveEntity(row.factionName(), Kind.FACTION, row.factionId());
-    }
-
-    static Stream<EveEntity> entities(StandingRow row) {
-        return Stream.of(new EveEntity(row.name(), Kind.ofStanding(row.fromType()), row.fromId()),
-                new EveEntity(row.corporationName(), Kind.CORPORATION, row.corporationId()), faction(row));
     }
 
     static String formatStanding(double standing) {

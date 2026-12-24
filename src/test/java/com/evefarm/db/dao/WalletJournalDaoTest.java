@@ -7,6 +7,7 @@ import com.evefarm.model.JournalEntry;
 import com.evefarm.model.JournalPayout;
 import com.evefarm.model.JournalRow;
 import com.evefarm.model.MissionAgent;
+import com.evefarm.model.Party;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -83,8 +84,8 @@ class WalletJournalDaoTest {
 
         JournalRow row = dao.listRows().getFirst();
 
-        assertEquals(new JournalRow.Party(3014399L, "Yasonar Anoh", "character"), row.firstParty());
-        assertEquals(new JournalRow.Party(CHARACTER_ID, "#" + CHARACTER_ID, null), row.secondParty(),
+        assertEquals(new Party(3014399L, "Yasonar Anoh", "character"), row.firstParty());
+        assertEquals(new Party(CHARACTER_ID, "#" + CHARACTER_ID, null), row.secondParty(),
                 "a party whose name isn't known yet shows its ID");
     }
 

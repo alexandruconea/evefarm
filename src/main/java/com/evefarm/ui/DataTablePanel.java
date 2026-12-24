@@ -16,12 +16,13 @@ class DataTablePanel<R> extends TabPanel {
     private final DataTablePanelSupport<R> support;
 
     DataTablePanel(AppContext appContext, String panelKey, ColumnTableModel<R> tableModel, String countNoun,
-                   Supplier<List<R>> rows) {
+                   String emptyText, Supplier<List<R>> rows) {
         JPanel filterBarContainer = new JPanel();
         JLabel countLabel = new JLabel("0 " + countNoun);
         FilteredTable.layOut(this, filterBarContainer, new JScrollPane(table), countLabel);
         support = new DataTablePanelSupport<>(appContext, panelKey, tableModel, table, filterBarContainer,
                 countLabel, countNoun, rows);
+        support.setEmptyText(emptyText);
         support.init();
     }
 

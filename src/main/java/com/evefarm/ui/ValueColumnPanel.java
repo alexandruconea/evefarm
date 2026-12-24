@@ -9,10 +9,7 @@ import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
-import javax.swing.UIManager;
 import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.util.ArrayList;
@@ -27,7 +24,7 @@ final class ValueColumnPanel extends JPanel {
     ValueColumnPanel() {
         super(new BorderLayout(0, 8));
         setOpaque(false);
-        titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, titleLabel.getFont().getSize2D() + 3f));
+        Titles.headline(titleLabel);
         titleLabel.setBorder(BorderFactory.createEmptyBorder(0, 2, 0, 0));
         add(titleLabel, BorderLayout.NORTH);
         JPanel holder = new JPanel(new BorderLayout());
@@ -69,16 +66,15 @@ final class ValueColumnPanel extends JPanel {
             amount.setForeground(UiColors.muted());
         }
         if (emphasized) {
-            name.setFont(name.getFont().deriveFont(Font.BOLD));
-            amount.setFont(amount.getFont().deriveFont(Font.BOLD, amount.getFont().getSize2D() + 2f));
+            Titles.bold(name);
+            Titles.headline(amount);
         }
 
-        Color separator = UIManager.getColor("Separator.foreground");
         int top = row == 0 ? 0 : 1;
         JPanel line = new JPanel(new BorderLayout(16, 0));
         line.setOpaque(false);
         line.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(top, 0, 0, 0, separator == null ? Color.LIGHT_GRAY : separator),
+                BorderFactory.createMatteBorder(top, 0, 0, 0, UiColors.separator()),
                 BorderFactory.createEmptyBorder(9, 0, 9, 0)));
         line.add(name, BorderLayout.WEST);
         line.add(amount, BorderLayout.CENTER);

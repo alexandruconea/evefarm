@@ -126,7 +126,7 @@ class TokenCipherTest {
         IllegalStateException error = assertThrows(IllegalStateException.class,
                 () -> TokenCipher.decrypt(new KeyringProtection(store), stored));
 
-        assertTrue(error.getMessage().contains("no EVE Farm key"));
+        assertTrue(error.getMessage().contains("no Isolated Tech key"));
         assertTrue(store.saved.isEmpty());
     }
 
@@ -134,7 +134,7 @@ class TokenCipherTest {
     void anUnreachableKeyringIsAskedAgainOnlyAfterAPause() {
         MemoryKeyStore store = new MemoryKeyStore();
         String stored = TokenCipher.encrypt(new KeyringProtection(store), "refresh-token");
-        store.failure = new IllegalStateException("EVE Farm couldn't read its key in your desktop keyring");
+        store.failure = new IllegalStateException("Isolated Tech couldn't read its key in your desktop keyring");
         MutableClock clock = new MutableClock();
         KeyringProtection keyring = new KeyringProtection(store, clock);
         int loadsBefore = store.loads;

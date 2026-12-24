@@ -5,6 +5,7 @@ import com.evefarm.ui.column.ColumnDef;
 import com.evefarm.ui.column.ColumnTableModel;
 import com.evefarm.ui.column.Isk;
 import com.evefarm.util.DateUtil;
+import com.evefarm.util.Text;
 
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
@@ -33,11 +34,12 @@ public final class IndustryJobsTableModel extends ColumnTableModel<IndustryJobRo
                     "Manufacturing, research, copying, invention or reactions"),
             new ColumnDef<>("status", "Status", String.class, r -> statusText(r, Instant.now()),
                     "Where the job stands. Ready means it has finished and waits to be delivered"),
-            new ColumnDef<>("blueprint", "Blueprint", String.class, IndustryJobRow::blueprintName,
+            new ColumnDef<>("blueprint", "Blueprint", EveEntity.class,
+                    r -> EveEntity.blueprint(r.blueprintName(), r.blueprintId(), false),
                     "The blueprint the job uses"),
-            new ColumnDef<>("product", "Product", String.class, r -> r.productName() == null ? "" : r.productName(),
+            new ColumnDef<>("product", "Product", EveEntity.class, IndustryJobsTableModel::product,
                     "What the job makes"),
-            new ColumnDef<>("runs", "Runs", String.class, r -> r.runs() == null ? "" : String.valueOf(r.runs()),
+            new ColumnDef<>("runs", "Runs", String.class, r -> r.runs() == null ? "" : Text.count(r.runs()),
                     "How many runs the job has"),
             new ColumnDef<>("cost", "Cost", Isk.class, r -> r.cost() == null ? Isk.NONE : Isk.of(r.cost()),
                     "What starting the job cost: the installation fee and the facility tax"),
@@ -52,6 +54,10 @@ public final class IndustryJobsTableModel extends ColumnTableModel<IndustryJobRo
             new ColumnDef<>("characterId", "Character ID", Long.class, false, IndustryJobRow::characterId,
                     "EVE's ID of the character")
     );
+
+    private static EveEntity product(IndustryJobRow row) {
+        return row.productId() == null ? EveEntity.NONE : EveEntity.item(row.productName(), row.productId());
+    }
 
     public IndustryJobsTableModel() {
         super(COLUMNS);

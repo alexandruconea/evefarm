@@ -148,7 +148,7 @@ public final class LoyaltyPointDao {
 
     public List<LoyaltyPointHistoryRow> listHistory() {
         String sql = """
-                SELECT h.character_id, c.character_name,
+                SELECT h.character_id, c.character_name, h.corporation_id,
                        COALESCE(e.name, 'Corporation #' || h.corporation_id) AS corporation_name,
                        h.loyalty_points,
                        h.loyalty_points - LAG(h.loyalty_points) OVER (
@@ -168,6 +168,7 @@ public final class LoyaltyPointDao {
                     result.add(new LoyaltyPointHistoryRow(
                             rs.getLong("character_id"),
                             rs.getString("character_name"),
+                            rs.getLong("corporation_id"),
                             rs.getString("corporation_name"),
                             rs.getLong("loyalty_points"),
                             JdbcUtil.getNullableLong(rs, "change"),
@@ -182,9 +183,10 @@ public final class LoyaltyPointDao {
 
     public List<LpGain> listGains() {
         String sql = """
-                SELECT character_id, character_name, corporation_name, gained, recorded_at, checked_since
+                SELECT character_id, character_name, corporation_id, corporation_name, gained, recorded_at,
+                       checked_since
                 FROM (
-                  SELECT h.character_id, c.character_name,
+                  SELECT h.character_id, c.character_name, h.corporation_id,
                          COALESCE(e.name, 'Corporation #' || h.corporation_id) AS corporation_name,
                          h.loyalty_points - COALESCE(LAG(h.loyalty_points) OVER corporation,
                            CASE WHEN h.checked_since IS NOT NULL
@@ -207,7 +209,7 @@ public final class LoyaltyPointDao {
                 while (rs.next()) {
                     String since = rs.getString("checked_since");
                     result.add(new LpGain(rs.getLong("character_id"), rs.getString("character_name"),
-                            rs.getString("corporation_name"), rs.getLong("gained"),
+                            rs.getLong("corporation_id"), rs.getString("corporation_name"), rs.getLong("gained"),
                             Instant.parse(rs.getString("recorded_at")), since == null ? null : Instant.parse(since)));
                 }
             } catch (SQLException e) {

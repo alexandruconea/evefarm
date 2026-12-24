@@ -5,10 +5,10 @@ import com.evefarm.service.MissionIncome.AgentTotals;
 import com.evefarm.ui.EveEntity.Kind;
 import com.evefarm.ui.column.ColumnDef;
 import com.evefarm.ui.column.ColumnTableModel;
+import com.evefarm.ui.column.Count;
 import com.evefarm.ui.column.Isk;
 
 import java.util.List;
-import java.util.stream.Stream;
 
 public final class MissionAgentsTableModel extends ColumnTableModel<MissionAgentsTableModel.Row> {
 
@@ -30,10 +30,6 @@ public final class MissionAgentsTableModel extends ColumnTableModel<MissionAgent
             return agent == null ? new EveEntity(null, Kind.FACTION, null)
                     : new EveEntity(agent.factionName(), Kind.FACTION, agent.factionId());
         }
-
-        Stream<EveEntity> links() {
-            return Stream.of(agentLink(), corporationLink(), factionLink());
-        }
     }
 
     private static final List<ColumnDef<Row>> COLUMNS = List.of(
@@ -44,7 +40,7 @@ public final class MissionAgentsTableModel extends ColumnTableModel<MissionAgent
                     "The NPC corporation the agent works for. Click to see it in Standings"),
             new ColumnDef<>("faction", "Faction", EveEntity.class, Row::factionLink,
                     "The faction of the agent's corporation. Click to see it in Standings"),
-            new ColumnDef<>("missions", "Missions", Integer.class, r -> r.totals().missions(),
+            new ColumnDef<>("missions", "Missions", Count.class, r -> new Count(r.totals().missions()),
                     "How many missions were turned in"),
             new ColumnDef<>("rewards", "Rewards", Isk.class, false,
                     r -> Isk.of(r.totals().rewards()),

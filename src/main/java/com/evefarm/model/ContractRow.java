@@ -14,9 +14,9 @@ public record ContractRow(
         String dateIssued,
         String dateExpired,
         String dateCompleted,
-        String issuerName,
-        String assigneeName,
-        String acceptorName,
+        Party issuer,
+        Party assignee,
+        Party acceptor,
         String startLocationName,
         String endLocationName,
         boolean corporation

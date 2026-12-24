@@ -1,6 +1,7 @@
 package com.evefarm.ui;
 
 import javax.swing.BorderFactory;
+import javax.swing.Box;
 import javax.swing.Icon;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -16,12 +17,10 @@ import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Insets;
-import java.awt.LayoutManager;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
@@ -37,16 +36,11 @@ final class MainTabs {
     private static final String CAPTION = "JComponent.titleBarCaption";
     private static final int TAB_HEIGHT = 32;
     private static final int UNDERLINE_HEIGHT = 3;
-    private static final int SIDE_PADDING = 10;
+    private static final int SIDE_PADDING = 8;
     private static final int ICON_TEXT_GAP = 6;
     private static final int ARROW_GAP = 4;
 
-    private final JPanel strip = new JPanel(new StripLayout()) {
-        @Override
-        public Dimension getMaximumSize() {
-            return getPreferredSize();
-        }
-    };
+    private final Box strip = Box.createHorizontalBox();
     private final CardLayout cards = new CardLayout();
     private final JPanel content = new JPanel(cards);
     private final List<TabButton> buttons = new ArrayList<>();
@@ -59,7 +53,6 @@ final class MainTabs {
     MainTabs(Consumer<TabPanel> onSelected, BiConsumer<TabPanel, MouseEvent> onContextMenu) {
         this.onSelected = onSelected;
         this.onContextMenu = onContextMenu;
-        strip.setOpaque(false);
     }
 
     JComponent strip() {
@@ -72,6 +65,15 @@ final class MainTabs {
 
     TabPanel selected() {
         return selected;
+    }
+
+    int width(boolean names) {
+        return buttons.stream().mapToInt(button -> button.width(names)).sum();
+    }
+
+    void showNames(boolean names) {
+        buttons.forEach(button -> button.showName(names));
+        strip.invalidate();
     }
 
     void setTabs(List<Tab> tabs) {
@@ -129,7 +131,7 @@ final class MainTabs {
         for (SubTabs.Page page : subTabs.visiblePages()) {
             JMenuItem item = new JMenuItem(page.title(), page.icon());
             if (page == subTabs.selectedPage()) {
-                item.setFont(item.getFont().deriveFont(Font.BOLD));
+                Titles.bold(item);
             }
             item.setToolTipText(page.toolTip());
             item.addActionListener(event -> subTabs.select(page));
@@ -153,18 +155,13 @@ final class MainTabs {
         menu.show(button, 0, button.getHeight());
     }
 
-    private static Color uiColor(String key, Color fallback) {
-        Color color = UIManager.getColor(key);
-        return color == null ? fallback : color;
-    }
-
     private final class TabButton extends JPanel {
 
         private final Tab tab;
         private final JLabel title;
         private final JLabel arrow = new JLabel(Icons.DROPDOWN);
         private boolean hover;
-        private boolean compact;
+        private boolean named = true;
 
         TabButton(Tab tab) {
             super(new BorderLayout(ARROW_GAP, 0));
@@ -175,7 +172,7 @@ final class MainTabs {
             if (font != null) {
                 title.setFont(font);
             }
-            title.setForeground(uiColor("Menu.foreground", title.getForeground()));
+            title.setForeground(UiColors.themed("Menu.foreground", title.getForeground()));
             setOpaque(false);
             setBorder(BorderFactory.createEmptyBorder(0, SIDE_PADDING, 0, SIDE_PADDING));
             add(title, BorderLayout.CENTER);
@@ -224,18 +221,18 @@ final class MainTabs {
             return tab.panel() instanceof SubTabs subTabs && subTabs.visiblePages().size() > 1;
         }
 
-        void setCompact(boolean compact) {
-            if (this.compact != compact) {
-                this.compact = compact;
-                title.setText(compact ? null : tab.label());
-                setToolTipText(compact ? tab.label() : null);
+        void showName(boolean shown) {
+            if (named != shown) {
+                named = shown;
+                title.setText(shown ? tab.label() : null);
+                setToolTipText(shown ? null : tab.label());
             }
         }
 
-        int widthFor(boolean compactWidth) {
+        int width(boolean withName) {
             Insets insets = getInsets();
             int width = insets.left + insets.right + tab.icon().getIconWidth();
-            if (!compactWidth) {
+            if (withName) {
                 width += ICON_TEXT_GAP + title.getFontMetrics(title.getFont()).stringWidth(tab.label());
             }
             if (hasPages()) {
@@ -246,19 +243,29 @@ final class MainTabs {
 
         @Override
         public Dimension getPreferredSize() {
-            return new Dimension(widthFor(compact), TAB_HEIGHT);
+            return new Dimension(width(named), TAB_HEIGHT);
+        }
+
+        @Override
+        public Dimension getMinimumSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public Dimension getMaximumSize() {
+            return getPreferredSize();
         }
 
         @Override
         protected void paintComponent(Graphics g) {
-            Color accent = uiColor("TabbedPane.underlineColor", Icons.accent());
+            Color accent = UiColors.themed("TabbedPane.underlineColor", Icons.accent());
             boolean isSelected = tab.panel() == selected;
             Color fill = null;
             if (isSelected) {
-                fill = uiColor("TabbedPane.selectedBackground",
+                fill = UiColors.themed("TabbedPane.selectedBackground",
                         new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 22));
             } else if (hover) {
-                fill = uiColor("TabbedPane.hoverColor", new Color(0, 0, 0, 14));
+                fill = UiColors.themed("TabbedPane.hoverColor", new Color(0, 0, 0, 14));
             }
             if (fill != null) {
                 g.setColor(fill);
@@ -268,44 +275,6 @@ final class MainTabs {
                 g.setColor(accent);
                 g.fillRect(2, getHeight() - UNDERLINE_HEIGHT, getWidth() - 4, UNDERLINE_HEIGHT);
             }
-        }
-    }
-
-    private final class StripLayout implements LayoutManager {
-
-        @Override
-        public void addLayoutComponent(String name, Component component) {
-        }
-
-        @Override
-        public void removeLayoutComponent(Component component) {
-        }
-
-        @Override
-        public Dimension preferredLayoutSize(Container parent) {
-            return new Dimension(totalWidth(false), TAB_HEIGHT);
-        }
-
-        @Override
-        public Dimension minimumLayoutSize(Container parent) {
-            return new Dimension(totalWidth(true), TAB_HEIGHT);
-        }
-
-        @Override
-        public void layoutContainer(Container parent) {
-            boolean compact = parent.getWidth() < totalWidth(false);
-            int height = parent.getHeight();
-            int x = 0;
-            for (TabButton button : buttons) {
-                button.setCompact(compact);
-                int width = button.widthFor(compact);
-                button.setBounds(x, 0, width, height);
-                x += width;
-            }
-        }
-
-        private int totalWidth(boolean compact) {
-            return buttons.stream().mapToInt(button -> button.widthFor(compact)).sum();
         }
     }
 }

@@ -7,6 +7,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -47,6 +48,24 @@ class AgentDaoTest {
         dao.replaceAll(List.of(agent(3008416L, "Aakari Ebiahi", "Jita", 30000142L)));
 
         assertFalse(dao.isEmpty());
+    }
+
+    private static AgentRow at(Long station, long id, String name, int level) {
+        return new AgentRow(id, name, 1000035L, "Caldari Navy", 500001L, "Caldari State", "Security", "BasicAgent",
+                level, false, station, "Station " + station, "Jita", 0.95, "Kimotoro", "The Forge", 30000142L,
+                20000020L, 10000002L);
+    }
+
+    @Test
+    void theAgentsOfAFewStationsComeWithTheHighestLevelFirst() {
+        AgentRow beginner = at(1L, 11, "Aakari Ebiahi", 1);
+        AgentRow expert = at(1L, 12, "Ichiro Saihara", 4);
+        AgentRow neighbor = at(2L, 13, "Bakola Teima", 4);
+        dao.replaceAll(List.of(beginner, expert, neighbor, at(3L, 14, "Far Away", 5), at(null, 15, "In Space", 5)));
+
+        assertEquals(List.of(neighbor, expert, beginner), dao.atStations(List.of(1L, 2L)));
+        assertEquals(Optional.of(expert), dao.find(12));
+        assertEquals(Optional.empty(), dao.find(16));
     }
 
     @Test

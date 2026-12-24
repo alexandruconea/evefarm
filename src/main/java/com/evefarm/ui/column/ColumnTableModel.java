@@ -1,5 +1,6 @@
 package com.evefarm.ui.column;
 
+import javax.swing.JTable;
 import javax.swing.table.AbstractTableModel;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,6 +33,10 @@ public class ColumnTableModel<T> extends AbstractTableModel implements ColumnDes
 
     public T rowAt(int index) {
         return rows.get(index);
+    }
+
+    public T shownAt(JTable table, int viewRow) {
+        return viewRow < 0 ? null : rowAt(table.convertRowIndexToModel(viewRow));
     }
 
     @Override

@@ -6,10 +6,7 @@ import com.evefarm.service.CorporationService;
 
 import javax.swing.SwingUtilities;
 import javax.swing.table.TableColumn;
-import java.awt.Cursor;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
-import java.awt.event.MouseMotionAdapter;
+import java.awt.Point;
 
 public final class ContractsPanel extends DataTablePanel<ContractRow> {
 
@@ -21,35 +18,16 @@ public final class ContractsPanel extends DataTablePanel<ContractRow> {
     }
 
     private ContractsPanel(AppContext appContext, ContractsTableModel tableModel) {
-        super(appContext, "contracts", tableModel, "contracts", () -> CorporationService.merged(
-                appContext.contractService.getContractRows(), appContext.corporationService.contractRows(),
-                ContractRow::contractId));
+        super(appContext, "contracts", tableModel, "contracts",
+                "No contracts yet.\nRun Update > Contracts to read them from EVE.", () -> CorporationService.merged(
+                        appContext.contractService.getContractRows(), appContext.corporationService.contractRows(),
+                        ContractRow::contractId));
         this.appContext = appContext;
         this.tableModel = tableModel;
         showInfoColumn();
-        table.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                int viewRow = table.rowAtPoint(e.getPoint());
-                int viewColumn = table.columnAtPoint(e.getPoint());
-                if (!SwingUtilities.isLeftMouseButton(e) || viewRow < 0 || viewColumn < 0) {
-                    return;
-                }
-                boolean infoClick = isInfoColumn(viewColumn) && e.getClickCount() == 1;
-                boolean rowDoubleClick = !isInfoColumn(viewColumn) && e.getClickCount() == 2;
-                if (infoClick || rowDoubleClick) {
-                    openContract(viewRow);
-                }
-            }
-        });
-        table.addMouseMotionListener(new MouseMotionAdapter() {
-            @Override
-            public void mouseMoved(MouseEvent e) {
-                boolean overInfo = table.rowAtPoint(e.getPoint()) >= 0 && isInfoColumn(table.columnAtPoint(e.getPoint()));
-                table.setCursor(overInfo ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR) : null);
-                table.setToolTipText(overInfo ? "Show what's in this contract" : null);
-            }
-        });
+        Clicks.onLinks(table, point -> isOnInfo(point) ? contractAt(point) : null,
+                contract -> "Show what's in this contract", this::open);
+        Clicks.twice(table, point -> isOnInfo(point) ? null : contractAt(point), this::open);
     }
 
     private void showInfoColumn() {
@@ -75,12 +53,16 @@ public final class ContractsPanel extends DataTablePanel<ContractRow> {
         return -1;
     }
 
-    private boolean isInfoColumn(int viewColumn) {
+    private boolean isOnInfo(Point point) {
+        int viewColumn = table.columnAtPoint(point);
         return viewColumn >= 0 && table.convertColumnIndexToModel(viewColumn) == infoModelIndex();
     }
 
-    private void openContract(int viewRow) {
-        ContractRow contract = tableModel.rowAt(table.convertRowIndexToModel(viewRow));
+    private ContractRow contractAt(Point point) {
+        return tableModel.shownAt(table, table.rowAtPoint(point));
+    }
+
+    private void open(ContractRow contract) {
         new ContractContentsDialog(SwingUtilities.getWindowAncestor(this), appContext, contract).setVisible(true);
     }
 }

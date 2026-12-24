@@ -190,18 +190,15 @@ public final class AssetDao {
                 SELECT a.item_id, a.character_id, c.character_name, a.type_id,
                        COALESCE(t.name, 'Type #' || a.type_id)
                            || CASE WHEN a.is_blueprint_copy = 1 THEN ' (Blueprint Copy)' ELSE '' END AS type_name,
-                       t.group_name, t.category_name, a.quantity,
-                       COALESCE(l.name, CASE WHEN a.location_id IS NULL THEN 'Unknown'
-                                             ELSE 'Location #' || a.location_id END) AS location_name,
-                       a.container_name,
-                       a.location_flag, a.is_singleton, t.volume,
-                       a.unit_price, a.total_value
+                       t.group_name, t.category_name, a.quantity, a.container_name,
+                       a.location_flag, a.is_singleton, t.volume, a.unit_price, a.total_value,
+                       %s
                 FROM %s a
                 JOIN characters c ON c.character_id = a.character_id
                 LEFT JOIN type_cache t ON t.type_id = a.type_id
-                LEFT JOIN location_cache l ON l.location_id = a.location_id
+                %s
                 WHERE c.removed_at IS NULL
-                """.formatted(table));
+                """.formatted(Queries.PLACE_COLUMNS, table, Queries.PLACE_TABLES));
         if (month != null) {
             sql.append(" AND a.month = ?");
         }
@@ -231,6 +228,7 @@ public final class AssetDao {
                 if (categoryName != null) {
                     ps.setString(index, categoryName);
                 }
+                Map<Long, AssetRow.Place> places = new HashMap<>();
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         result.add(new AssetRow(
@@ -242,7 +240,7 @@ public final class AssetDao {
                                 rs.getString("group_name"),
                                 rs.getString("category_name"),
                                 rs.getLong("quantity"),
-                                rs.getString("location_name"),
+                                Queries.place(rs, places),
                                 rs.getString("container_name"),
                                 rs.getString("location_flag"),
                                 rs.getInt("is_singleton") == 1,

@@ -50,7 +50,7 @@ final class BackupRestoreFlow {
         JFileChooser chooser = new JFileChooser();
         chooser.setDialogTitle(BACKUP_TITLE);
         chooser.setSelectedFile(new File(BackupRestoreService.defaultBackupFileName()));
-        chooser.setFileFilter(new FileNameExtensionFilter("EVE Farm database (*.db)", "db"));
+        chooser.setFileFilter(new FileNameExtensionFilter("Isolated Tech database (*.db)", "db"));
         if (chooser.showSaveDialog(owner) != JFileChooser.APPROVE_OPTION) {
             return;
         }
@@ -96,7 +96,7 @@ final class BackupRestoreFlow {
 
         JFileChooser chooser = new JFileChooser();
         chooser.setDialogTitle(RESTORE_TITLE);
-        chooser.setFileFilter(new FileNameExtensionFilter("EVE Farm database (*.db)", "db"));
+        chooser.setFileFilter(new FileNameExtensionFilter("Isolated Tech database (*.db)", "db"));
         File autoBackups = AppPaths.backupDir().toFile();
         if (autoBackups.isDirectory()) {
             chooser.setCurrentDirectory(autoBackups);

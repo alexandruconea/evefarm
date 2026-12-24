@@ -4,6 +4,7 @@ import com.evefarm.service.MissionIncome.DayTotals;
 import com.evefarm.service.MissionIncome.Grouping;
 import com.evefarm.ui.column.ColumnDef;
 import com.evefarm.ui.column.ColumnTableModel;
+import com.evefarm.ui.column.Count;
 import com.evefarm.ui.column.Isk;
 import com.evefarm.util.Text;
 
@@ -46,7 +47,8 @@ public final class MissionDaysTableModel extends ColumnTableModel<MissionDaysTab
     private static final List<ColumnDef<Row>> COLUMNS = List.of(
             new ColumnDef<>("day", "Date", When.class, Row::when,
                     "The day, the week or the month, in your local time"),
-            new ColumnDef<>("missions", "Missions", Integer.class, r -> r.day().totals().missions(),
+            new ColumnDef<>("missions", "Missions", Count.class,
+                    r -> new Count(r.day().totals().missions()),
                     "How many missions were turned in"),
             new ColumnDef<>("rewards", "Rewards", Isk.class, false, r -> Isk.of(r.day().totals().rewards()),
                     "The ISK reward of the missions"),

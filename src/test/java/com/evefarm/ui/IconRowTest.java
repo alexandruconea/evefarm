@@ -1,7 +1,5 @@
 package com.evefarm.ui;
 
-import com.evefarm.service.ItemIconService;
-import com.evefarm.service.ItemIconService.EveImage;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.Icon;
@@ -25,16 +23,5 @@ class IconRowTest {
         assertEquals(32, row.getIconHeight());
         assertSame(star, IconRow.of(null, star));
         assertNull(IconRow.of(null, null));
-    }
-
-    @Test
-    void aPortraitNotYetLoadedKeepsItsSize() {
-        ItemIconService icons = new ItemIconService();
-
-        Icon live = icons.liveImage(EveImage.portrait(2124165849L), 32);
-
-        assertEquals(32, live.getIconWidth());
-        assertEquals(32, icons.imageOrPlaceholder(EveImage.portrait(2124165849L), 32).getIconWidth());
-        assertEquals(ItemIconService.RENDER_SIZE, icons.imageOrPlaceholder(null).getIconHeight());
     }
 }

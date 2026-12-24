@@ -2,7 +2,7 @@ package com.evefarm.ui;
 
 import com.evefarm.model.TrackerSnapshot;
 import com.evefarm.service.SnapshotRuns;
-import org.jfree.data.time.Minute;
+import org.jfree.data.time.FixedMillisecond;
 import org.jfree.data.time.TimeSeries;
 import org.jfree.data.time.TimeSeriesCollection;
 
@@ -10,7 +10,6 @@ import java.awt.Color;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -91,7 +90,8 @@ public final class TrackerChartFactory {
             for (TrackerSnapshot snapshot : run) {
                 latestPerCharacter.put(snapshot.characterId(), snapshot);
             }
-            Minute minute = new Minute(Date.from(run.getFirst().capturedAt()));
+            FixedMillisecond minute = new FixedMillisecond(
+                    run.getFirst().capturedAt().truncatedTo(ChronoUnit.MINUTES).toEpochMilli());
             List<TrackerSnapshot> pointSnapshots = new ArrayList<>(latestPerCharacter.values());
 
             addIfVisible(series, "Wallet Balance", minute, pointSnapshots, TrackerSnapshot::walletBalance);
@@ -128,7 +128,7 @@ public final class TrackerChartFactory {
         return dataset;
     }
 
-    private void addIfVisible(Map<String, TimeSeries> series, String name, Minute minute,
+    private void addIfVisible(Map<String, TimeSeries> series, String name, FixedMillisecond minute,
                                List<TrackerSnapshot> pointSnapshots,
                                ToDoubleFunction<TrackerSnapshot> extractor) {
         TimeSeries ts = series.get(name);

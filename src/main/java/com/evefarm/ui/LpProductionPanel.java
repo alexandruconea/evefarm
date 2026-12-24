@@ -56,9 +56,10 @@ public final class LpProductionPanel extends TabPanel {
     private final LpHeatmap heatmap = new LpHeatmap(WeekFields.of(Locale.getDefault()).getFirstDayOfWeek());
     private final JLabel summaryLabel = new JLabel(" ");
     private final JLabel syncLabel = UiColors.mutedLabel(" ");
-    private final JLabel dayLabel = new JLabel(" ");
+    private final JLabel dayLabel = Titles.section(" ");
     private final LpGainsTableModel gainsModel = new LpGainsTableModel();
     private final JTable gainsTable = new JTable(gainsModel);
+    private final EmptyHint dayHint = EmptyHint.in(gainsTable);
     private final AtomicInteger generation = new AtomicInteger();
     private Loaded loaded = new Loaded(List.of(), Map.of(), Map.of(), 0);
     private Map<LocalDate, Day> days = Map.of();
@@ -112,7 +113,7 @@ public final class LpProductionPanel extends TabPanel {
         JScrollPane heatmapScroll = new JScrollPane(heatmapRow, ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER,
                 ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
         heatmapScroll.setBorder(BorderFactory.createEmptyBorder());
-        summaryLabel.setToolTipText("LP is counted each time EVE Farm reads it from EVE: once an hour, as soon as "
+        summaryLabel.setToolTipText("LP is counted each time Isolated Tech reads it from EVE: once an hour, as soon as "
                 + "EVE renews it. LP spent between two reads isn't seen");
         JPanel overview = new JPanel(new BorderLayout(0, 8));
         overview.setBorder(BorderFactory.createEmptyBorder(4, 12, 10, 12));
@@ -120,7 +121,7 @@ public final class LpProductionPanel extends TabPanel {
         JPanel summaryLines = new JPanel(new BorderLayout(0, 4));
         summaryLines.add(summaryLabel, BorderLayout.NORTH);
         summaryLines.add(syncLabel, BorderLayout.SOUTH);
-        syncLabel.setToolTipText("EVE renews your LP once an hour. EVE Farm reads it as soon as EVE has new data, "
+        syncLabel.setToolTipText("EVE renews your LP once an hour. Isolated Tech reads it as soon as EVE has new data, "
                 + "and counts it at the time EVE's data is from");
         overview.add(summaryLines, BorderLayout.CENTER);
 
@@ -215,8 +216,8 @@ public final class LpProductionPanel extends TabPanel {
 
     static String summary(Map<LocalDate, Day> days, LocalDate today, double targetIskPerLp) {
         if (days.isEmpty()) {
-            return "No LP earned that EVE Farm has seen yet. It reads your LP from EVE once an hour, as soon as EVE "
-                    + "renews it.";
+            return "No LP earned that Isolated Tech has seen yet. It reads your LP from EVE once an hour, as soon "
+                    + "as EVE renews it.";
         }
         long week = LpProduction.total(days, today.minusDays(6), today);
         long month = LpProduction.total(days, today.minusDays(29), today);
@@ -233,7 +234,7 @@ public final class LpProductionPanel extends TabPanel {
 
     static String syncText(Instant dataFrom, Instant nextRead, Instant now, ZoneId zone) {
         if (dataFrom == null) {
-            return "EVE Farm hasn't read your LP from EVE yet.";
+            return "Isolated Tech hasn't read your LP from EVE yet.";
         }
         StringBuilder text = new StringBuilder("Matches EVE as of ").append(clock(dataFrom, now, zone));
         if (nextRead != null) {
@@ -255,7 +256,7 @@ public final class LpProductionPanel extends TabPanel {
     private String tipFor(LocalDate date) {
         String day = DAY.format(date);
         if (trackedFrom == null || date.isBefore(trackedFrom)) {
-            return day + ": before EVE Farm started saving your LP";
+            return day + ": before Isolated Tech started saving your LP";
         }
         Day lp = days.get(date);
         if (lp == null) {
@@ -283,7 +284,7 @@ public final class LpProductionPanel extends TabPanel {
         }
         if (lp.includesEarlierDays()) {
             text.append("\nIncludes LP earned since ").append(SINCE.format(lp.earnedSince().atZone(zone)))
-                    .append(", when EVE Farm read it before");
+                    .append(", when Isolated Tech read it before");
         }
         return text.toString();
     }
@@ -294,12 +295,8 @@ public final class LpProductionPanel extends TabPanel {
         Day day = date == null ? null : days.get(date);
         gainsModel.setRows(day == null ? List.of() : day.gains());
         TableStyler.packColumns(gainsTable);
-        if (date == null) {
-            dayLabel.setText("Click a day to see where its LP came from.");
-        } else if (day == null) {
-            dayLabel.setText(DAY.format(date) + ": no LP earned");
-        } else {
-            dayLabel.setText(String.format(Locale.US, "%s: %,d LP", DAY.format(date), day.points()));
-        }
+        dayHint.say(date == null ? "Click a day above to see where its LP came from." : "No LP earned on this day.");
+        dayLabel.setText(date == null ? " " : day == null ? DAY.format(date)
+                : String.format(Locale.US, "%s: %,d LP", DAY.format(date), day.points()));
     }
 }

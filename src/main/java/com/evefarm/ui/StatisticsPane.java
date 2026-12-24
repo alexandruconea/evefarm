@@ -11,13 +11,11 @@ import javax.swing.JTable;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Font;
 
 final class StatisticsPane {
 
     static JSplitPane below(JComponent top, JLabel overallLabel, JComboBox<?> groupByCombo, JTable statsTable) {
-        JLabel statsTitle = new JLabel("Statistics");
-        statsTitle.setFont(statsTitle.getFont().deriveFont(Font.BOLD));
+        JLabel statsTitle = Titles.section("Statistics");
         JPanel groupBy = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         groupBy.add(new JLabel("Group by:"));
         ComboSizing.options(groupByCombo);

@@ -23,7 +23,6 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
@@ -31,6 +30,7 @@ import java.awt.event.MouseEvent;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.LongConsumer;
 
 public final class StandingsPanel extends TabPanel {
 
@@ -38,6 +38,7 @@ public final class StandingsPanel extends TabPanel {
     private static final String AGENTS_KEY = "standingsAgents";
     private static final double DEFAULT_DIVIDER = 0.45;
     private static final int INDENT = 16;
+    private static final String NO_AGENTS = "No standings with agents yet.";
 
     private final AppContext appContext;
     private final StandingsTableModel factionModel = StandingsTableModel.factionsAndCorporations();
@@ -50,7 +51,6 @@ public final class StandingsPanel extends TabPanel {
     private final JLabel agentCount = new JLabel("0 agents");
     private final JLabel agentTitle = new JLabel("Agents");
     private final JButton showAllAgentsButton = new JButton("Show All Agents");
-    private final JLabel hintLabel = new JLabel(" ");
     private final JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT);
     private volatile Set<StandingRow> indented = Set.of();
     private volatile List<StandingRow> allRows = List.of();
@@ -60,30 +60,27 @@ public final class StandingsPanel extends TabPanel {
     private DataTablePanelSupport<StandingRow> factionSupport;
     private DataTablePanelSupport<StandingRow> agentSupport;
 
-    public StandingsPanel(AppContext appContext) {
+    public StandingsPanel(AppContext appContext, LongConsumer showAgentOnMap) {
         this.appContext = appContext;
         buildUi();
-        postInit();
+        postInit(showAgentOnMap);
     }
 
-    private void postInit() {
+    private void postInit(LongConsumer showAgentOnMap) {
         factionSupport = new DataTablePanelSupport<>(appContext, FACTIONS_KEY, factionModel, factionTable,
                 factionFilters, factionCount, "standings", this::loadFactionsAndCorporations);
-        factionSupport.setOnRowsShown(() -> {
-            updateHint();
-            loadImages(factionModel, factionTable);
-            revealPending();
-        });
+        factionSupport.setOnRowsShown(this::revealPending);
+        factionSupport.setEmptyText("No standings yet.\nRun Update > Standings to read them from EVE.\nA character "
+                + "added before Isolated Tech read standings has to be added again in File > Characters...");
         agentSupport = new DataTablePanelSupport<>(appContext, AGENTS_KEY, agentModel, agentTable, agentFilters,
                 agentCount, "agents", this::loadAgents);
-        agentSupport.setOnRowsShown(() -> {
-            loadImages(agentModel, agentTable);
-            revealPendingAgent();
-        });
+        agentSupport.setOnRowsShown(this::revealPendingAgent);
+        agentSupport.setEmptyText(NO_AGENTS);
         factionSupport.init();
         agentSupport.init();
         installColors(factionTable, factionModel, true);
         installColors(agentTable, agentModel, false);
+        MapLink.install(agentTable, showAgentOnMap);
 
         factionTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
@@ -97,11 +94,6 @@ public final class StandingsPanel extends TabPanel {
                 onShown();
             }
         }));
-    }
-
-    private void loadImages(StandingsTableModel model, JTable table) {
-        EveEntityCells.loadImages(model.rows().stream().flatMap(StandingsTableModel::entities),
-                appContext.itemIconService, table::repaint);
     }
 
     @Override
@@ -148,7 +140,7 @@ public final class StandingsPanel extends TabPanel {
                 .filter(row -> row != null && (agent == null || row.characterId() == agent.characterId()))
                 .findFirst()
                 .orElse(null);
-        if (group == null || !selectRow(factionTable, factionModel, group)) {
+        if (group == null || !factionSupport.reveal(group::equals)) {
             factionTable.clearSelection();
         } else if (agent == null) {
             factionTable.requestFocusInWindow();
@@ -165,23 +157,9 @@ public final class StandingsPanel extends TabPanel {
             return;
         }
         pendingAgent = null;
-        if (selectRow(agentTable, agentModel, agent)) {
+        if (agentSupport.reveal(agent::equals)) {
             agentTable.requestFocusInWindow();
         }
-    }
-
-    private static boolean selectRow(JTable table, StandingsTableModel model, StandingRow wanted) {
-        for (int view = 0; view < table.getRowCount(); view++) {
-            if (model.rowAt(table.convertRowIndexToModel(view)).equals(wanted)) {
-                table.setRowSelectionInterval(view, view);
-                if (table.getColumnCount() > 0) {
-                    table.setColumnSelectionInterval(0, table.getColumnCount() - 1);
-                }
-                table.scrollRectToVisible(table.getCellRect(view, 0, true));
-                return true;
-            }
-        }
-        return false;
     }
 
     private List<StandingRow> loadAgents() {
@@ -189,14 +167,15 @@ public final class StandingsPanel extends TabPanel {
     }
 
     private void selectionChanged() {
-        int viewRow = factionTable.getSelectedRow();
-        StandingRow row = viewRow < 0 ? null : factionModel.rowAt(factionTable.convertRowIndexToModel(viewRow));
+        StandingRow row = factionModel.shownAt(factionTable, factionTable.getSelectedRow());
         if (Objects.equals(row, selected)) {
             return;
         }
         selected = row;
         agentTitle.setText(row == null ? "Agents" : "Agents of " + row.name() + " - " + row.characterName());
         showAllAgentsButton.setVisible(row != null);
+        agentSupport.setEmptyText(row == null ? NO_AGENTS : row.characterName() + " has no standings with agents of "
+                + row.name() + " yet.");
         agentSupport.reload();
     }
 
@@ -220,13 +199,6 @@ public final class StandingsPanel extends TabPanel {
             }
         });
         factionTable.setToolTipText("Click a faction or corporation to see its agents on the right");
-    }
-
-    private void updateHint() {
-        hintLabel.setText(factionModel.getRowCount() == 0
-                ? "No standings saved yet. Run Update > Standings. A character added before standings were "
-                + "supported must be added again (File > Characters...)."
-                : " ");
     }
 
     private void installColors(JTable table, StandingsTableModel model, boolean indentCorporations) {
@@ -265,13 +237,9 @@ public final class StandingsPanel extends TabPanel {
     private void buildUi() {
         setLayout(new BorderLayout());
 
-        JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        top.setBorder(BorderFactory.createEmptyBorder(8, 4, 0, 8));
-        top.add(hintLabel);
-
         JLabel factionTitle = new JLabel("Factions and corporations");
-        bold(factionTitle);
-        bold(agentTitle);
+        Titles.bold(factionTitle);
+        Titles.bold(agentTitle);
         showAllAgentsButton.putClientProperty("JButton.buttonType", "toolBarButton");
         int titleHeight = Math.max(agentTitle.getPreferredSize().height,
                 showAllAgentsButton.getPreferredSize().height);
@@ -283,7 +251,6 @@ public final class StandingsPanel extends TabPanel {
         split.setResizeWeight(DEFAULT_DIVIDER);
         split.setBorder(BorderFactory.createEmptyBorder());
 
-        add(top, BorderLayout.NORTH);
         add(split, BorderLayout.CENTER);
     }
 
@@ -300,15 +267,11 @@ public final class StandingsPanel extends TabPanel {
         JPanel header = new JPanel(new BorderLayout(0, 6));
         header.add(title, BorderLayout.NORTH);
         header.add(filters, BorderLayout.CENTER);
-        JPanel panel = new JPanel(new BorderLayout());
-        panel.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+        JPanel panel = new JPanel(new BorderLayout(0, 6));
+        panel.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         panel.add(header, BorderLayout.NORTH);
         panel.add(new JScrollPane(table), BorderLayout.CENTER);
         panel.add(count, BorderLayout.SOUTH);
         return panel;
-    }
-
-    private static void bold(JLabel label) {
-        label.setFont(label.getFont().deriveFont(Font.BOLD));
     }
 }

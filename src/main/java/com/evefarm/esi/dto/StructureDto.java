@@ -6,6 +6,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record StructureDto(
         @JsonProperty("name") String name,
-        @JsonProperty("solar_system_id") long solarSystemId
+        @JsonProperty("solar_system_id") long solarSystemId,
+        @JsonProperty("type_id") Long typeId
 ) {
 }

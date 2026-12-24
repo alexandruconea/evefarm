@@ -12,7 +12,7 @@ class IndustryJobsTableModelTest {
     private static final Instant NOW = Instant.parse("2026-09-29T12:00:00Z");
 
     private static IndustryJobRow job(String status, String endDate) {
-        return new IndustryJobRow(1, "Pilot", 1, 1, status, "Rifter Blueprint", "Rifter", 1, 100.0, "Jita",
+        return new IndustryJobRow(1, "Pilot", 1, 1, status, 691, "Rifter Blueprint", 587, "Rifter", 1, 100.0, "Jita",
                 "2026-09-29T10:00:00Z", endDate, false);
     }
 

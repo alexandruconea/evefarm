@@ -15,7 +15,7 @@ record StandingTarget(Long agentId, List<Long> groupIds, String characterName) {
             case AGENT -> new StandingTarget(entity.id(), ids(corporationId, factionId), characterName);
             case CORPORATION -> new StandingTarget(null, ids(entity.id(), factionId), characterName);
             case FACTION -> new StandingTarget(null, ids(entity.id()), characterName);
-            case CHARACTER, ALLIANCE, OTHER -> new StandingTarget(null, List.of(), characterName);
+            default -> new StandingTarget(null, List.of(), characterName);
         };
     }
 

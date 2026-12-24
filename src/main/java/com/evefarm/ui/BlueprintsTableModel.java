@@ -3,6 +3,7 @@ package com.evefarm.ui;
 import com.evefarm.model.BlueprintRow;
 import com.evefarm.ui.column.ColumnDef;
 import com.evefarm.ui.column.ColumnTableModel;
+import com.evefarm.ui.column.Count;
 import com.evefarm.util.Text;
 
 import java.util.List;
@@ -13,7 +14,8 @@ public final class BlueprintsTableModel extends ColumnTableModel<BlueprintRow> {
             new ColumnDef<>("owner", "Owner", EveEntity.class,
                     r -> EveEntity.owner(r.ownerName(), r.ownerId(), r.corporation()),
                     "The character or the corporation that owns the blueprint"),
-            new ColumnDef<>("blueprint", "Blueprint", String.class, BlueprintRow::typeName,
+            new ColumnDef<>("blueprint", "Blueprint", EveEntity.class,
+                    r -> EveEntity.blueprint(r.typeName(), r.typeId(), r.copy()),
                     "The blueprint's name"),
             new ColumnDef<>("kind", "Kind", String.class, BlueprintsTableModel::kind,
                     "Original or Copy. An original can run forever, a copy has a number of runs"),
@@ -23,7 +25,7 @@ public final class BlueprintsTableModel extends ColumnTableModel<BlueprintRow> {
                     "Time Efficiency: how much faster each run is, in percent"),
             new ColumnDef<>("runs", "Runs", String.class, BlueprintsTableModel::runs,
                     "How many runs a copy has left. Originals have no limit"),
-            new ColumnDef<>("qty", "Qty", Long.class, BlueprintRow::count,
+            new ColumnDef<>("qty", "Qty", Count.class, r -> new Count(r.count()),
                     "How many of them sit together in one stack"),
             new ColumnDef<>("group", "Group", String.class, r -> r.groupName() == null ? "" : r.groupName(),
                     "The blueprint's group, such as Frigate Blueprint"),
@@ -49,6 +51,6 @@ public final class BlueprintsTableModel extends ColumnTableModel<BlueprintRow> {
     }
 
     static String runs(BlueprintRow row) {
-        return row.copy() ? String.valueOf(row.runs()) : "";
+        return row.copy() ? Text.count(row.runs()) : "";
     }
 }

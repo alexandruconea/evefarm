@@ -1,38 +1,34 @@
 package com.evefarm.ui;
 
 import com.evefarm.AppContext;
+import com.evefarm.service.ItemIconService;
+import com.evefarm.service.ItemIconService.EveImage;
 
-import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JList;
-import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.ListSelectionModel;
-import java.awt.BorderLayout;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Window;
 
 final class AbyssIgnoredItemsDialog extends JDialog {
 
     private record Item(int typeId, String name) {
-        @Override
-        public String toString() {
-            return name;
-        }
     }
 
     private final AppContext appContext;
     private final DefaultListModel<Item> model = new DefaultListModel<>();
-    private final JList<Item> list = new JList<>(model);
+    private final JList<Item> list;
     private final JButton stopButton = new JButton("Stop Ignoring", Icons.REMOVE);
     private boolean changed;
 
     private AbyssIgnoredItemsDialog(Window owner, AppContext appContext) {
         super(owner, "Items Ignored as Loot", ModalityType.APPLICATION_MODAL);
         this.appContext = appContext;
+        list = TileList.of(model, item -> new TileList.Look(appContext.itemIconService.liveImage(
+                EveImage.item(item.typeId()), ItemIconService.RENDER_SIZE), item.name()));
         buildUi();
         reload();
         pack();
@@ -50,21 +46,14 @@ final class AbyssIgnoredItemsDialog extends JDialog {
                 + "right-click it in the loot of a run and choose Always Ignore.");
         list.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
         list.addListSelectionListener(e -> stopButton.setEnabled(!list.isSelectionEmpty()));
+        EmptyHint.in(list, "Nothing is ignored.\nTo ignore an item, right-click it in the loot\nof a run and choose "
+                + "Always Ignore.");
         JScrollPane scroll = new JScrollPane(list);
         scroll.setPreferredSize(new Dimension(380, 220));
 
         stopButton.setEnabled(false);
         stopButton.addActionListener(e -> stopIgnoring());
-        JButton closeButton = new JButton("Close", Icons.CANCEL);
-        closeButton.addActionListener(e -> dispose());
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
-        buttons.add(ButtonSizing.row(6, stopButton, closeButton));
-
-        JPanel content = new JPanel(new BorderLayout(0, 8));
-        content.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
-        content.add(scroll, BorderLayout.CENTER);
-        content.add(buttons, BorderLayout.SOUTH);
-        setContentPane(content);
+        Dialogs.fill(this, scroll, Dialogs.closing(this, stopButton, Dialogs.close(this)));
     }
 
     private void reload() {

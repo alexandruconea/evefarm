@@ -36,6 +36,7 @@ import com.evefarm.db.dao.SkillPlanDao;
 import com.evefarm.db.dao.SkillPointFilterDao;
 import com.evefarm.db.dao.SnapshotDao;
 import com.evefarm.db.dao.StandingDao;
+import com.evefarm.db.dao.StarMapDao;
 import com.evefarm.db.dao.TableColumnStateDao;
 import com.evefarm.db.dao.TokenDao;
 import com.evefarm.db.dao.TypeCacheDao;
@@ -56,6 +57,7 @@ import com.evefarm.esi.MarketsApi;
 import com.evefarm.esi.SkillCatalogApi;
 import com.evefarm.esi.SkillsApi;
 import com.evefarm.esi.StandingsApi;
+import com.evefarm.esi.StarMapApi;
 import com.evefarm.esi.UniverseApi;
 import com.evefarm.esi.WalletApi;
 import com.evefarm.service.AbyssLootService;
@@ -67,7 +69,7 @@ import com.evefarm.service.BackupRestoreService;
 import com.evefarm.service.BeltKillMilestoneService;
 import com.evefarm.service.BlueprintService;
 import com.evefarm.service.BuildRankingService;
-import com.evefarm.service.CharacterPortraits;
+import com.evefarm.service.CharacterLocationService;
 import com.evefarm.service.CharacterService;
 import com.evefarm.service.ContractService;
 import com.evefarm.service.EntityNameCacheService;
@@ -99,6 +101,8 @@ import com.evefarm.service.SellingFeesService;
 import com.evefarm.service.SkillCatalogService;
 import com.evefarm.service.SkillService;
 import com.evefarm.service.StandingService;
+import com.evefarm.service.StarMapLiveService;
+import com.evefarm.service.StarMapService;
 import com.evefarm.service.TrackerCombinationService;
 import com.evefarm.service.CorporationService;
 import com.evefarm.service.CorporationTracker;
@@ -117,6 +121,7 @@ import com.evefarm.service.ValueSummaryService;
 import com.evefarm.service.VoiceService;
 import com.evefarm.update.UpdateInstaller;
 import com.evefarm.update.UpdateService;
+import com.evefarm.util.AppPaths;
 
 import java.time.Clock;
 
@@ -184,7 +189,9 @@ public final class AppContext {
     public final TradeHubService tradeHubService;
     public final LpPurchaseService lpPurchaseService;
     public final ItemIconService itemIconService;
-    public final CharacterPortraits characterPortraits;
+    public final StarMapService starMapService;
+    public final StarMapLiveService starMapLiveService;
+    public final CharacterLocationService characterLocationService;
     public final ValueSummaryService valueSummaryService;
     public final TrackerCombinationService trackerCombinationService;
     public final CorporationService corporationService;
@@ -271,8 +278,10 @@ public final class AppContext {
         this.lpOfferPricingService = new LpOfferPricingService(loyaltyApi, fuzzworkApi, industryCatalogService,
                 typeNameCacheService, priceService, marketHistoryService);
         this.lpOfferDepthService = new LpOfferDepthService(marketsApi, universeApi);
-        this.itemIconService = new ItemIconService();
-        this.characterPortraits = new CharacterPortraits(characterService, itemIconService);
+        this.itemIconService = new ItemIconService(AppPaths.iconCacheDir());
+        this.starMapService = new StarMapService(fuzzworkApi, new StarMapDao(database), settingsDao);
+        this.starMapLiveService = new StarMapLiveService(new StarMapApi(esiHttpClient), entityNameCacheService);
+        this.characterLocationService = new CharacterLocationService(authService, characterService, locationApi);
         this.trackerSnapshotService = new TrackerSnapshotService(authService, walletApi, clonesApi, marketsApi,
                 contractsApi, industryApi, skillsApi, loyaltyPointService, priceService, assetDao,
                 snapshotDao, skillPointFilterDao, settingsDao, industryCatalogService);

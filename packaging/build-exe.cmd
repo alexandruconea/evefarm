@@ -33,17 +33,17 @@ rmdir /s /q "%STAGE_DIR%" 2>nul
 mkdir "%STAGE_DIR%"
 copy /y "%PROJECT_DIR%\target\evefarm.jar" "%STAGE_DIR%\evefarm.jar" >nul
 
-echo Packaging EVEFarm.exe...
-rmdir /s /q packaging\dist\EVEFarm 2>nul
+echo Packaging IsolatedTech.exe...
+rmdir /s /q packaging\dist\IsolatedTech 2>nul
 jpackage ^
   --type app-image ^
   --input "%STAGE_DIR%" ^
   --dest packaging\dist ^
-  --name EVEFarm ^
+  --name IsolatedTech ^
   --main-jar evefarm.jar ^
   --main-class com.evefarm.Main ^
   --java-options --enable-native-access=ALL-UNNAMED ^
-  --icon packaging\evefarm.ico ^
+  --icon packaging\isolated-tech.ico ^
   --app-version %APP_VERSION% ^
   --vendor "Alex Conea" ^
   --description "EVE Online multi-character asset and net-worth tracker"
@@ -57,16 +57,16 @@ if errorlevel 1 (
 rmdir /s /q "%STAGE_DIR%" 2>nul
 
 echo Zipping release...
-copy /y packaging\README.txt packaging\dist\EVEFarm\README.txt >nul
-set "ZIP_FILE=packaging\dist\EVEFarm-%APP_VERSION%-win64.zip"
+copy /y packaging\README.txt packaging\dist\IsolatedTech\README.txt >nul
+set "ZIP_FILE=packaging\dist\IsolatedTech-%APP_VERSION%-win64.zip"
 del /q "%ZIP_FILE%" 2>nul
-"%SystemRoot%\System32\tar.exe" -a -c -f "%ZIP_FILE%" -C packaging\dist EVEFarm
+"%SystemRoot%\System32\tar.exe" -a -c -f "%ZIP_FILE%" -C packaging\dist IsolatedTech
 if errorlevel 1 (
   echo Zipping failed.
   pause
   exit /b 1
 )
 
-echo Done: packaging\dist\EVEFarm\EVEFarm.exe
+echo Done: packaging\dist\IsolatedTech\IsolatedTech.exe
 echo       %ZIP_FILE%
 pause

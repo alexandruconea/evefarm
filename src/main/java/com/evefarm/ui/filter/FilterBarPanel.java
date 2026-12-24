@@ -2,9 +2,14 @@ package com.evefarm.ui.filter;
 
 import com.evefarm.db.dao.SavedFilterDao;
 import com.evefarm.ui.ComboSizing;
+import com.evefarm.ui.FoldButton;
 import com.evefarm.ui.Icons;
+import com.evefarm.ui.InlineCompletion;
 import com.evefarm.ui.Inputs;
+import com.evefarm.ui.Tile;
+import com.evefarm.ui.UiColors;
 import com.evefarm.ui.WrapFlowLayout;
+import com.evefarm.util.Text;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -17,12 +22,15 @@ import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.RowFilter;
+import javax.swing.RowSorter;
 import javax.swing.SwingConstants;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.table.TableModel;
 import java.awt.BorderLayout;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,17 +38,19 @@ import java.util.List;
 public final class FilterBarPanel extends JPanel {
 
     private static final String FILTERS = "Filters";
+    private static final int GAP = 4;
 
     private final String panelKey;
     private final List<String> columnNames;
     private final SavedFilterDao savedFilterDao;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final List<FilterRow> rows = new ArrayList<>();
-    private final JPanel rowsPanel = new JPanel();
+    private final JPanel rowsPanel = Tile.open(null);
     private final JTextField searchField = new JTextField(18);
     private final boolean iconInSearchField;
-    private final JToggleButton filtersButton = new JToggleButton(FILTERS);
+    private final JToggleButton filtersButton = new FoldButton(FILTERS);
     private final JLabel countLabel = new JLabel(" ");
+    private final RowSorter<? extends TableModel> allRows;
     private Runnable onFilterChanged = () -> {
     };
     private boolean loading;
@@ -48,15 +58,18 @@ public final class FilterBarPanel extends JPanel {
     private record Saved(String search, List<FilterCondition> conditions) {
     }
 
-    public FilterBarPanel(String panelKey, List<String> columnNames, SavedFilterDao savedFilterDao) {
-        super(new BorderLayout());
+    public FilterBarPanel(String panelKey, List<String> columnNames, JTable table,
+                          RowSorter<? extends TableModel> allRows, SavedFilterDao savedFilterDao) {
+        super(new BorderLayout(0, GAP));
         this.panelKey = panelKey;
         this.columnNames = columnNames;
+        this.allRows = allRows;
         this.savedFilterDao = savedFilterDao;
 
         iconInSearchField = Inputs.search(searchField, "Search");
         ComboSizing.input(searchField);
-        searchField.setToolTipText("Shows only the rows that contain this text in any column");
+        searchField.setToolTipText("Shows only the rows that contain this text in any column. Tab writes the rest "
+                + "shown in gray");
         searchField.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) {
@@ -73,6 +86,8 @@ public final class FilterBarPanel extends JPanel {
                 fireChanged();
             }
         });
+        InlineCompletion.install(searchField, InlineCompletion.Use.SEARCH,
+                typed -> CellCompletion.ofSearch(typed, allRows, table));
         filtersButton.setIcon(Icons.FILTER);
         filtersButton.setToolTipText("Filters by column, such as Amount greater than 1,000,000");
         filtersButton.addActionListener(e -> showRows(filtersButton.isSelected()));
@@ -88,7 +103,7 @@ public final class FilterBarPanel extends JPanel {
             button.putClientProperty("JButton.buttonType", "toolBarButton");
             button.setFocusable(false);
         }
-        countLabel.putClientProperty("FlatLaf.styleClass", "small");
+        countLabel.setForeground(UiColors.muted());
         countLabel.setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 0));
 
         JPanel toolbar = new JPanel(new WrapFlowLayout(2, 2));
@@ -106,17 +121,22 @@ public final class FilterBarPanel extends JPanel {
         toolbar.add(countLabel);
 
         rowsPanel.setLayout(new BoxLayout(rowsPanel, BoxLayout.Y_AXIS));
-        rowsPanel.setVisible(false);
-        setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
+        rowsPanel.setBorder(BorderFactory.createEmptyBorder(GAP, GAP, GAP, GAP));
+        showRows(false);
         add(toolbar, BorderLayout.NORTH);
         add(rowsPanel, BorderLayout.CENTER);
 
         addRow(new FilterCondition());
     }
 
+    private String complete(FilterCondition condition) {
+        return CellCompletion.ofFilter(condition, columnNames, allRows.getModel());
+    }
+
     private void showRows(boolean show) {
         filtersButton.setSelected(show);
         rowsPanel.setVisible(show);
+        setBorder(BorderFactory.createEmptyBorder(GAP, 6, show ? GAP : 0, 6));
         revalidate();
         repaint();
     }
@@ -126,12 +146,12 @@ public final class FilterBarPanel extends JPanel {
     }
 
     public void setRowCounts(int shown, int total) {
-        countLabel.setText("Showing " + shown + " of " + total);
+        countLabel.setText("Showing " + Text.count(shown) + " of " + Text.count(total));
     }
 
     private void addRow(FilterCondition initial) {
         FilterRow[] self = new FilterRow[1];
-        FilterRow row = new FilterRow(columnNames, this::fireChanged, () -> {
+        FilterRow row = new FilterRow(columnNames, this::complete, this::fireChanged, () -> {
             addRow(new FilterCondition());
             fireChanged();
         }, () -> removeRow(self[0]));
@@ -163,7 +183,7 @@ public final class FilterBarPanel extends JPanel {
         }
     }
 
-    private void clearAll() {
+    public void clearAll() {
         searchField.setText("");
         rows.clear();
         rowsPanel.removeAll();

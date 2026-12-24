@@ -43,7 +43,7 @@ public final class AbyssRunsTableModel extends ColumnTableModel<AbyssalRun> {
             new ColumnDef<>("notes", "Notes", String.class, r -> nullToEmpty(r.notes()),
                     "Your notes on the run"),
             new ColumnDef<>("runId", "Run ID", Long.class, false, AbyssalRun::id,
-                    "EVE Farm's number for the run"),
+                    "Isolated Tech's number for the run"),
             new ColumnDef<>("characterId", "Character ID", Long.class, false, AbyssalRun::characterId,
                     "EVE's ID of the character")
     );

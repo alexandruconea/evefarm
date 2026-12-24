@@ -3,8 +3,9 @@ process_id=$1
 install_dir=${2%/}
 staged_dir=${3%/}
 log_file=$4
-launch=${5:-launch}
-wait_seconds=${6:-120}
+app_name=$5
+launch=${6:-launch}
+wait_seconds=${7:-120}
 
 previous_dir="$install_dir.old"
 failure_file="$(dirname "$log_file")/update-failed.txt"
@@ -17,7 +18,7 @@ log() {
 
 fail() {
     log "update failed: $1"
-    printf '%s\n' "$1" > "$failure_file" || log "could not record the failure for EVE Farm"
+    printf '%s\n' "$1" > "$failure_file" || log "could not record the failure for Isolated Tech"
     if [ ! -e "$install_dir" ] && [ -d "$previous_dir" ]; then
         if mv "$previous_dir" "$install_dir"; then
             log "restored the previous version"
@@ -39,11 +40,11 @@ move_back_own_files() {
 }
 
 apply_update() {
-    log "waiting for EVE Farm (pid $process_id) to exit"
+    log "waiting for Isolated Tech (pid $process_id) to exit"
     waited=0
     while kill -0 "$process_id" 2>/dev/null; do
         if [ "$waited" -ge "$wait_seconds" ]; then
-            fail "EVE Farm did not exit"
+            fail "Isolated Tech did not exit"
             return 1
         fi
         sleep 1
@@ -73,7 +74,7 @@ apply_update() {
 
 apply_update
 
-if [ "$launch" = launch ] && [ -x "$install_dir/bin/EVEFarm" ]; then
+if [ "$launch" = launch ] && [ -x "$install_dir/bin/$app_name" ]; then
     cd "$HOME" 2>/dev/null || cd /
-    nohup "$install_dir/bin/EVEFarm" >/dev/null 2>&1 &
+    nohup "$install_dir/bin/$app_name" >/dev/null 2>&1 &
 fi

@@ -3,6 +3,7 @@ package com.evefarm.ui;
 import javax.swing.BorderFactory;
 import javax.swing.JTextArea;
 import javax.swing.UIManager;
+import javax.swing.text.DefaultCaret;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Insets;
@@ -12,6 +13,7 @@ final class TextAreaStyler {
     static void informational(JTextArea area) {
         common(area);
         area.setFocusable(false);
+        ((DefaultCaret) area.getCaret()).setUpdatePolicy(DefaultCaret.NEVER_UPDATE);
         area.setOpaque(false);
         area.setBorder(BorderFactory.createEmptyBorder());
     }

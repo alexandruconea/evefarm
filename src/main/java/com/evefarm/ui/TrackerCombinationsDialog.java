@@ -4,7 +4,6 @@ import com.evefarm.service.IncomeSources;
 import com.evefarm.service.TrackerCombination;
 import com.evefarm.service.TrackerCombinationService;
 
-import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.DefaultListModel;
@@ -19,7 +18,6 @@ import javax.swing.JScrollPane;
 import javax.swing.ListSelectionModel;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Window;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -49,7 +47,8 @@ final class TrackerCombinationsDialog extends JDialog {
     private final BiConsumer<String, Map<String, String>> onSaved;
     private final Renames renames;
     private final DefaultListModel<TrackerCombination> combinations = new DefaultListModel<>();
-    private final JList<TrackerCombination> list = new JList<>(combinations);
+    private final JList<TrackerCombination> list = TileList.of(combinations,
+            combination -> new TileList.Look(null, combination.name()));
     private final Map<String, JCheckBox> partBoxes = new LinkedHashMap<>();
     private final JButton renameButton = new JButton("Rename...");
     private final JButton deleteButton = new JButton("Delete", Icons.REMOVE);
@@ -65,14 +64,7 @@ final class TrackerCombinationsDialog extends JDialog {
         renames = new Renames(existing.stream().map(TrackerCombination::name).toList());
 
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        list.setCellRenderer((jList, combination, index, isSelected, cellHasFocus) -> {
-            JLabel label = new JLabel(combination.name());
-            label.setOpaque(true);
-            label.setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 6));
-            label.setBackground(isSelected ? jList.getSelectionBackground() : jList.getBackground());
-            label.setForeground(isSelected ? jList.getSelectionForeground() : jList.getForeground());
-            return label;
-        });
+        EmptyHint.in(list, "No combinations.\nNew... makes one.");
         list.addListSelectionListener(e -> showParts());
 
         JButton newButton = new JButton("New...", Icons.ADD);
@@ -87,33 +79,24 @@ final class TrackerCombinationsDialog extends JDialog {
 
         JPanel parts = new JPanel();
         parts.setLayout(new BoxLayout(parts, BoxLayout.Y_AXIS));
-        JLabel owned = new JLabel("Adds up what you own:");
+        JLabel owned = Titles.section("Adds up what you own");
         owned.setToolTipText("The values of the Tracker snapshots");
         parts.add(owned);
         for (String part : TrackerCombination.SNAPSHOT_PARTS) {
             addPartBox(parts, part, PART_TIPS.get(part));
         }
         parts.add(Box.createVerticalStrut(8));
-        JLabel earned = new JLabel("And what you earned:");
+        JLabel earned = Titles.section("And what you earned");
         earned.setToolTipText(EARNED_TIP);
         parts.add(earned);
         for (IncomeSources.Source source : IncomeSources.Source.values()) {
             addPartBox(parts, source.label(), source.description());
         }
 
-        JButton save = new JButton("Save", Icons.SAVE);
-        save.addActionListener(e -> save());
-        JButton cancel = new JButton("Cancel", Icons.CANCEL);
-        cancel.addActionListener(e -> dispose());
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        buttons.add(ButtonSizing.row(6, save, cancel));
-
-        JPanel content = new JPanel(new BorderLayout(12, 10));
-        content.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+        JPanel content = new JPanel(new BorderLayout(12, 0));
         content.add(left, BorderLayout.CENTER);
         content.add(parts, BorderLayout.EAST);
-        content.add(buttons, BorderLayout.SOUTH);
-        setContentPane(content);
+        Dialogs.fill(this, content, Dialogs.confirming(this, Dialogs.save(this::save), Dialogs.cancel(this)));
 
         int selected = 0;
         for (int i = 0; i < combinations.size(); i++) {

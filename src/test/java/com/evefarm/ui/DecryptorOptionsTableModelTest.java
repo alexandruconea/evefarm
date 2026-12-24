@@ -3,6 +3,7 @@ package com.evefarm.ui;
 import com.evefarm.model.Decryptor;
 import com.evefarm.model.InventionSource;
 import com.evefarm.service.IndustryService.Option;
+import com.evefarm.service.ItemIconService.EveImage;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -18,10 +19,16 @@ class DecryptorOptionsTableModelTest {
 
     @Test
     void tech3ShowsTheRelicAndTech2OnlyTheDecryptor() {
-        assertEquals("No decryptor", DecryptorOptionsTableModel.inventedWith(option(null, null)));
-        assertEquals("Accelerant Decryptor", DecryptorOptionsTableModel.inventedWith(option(null, ACCELERANT)));
-        assertEquals("Wrecked Thruster Sections", DecryptorOptionsTableModel.inventedWith(option(WRECKED, null)));
-        assertEquals("Wrecked Thruster Sections + Accelerant Decryptor",
-                DecryptorOptionsTableModel.inventedWith(option(WRECKED, ACCELERANT)));
+        assertShown("No decryptor", null, option(null, null));
+        assertShown("Accelerant Decryptor", EveImage.item(34201), option(null, ACCELERANT));
+        assertShown("Wrecked Thruster Sections", EveImage.item(30562), option(WRECKED, null));
+        assertShown("Wrecked Thruster Sections + Accelerant Decryptor", EveImage.item(30562),
+                option(WRECKED, ACCELERANT));
+    }
+
+    private static void assertShown(String name, EveImage picture, Option option) {
+        EveEntity shown = DecryptorOptionsTableModel.inventedWith(option);
+        assertEquals(name, shown.toString());
+        assertEquals(picture, shown.image());
     }
 }

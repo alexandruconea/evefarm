@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 class AssetDaoTest {
 
@@ -85,6 +86,31 @@ class AssetDaoTest {
 
         assertEquals(Map.of(34, 1_550L), assets.usableStock(30000142L));
         assertEquals(Map.of(34, 1_750L), assets.usableStock(null));
+    }
+
+    @Test
+    void anAssetTellsWhereItIsAndWhatKindOfStationThatIs() throws SQLException {
+        long citadel = 1_035_466_617_946L;
+        long amarr = 60008494L;
+        long hidden = 1_035_466_617_947L;
+        new LocationCacheDao(database).upsert(citadel, "Home Fortizar", "structure", 30000142L, 35833L);
+        try (Statement statement = database.connection().createStatement()) {
+            statement.execute("INSERT INTO sde_map_station(station_id, system_id, name, type_id) "
+                    + "VALUES (60008494, 30002187, 'Amarr VIII', 1932)");
+        }
+        assets.replaceForCharacter(PILOT, List.of(
+                new AssetEntry(1, 34, 1, citadel, "Hangar", false, false, null, null, 5.0, 40.0),
+                new AssetEntry(2, 34, 1, amarr, "Hangar", false, false, null, null, 5.0, 30.0),
+                new AssetEntry(3, 34, 1, hidden, "Hangar", false, false, null, null, 5.0, 20.0),
+                new AssetEntry(4, 34, 1, citadel, "Hangar", false, false, null, null, 5.0, 10.0)));
+
+        List<AssetRow.Place> places = assets.listRows().stream().map(AssetRow::place).toList();
+
+        assertEquals(List.of(new AssetRow.Place(citadel, "Home Fortizar", 35833L),
+                new AssetRow.Place(amarr, "Amarr VIII", 1932L),
+                new AssetRow.Place(hidden, "Location #" + hidden, null),
+                new AssetRow.Place(citadel, "Home Fortizar", 35833L)), places);
+        assertSame(places.getFirst(), places.getLast(), "read once for all that is there");
     }
 
     @Test

@@ -1,10 +1,7 @@
 package com.evefarm.ui;
 
 import javax.swing.DefaultListModel;
-import javax.swing.JCheckBox;
 import javax.swing.JList;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
@@ -15,7 +12,7 @@ import java.util.function.Function;
 public final class CheckList<T> {
 
     private final DefaultListModel<T> listModel = new DefaultListModel<>();
-    private final JList<T> list = new JList<>(listModel);
+    private final JList<T> list;
     private final Set<String> checked = new LinkedHashSet<>();
     private final Function<T, String> key;
 
@@ -24,27 +21,14 @@ public final class CheckList<T> {
         this.key = key;
         items.forEach(listModel::addElement);
         checked.addAll(checkedKeys);
-        list.setCellRenderer((jList, item, index, isSelected, cellHasFocus) -> {
-            JCheckBox box = new JCheckBox(label.apply(item), checked.contains(key.apply(item)));
-            box.setToolTipText(toolTip.apply(item));
-            box.setBackground(isSelected ? jList.getSelectionBackground() : jList.getBackground());
-            box.setForeground(isSelected ? jList.getSelectionForeground() : jList.getForeground());
-            return box;
-        });
-        list.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                int index = list.locationToIndex(e.getPoint());
-                if (index < 0) {
-                    return;
-                }
-                String clicked = key.apply(listModel.get(index));
-                if (!checked.remove(clicked)) {
-                    checked.add(clicked);
-                }
-                list.repaint();
-            }
-        });
+        list = TileList.ofChecks(listModel, item -> new TileList.Check(label.apply(item), isChecked(item), 0,
+                toolTip.apply(item)), item -> toggle(key.apply(item)));
+    }
+
+    private void toggle(String itemKey) {
+        if (!checked.remove(itemKey)) {
+            checked.add(itemKey);
+        }
     }
 
     public JList<T> list() {

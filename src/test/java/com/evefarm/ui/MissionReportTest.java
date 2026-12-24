@@ -23,7 +23,7 @@ class MissionReportTest {
             List.of(new DayTotals(MONDAY, TOTALS)),
             List.of(new AgentTotals("Yasonar Anoh", 3, 4_000_000, 3_000_000, 9_900_000),
                     new AgentTotals(null, 0, 0, 0, 6_000_000)),
-            List.of(new CorporationLp("Carthum Conglomerate", 12_000)), null);
+            List.of(new CorporationLp(1000064, "Carthum Conglomerate", 12_000)), null);
 
     @Test
     void periodsAreNamedTheWayTheyAreChosen() {
@@ -105,7 +105,7 @@ class MissionReportTest {
         List<String> lines = MissionReport.lines(REPORT, Period.WEEK, "All characters", 0,
                 List.of("A note."), Instant.parse("2026-10-28T22:00:00Z"));
 
-        assertEquals(List.of("EVE Farm - Mission Report", "Week: Mon, Oct 26 to Sun, Nov 1, 2026",
+        assertEquals(List.of("Isolated Tech - Mission Report", "Week: Mon, Oct 26 to Sun, Nov 1, 2026",
                 "Characters: All characters", "Saved 2026-10-28 22:00 EVE", ""), lines.subList(0, 5));
         assertTrue(lines.contains("ISK from missions                 22,900,000.00 ISK"));
         assertTrue(lines.contains("Missions turned in                                3"));

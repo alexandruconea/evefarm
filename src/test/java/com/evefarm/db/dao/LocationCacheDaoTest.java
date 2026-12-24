@@ -19,6 +19,8 @@ class LocationCacheDaoTest {
 
     private static final long JITA_4_4 = 60003760L;
     private static final long CITADEL = 1051964920941L;
+    private static final long GONE = 1051964920942L;
+    private static final long KEEPSTAR = 35834L;
     private static final long PILOT = 2124165849L;
     private static final long ALT = 2124165850L;
 
@@ -45,6 +47,14 @@ class LocationCacheDaoTest {
         }
     }
 
+    private void savedBeforeTypesWereRead(long locationId) throws SQLException {
+        try (PreparedStatement ps = database.connection().prepareStatement(
+                "UPDATE location_cache SET cached_at = '' WHERE location_id = ?")) {
+            ps.setLong(1, locationId);
+            ps.executeUpdate();
+        }
+    }
+
     private void refusedAgo(long characterId, Duration age) throws SQLException {
         try (PreparedStatement ps = database.connection().prepareStatement(
                 "UPDATE location_refusal SET refused_at = ? WHERE character_id = ?")) {
@@ -56,7 +66,7 @@ class LocationCacheDaoTest {
 
     @Test
     void anUnknownLocationIsAskedForAgainAfterADay() throws SQLException {
-        locations.upsert(CITADEL, "Unknown Structure #" + CITADEL, "unknown", null);
+        locations.saveUnknown(CITADEL, "Unknown Structure #" + CITADEL);
         assertEquals(Optional.of("Unknown Structure #" + CITADEL), locations.findName(CITADEL, PILOT));
         assertEquals(Set.of(CITADEL), locations.findExistingIds(List.of(CITADEL), PILOT));
 
@@ -90,12 +100,56 @@ class LocationCacheDaoTest {
         locations.saveRefused(CITADEL, PILOT, "Unknown Structure #" + CITADEL);
         assertEquals(Optional.of("Keepstar"), locations.findName(CITADEL, ALT));
 
-        locations.upsert(CITADEL, "Unknown Structure #" + CITADEL, "unknown", null);
-        savedAgo(CITADEL, Duration.ofDays(2));
+        locations.saveUnknown(GONE, "Unknown Structure #" + GONE);
+        savedAgo(GONE, Duration.ofDays(2));
+        locations.saveRefused(GONE, PILOT, "Unknown Structure #" + GONE);
+
+        assertEquals(Set.of(GONE), locations.findExistingIds(List.of(GONE), PILOT));
+        assertEquals(Set.of(), locations.findExistingIds(List.of(GONE), ALT));
+    }
+
+    @Test
+    void aStructureThatIsGoneKeepsTheNameItHad() {
+        locations.upsert(CITADEL, "Keepstar", "structure", 30000142L, KEEPSTAR);
+
+        locations.saveUnknown(CITADEL, "Unknown Structure #" + CITADEL);
+
+        assertEquals(Optional.of("Keepstar"), locations.findName(CITADEL, PILOT));
+    }
+
+    @Test
+    void aStructureNobodyMayDockAtAnyMoreIsUnknownOnceItIsGone() throws SQLException {
         locations.saveRefused(CITADEL, PILOT, "Unknown Structure #" + CITADEL);
 
-        assertEquals(Set.of(CITADEL), locations.findExistingIds(List.of(CITADEL), PILOT));
+        locations.saveUnknown(CITADEL, "Unknown Structure #" + CITADEL);
+
+        assertEquals(Set.of(CITADEL), locations.findExistingIds(List.of(CITADEL), ALT), "no need to ask as another");
+        savedAgo(CITADEL, Duration.ofDays(2));
         assertEquals(Set.of(), locations.findExistingIds(List.of(CITADEL), ALT));
+    }
+
+    @Test
+    void aPlaceSavedBeforeItsTypeWasReadIsAskedForOnceMore() throws SQLException {
+        locations.upsert(CITADEL, "Keepstar", "structure", 30000142L);
+        savedBeforeTypesWereRead(CITADEL);
+        assertEquals(Set.of(), locations.findExistingIds(List.of(CITADEL), PILOT));
+
+        locations.saveRefused(CITADEL, PILOT, "Unknown Structure #" + CITADEL);
+        assertEquals(Optional.of("Keepstar"), locations.findName(CITADEL, PILOT), "not asked again the same day");
+        assertEquals(Set.of(), locations.findExistingIds(List.of(CITADEL), ALT), "but the others may still dock");
+
+        locations.upsert(CITADEL, "Keepstar", "structure", 30000142L, KEEPSTAR);
+        assertEquals(Set.of(CITADEL), locations.findExistingIds(List.of(CITADEL), ALT));
+    }
+
+    @Test
+    void aPlaceSavedBeforeItsTypeWasReadIsNotAskedForForeverWhenItIsGone() throws SQLException {
+        locations.upsert(CITADEL, "Keepstar", "structure", 30000142L);
+        savedBeforeTypesWereRead(CITADEL);
+
+        locations.saveUnknown(CITADEL, "Unknown Structure #" + CITADEL);
+
+        assertEquals(Optional.of("Keepstar"), locations.findName(CITADEL, ALT));
     }
 
     @Test

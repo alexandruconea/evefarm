@@ -104,6 +104,7 @@ public final class IndustryJobDao {
     public List<IndustryJobRow> listRows(Set<Long> characterIdFilter) {
         StringBuilder sql = new StringBuilder("""
                 SELECT j.character_id, c.character_name, j.job_id, j.activity_id, j.status,
+                       j.blueprint_type_id, j.product_type_id,
                        COALESCE(bp.name, 'Type #' || j.blueprint_type_id) AS blueprint_name,
                        CASE WHEN j.product_type_id IS NULL THEN NULL
                             ELSE COALESCE(pr.name, 'Type #' || j.product_type_id) END AS product_name,
@@ -142,7 +143,9 @@ public final class IndustryJobDao {
                                 rs.getLong("job_id"),
                                 rs.getInt("activity_id"),
                                 rs.getString("status"),
+                                rs.getInt("blueprint_type_id"),
                                 rs.getString("blueprint_name"),
+                                JdbcUtil.getNullableInt(rs, "product_type_id"),
                                 rs.getString("product_name"),
                                 JdbcUtil.getNullableInt(rs, "runs"),
                                 JdbcUtil.getNullableDouble(rs, "cost"),

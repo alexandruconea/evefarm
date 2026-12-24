@@ -16,7 +16,6 @@ import javax.swing.border.Border;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
-import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
@@ -218,12 +217,12 @@ final class IndustryResultCard {
             value.setForeground(line.color());
         }
         if (line.strong()) {
-            label.setFont(label.getFont().deriveFont(Font.BOLD));
+            Titles.bold(label);
             label.setForeground(UIManager.getColor("Label.foreground"));
-            value.setFont(value.getFont().deriveFont(Font.BOLD));
+            Titles.bold(value);
         }
         if (!ruled) {
-            value.setFont(value.getFont().deriveFont(Font.BOLD));
+            Titles.bold(value);
         }
         label.setToolTipText(line.detail());
         value.setToolTipText(line.detail());
@@ -285,8 +284,7 @@ final class IndustryResultCard {
             return FlatLaf.isLafDark() ? new Color(110, 200, 120) : new Color(46, 125, 50);
         }
         if (value < 0) {
-            Color red = UIManager.getColor("Actions.Red");
-            return red != null ? red : new Color(0xDB5860);
+            return UiColors.danger();
         }
         return null;
     }

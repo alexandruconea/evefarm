@@ -13,6 +13,7 @@ import com.evefarm.ui.LightLaf;
 import com.evefarm.ui.MainFrame;
 import com.evefarm.ui.TableStyler;
 import com.evefarm.ui.UnderlineTabbedPaneUI;
+import com.evefarm.util.AppInfo;
 import com.evefarm.util.AppLogging;
 import com.evefarm.util.AppPaths;
 import com.evefarm.util.Platform;
@@ -43,17 +44,14 @@ public final class Main {
             Optional<SingleInstance> acquired = SingleInstance.acquire(AppPaths.createAppDataDir());
             if (acquired.isEmpty()) {
                 if (!SingleInstance.signalRunningInstance(AppPaths.appDataDir())) {
-                    showMessage(Platform.isWindows()
-                                    ? "EVE Farm is already running - look for its window or its icon in the "
-                                    + "system tray."
-                                    : "EVE Farm is already running - look for its window in the taskbar.",
-                            JOptionPane.INFORMATION_MESSAGE);
+                    showMessage("Isolated Tech is already running - look for its window or its icon in the "
+                            + "system tray.", JOptionPane.INFORMATION_MESSAGE);
                 }
                 return;
             }
             instance = acquired.get();
         } catch (IOException e) {
-            System.err.println("Couldn't check for another running EVE Farm: " + e.getMessage());
+            System.err.println("Couldn't check for another running Isolated Tech: " + e.getMessage());
         }
 
         AppLogging.init();
@@ -63,7 +61,7 @@ public final class Main {
             startApp(instance);
         } catch (Exception e) {
             LOG.log(Level.SEVERE, "Fatal error during startup", e);
-            showMessage("EVE Farm couldn't start:\n" + describe(e) + "\n\nDetails are in the log folder:\n"
+            showMessage("Isolated Tech couldn't start:\n" + describe(e) + "\n\nDetails are in the log folder:\n"
                     + AppPaths.appDataDir().resolve("logs"), JOptionPane.ERROR_MESSAGE);
             System.exit(1);
         }
@@ -74,7 +72,7 @@ public final class Main {
             System.err.println(message);
             return;
         }
-        JOptionPane.showMessageDialog(null, message, "EVE Farm", type);
+        JOptionPane.showMessageDialog(null, message, AppInfo.NAME, type);
     }
 
     private static String describe(Throwable error) {
@@ -141,7 +139,7 @@ public final class Main {
             frame.setVisible(true);
             if (showRestoreUndone) {
                 JOptionPane.showMessageDialog(frame,
-                        "The backup you restored couldn't be opened, so EVE Farm put your previous data back.\n\n"
+                        "The backup you restored couldn't be opened, so Isolated Tech put your previous data back.\n\n"
                                 + "Details are in the log folder:\n" + AppPaths.appDataDir().resolve("logs"),
                         "Restore Data", JOptionPane.WARNING_MESSAGE);
             }
@@ -156,7 +154,7 @@ public final class Main {
             return;
         }
         JOptionPane.showMessageDialog(null,
-                TokenCipher.unavailableMessage() + "\n\nEVE Farm never stores logins or API keys in plaintext, so "
+                TokenCipher.unavailableMessage() + "\n\nIsolated Tech never stores logins or API keys in plaintext, so "
                         + "adding characters won't work until then.",
                 "Secret Storage Unavailable", JOptionPane.WARNING_MESSAGE);
     }

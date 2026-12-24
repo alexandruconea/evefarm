@@ -18,6 +18,12 @@ class DateUtilTest {
     }
 
     @Test
+    void theHourIsShownInEveTime() {
+        assertEquals("09:30", DateUtil.formatEveHour(Instant.parse("2026-12-24T09:30:59Z")));
+        assertEquals("", DateUtil.formatEveHour(null));
+    }
+
+    @Test
     void anIsoInstantThatCantBeReadIsShownAsItIs() {
         assertEquals("", DateUtil.formatIsoInstant(null));
         assertEquals("yesterday", DateUtil.formatIsoInstant("yesterday"));

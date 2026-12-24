@@ -5,8 +5,8 @@ import com.evefarm.service.IndustryCalculator.Facility;
 import com.evefarm.service.IndustryCalculator.Security;
 import com.evefarm.service.IndustryCalculator.Structure;
 import com.evefarm.service.StructureRigs;
+import com.evefarm.util.Text;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
@@ -16,10 +16,8 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import javax.swing.plaf.basic.BasicHTML;
 import javax.swing.text.View;
-import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -57,7 +55,6 @@ final class StructureRigsDialog extends JDialog {
         this.structure = current;
 
         JPanel form = new JPanel(new GridBagLayout());
-        form.setBorder(BorderFactory.createEmptyBorder(12, 12, 4, 12));
         int row = 0;
         if (structures.size() > 1) {
             JComboBox<Structure> structureCombo = new JComboBox<>(structures.toArray(new Structure[0]));
@@ -88,23 +85,14 @@ final class StructureRigsDialog extends JDialog {
         JLabel help = UiColors.mutedLabel("");
         wrap(help, note);
         GridBagConstraints c = constraints(1, row);
-        c.insets = new Insets(10, 0, 4, 10);
+        c.insets = new Insets(10, 0, 0, 0);
         form.add(help, c);
 
-        JButton save = new JButton("Save", Icons.SAVE);
-        save.addActionListener(e -> {
+        JButton save = Dialogs.save(() -> {
             choice = new Choice(structure, chosen());
             dispose();
         });
-        JButton cancel = new JButton("Cancel", Icons.CANCEL);
-        cancel.addActionListener(e -> dispose());
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        buttons.add(ButtonSizing.row(6, save, cancel));
-
-        setLayout(new BorderLayout());
-        add(form, BorderLayout.CENTER);
-        add(buttons, BorderLayout.SOUTH);
-        getRootPane().setDefaultButton(save);
+        Dialogs.fill(this, form, Dialogs.confirming(this, save, Dialogs.cancel(this)));
         fill();
         pack();
         setLocationRelativeTo(parent);
@@ -224,8 +212,7 @@ final class StructureRigsDialog extends JDialog {
             label.setPreferredSize(new Dimension(SLOT_WIDTH, 0));
             return;
         }
-        label.setText("<html>" + text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-                + "</html>");
+        label.setText("<html>" + Text.escapeHtml(text) + "</html>");
         View view = (View) label.getClientProperty(BasicHTML.propertyKey);
         view.setSize(SLOT_WIDTH, 0);
         label.setPreferredSize(new Dimension(SLOT_WIDTH, (int) Math.ceil(view.getPreferredSpan(View.Y_AXIS))));
@@ -240,7 +227,7 @@ final class StructureRigsDialog extends JDialog {
         c.gridx = column;
         c.gridy = row;
         c.anchor = GridBagConstraints.WEST;
-        c.insets = new Insets(3, 0, 3, 10);
+        c.insets = new Insets(3, 0, 3, column == 0 ? 10 : 0);
         return c;
     }
 }

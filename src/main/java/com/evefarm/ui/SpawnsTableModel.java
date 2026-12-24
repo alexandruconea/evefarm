@@ -3,6 +3,7 @@ package com.evefarm.ui;
 import com.evefarm.model.SpawnRow;
 import com.evefarm.ui.column.ColumnDef;
 import com.evefarm.ui.column.ColumnTableModel;
+import com.evefarm.ui.column.Count;
 import com.evefarm.ui.column.Isk;
 import com.evefarm.util.DateUtil;
 
@@ -20,7 +21,7 @@ public final class SpawnsTableModel extends ColumnTableModel<SpawnRow> {
                     "The solar system of the fight"),
             new ColumnDef<>("kind", "Kind", String.class, SpawnRow::kind,
                     "The strongest NPC of the spawn: Officer, Commander, Belt rat, Missions or Other"),
-            new ColumnDef<>("killed", "Killed", Integer.class, SpawnRow::killed,
+            new ColumnDef<>("killed", "Killed", Count.class, r -> new Count(r.killed()),
                     "How many NPCs your characters killed"),
             new ColumnDef<>("bounty", "Bounty", Isk.class,
                     r -> r.bounty() > 0 ? Isk.of(r.bounty()) : Isk.NONE,

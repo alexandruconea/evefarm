@@ -12,16 +12,23 @@ import javax.swing.JTable;
 import javax.swing.LayoutStyle;
 import javax.swing.table.TableRowSorter;
 import java.awt.BorderLayout;
+import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
+import java.util.stream.IntStream;
 
 final class FilteredTable<R> {
+
+    static final String NOTHING_MATCHES = "Nothing here matches the search and the filters.";
 
     private final JTable table;
     private final ColumnTableModel<R> tableModel;
     private final TableRowSorter<ColumnTableModel<R>> sorter;
     private final FilterBarPanel filterBarPanel;
     private final Runnable onFiltered;
+    private final EmptyHint hint;
+    private String emptyText = "";
 
     FilteredTable(AppContext appContext, String panelKey, ColumnTableModel<R> tableModel, JTable table,
                   JPanel filterBarContainer) {
@@ -31,17 +38,29 @@ final class FilteredTable<R> {
 
     FilteredTable(AppContext appContext, String panelKey, ColumnTableModel<R> tableModel, JTable table,
                   JPanel filterBarContainer, Runnable onFiltered) {
+        this(appContext, panelKey, tableModel, SortableTables.install(table, tableModel), table, filterBarContainer,
+                onFiltered);
+    }
+
+    FilteredTable(AppContext appContext, String panelKey, ColumnTableModel<R> tableModel,
+                  TableRowSorter<ColumnTableModel<R>> sorter, JTable table, JPanel filterBarContainer,
+                  Runnable onFiltered) {
         this.table = table;
         this.tableModel = tableModel;
+        this.sorter = sorter;
         this.onFiltered = onFiltered;
-        table.setModel(tableModel);
-        sorter = SortableTables.withColumnChooser(table, tableModel, panelKey, appContext.tableColumnStateDao);
+        ColumnTableModel<?> shown = (ColumnTableModel<?>) table.getModel();
+        SortableTables.chooseColumns(table, shown, panelKey, appContext.tableColumnStateDao);
         EveEntityCells.install(table, appContext.itemIconService);
-        EveEntityCells.loadImagesOfShownRows(table, appContext.itemIconService);
-        ColumnCopySupport.install(table, tableModel);
+        ColumnCopySupport.install(table, shown);
+        hint = EmptyHint.in(table);
 
-        filterBarPanel = new FilterBarPanel(panelKey, tableModel.columnNames(), appContext.savedFilterDao);
-        filterBarPanel.setOnFilterChanged(this::applyFilter);
+        filterBarPanel = new FilterBarPanel(panelKey, tableModel.columnNames(), table, sorter,
+                appContext.savedFilterDao);
+        filterBarPanel.setOnFilterChanged(() -> {
+            applyFilter();
+            table.scrollRectToVisible(new Rectangle(0, 0, 1, 1));
+        });
         filterBarContainer.setLayout(new BorderLayout());
         filterBarContainer.add(filterBarPanel, BorderLayout.CENTER);
     }
@@ -72,23 +91,51 @@ final class FilteredTable<R> {
         );
     }
 
+    void setEmptyText(String text) {
+        emptyText = text;
+    }
+
     void showRows(List<R> rows) {
+        boolean showsAll = sorter.getRowFilter() == null || tableModel.getRowCount() == 0;
         tableModel.setRows(rows);
-        TableStyler.packColumns(table);
+        if (showsAll) {
+            TableStyler.packColumns(table);
+        }
         applyFilter();
     }
 
     List<R> visibleRows() {
-        List<R> visible = new ArrayList<>(table.getRowCount());
-        for (int row = 0; row < table.getRowCount(); row++) {
-            visible.add(tableModel.rowAt(table.convertRowIndexToModel(row)));
+        List<R> visible = new ArrayList<>(sorter.getViewRowCount());
+        for (int row = 0; row < sorter.getViewRowCount(); row++) {
+            visible.add(tableModel.rowAt(sorter.convertRowIndexToModel(row)));
         }
         return visible;
     }
 
+    boolean reveal(Predicate<R> wanted) {
+        List<R> rows = tableModel.rows();
+        int index = IntStream.range(0, rows.size()).filter(i -> wanted.test(rows.get(i))).findFirst().orElse(-1);
+        if (index < 0) {
+            return false;
+        }
+        if (table.convertRowIndexToView(index) < 0) {
+            filterBarPanel.clearAll();
+        }
+        int row = table.convertRowIndexToView(index);
+        table.setRowSelectionInterval(row, row);
+        if (table.getColumnCount() > 0) {
+            table.setColumnSelectionInterval(0, table.getColumnCount() - 1);
+        }
+        Rectangle middle = table.getCellRect(row, 0, true);
+        middle.grow(0, Math.max(0, (table.getVisibleRect().height - middle.height) / 2));
+        table.scrollRectToVisible(middle);
+        return true;
+    }
+
     private void applyFilter() {
         sorter.setRowFilter(filterBarPanel.buildRowFilter());
-        filterBarPanel.setRowCounts(table.getRowCount(), tableModel.getRowCount());
+        filterBarPanel.setRowCounts(sorter.getViewRowCount(), tableModel.getRowCount());
+        hint.say(tableModel.getRowCount() == 0 ? emptyText : NOTHING_MATCHES);
         onFiltered.run();
     }
 }

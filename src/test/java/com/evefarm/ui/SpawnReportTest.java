@@ -5,6 +5,7 @@ import com.evefarm.model.ParsedEncounter;
 import com.evefarm.model.SpawnClass;
 import com.evefarm.model.SpawnMember;
 import com.evefarm.model.SpawnRow;
+import com.evefarm.ui.column.Count;
 import com.evefarm.ui.column.Isk;
 import org.junit.jupiter.api.Test;
 
@@ -23,12 +24,12 @@ class SpawnReportTest {
     @Test
     void numbersAndIskLineUpOnTheRight() {
         DefaultTableModel model = new DefaultTableModel(new Object[][]{
-                {"Alpha", 1200, Isk.of(1_000.0)},
-                {"Be", 3, Isk.NONE}}, new Object[]{"Name", "Count", "Bounty"}) {
+                {"Alpha", new Count(1200), Isk.of(1_000.0)},
+                {"Be", new Count(3), Isk.NONE}}, new Object[]{"Name", "Count", "Bounty"}) {
             @Override
             public Class<?> getColumnClass(int column) {
                 return switch (column) {
-                    case 1 -> Integer.class;
+                    case 1 -> Count.class;
                     case 2 -> Isk.class;
                     default -> String.class;
                 };
@@ -59,7 +60,7 @@ class SpawnReportTest {
         List<String> lines = SpawnReport.lines(List.of(spawn), row -> members, SAVED);
 
         assertEquals(List.of(
-                "EVE Farm - Spawns",
+                "Isolated Tech - Spawns",
                 "Saved 2026-10-06 12:00 EVE",
                 "1 spawn, 3 NPCs killed, 1,500,000.00 ISK bounty",
                 "From 2026-10-05 21:10 to 2026-10-05 21:13 EVE",
@@ -80,7 +81,7 @@ class SpawnReportTest {
 
     @Test
     void anEmptyListStillSaysSo() {
-        assertEquals(List.of("EVE Farm - Spawns", "Saved 2026-10-06 12:00 EVE",
+        assertEquals(List.of("Isolated Tech - Spawns", "Saved 2026-10-06 12:00 EVE",
                 "0 spawns, 0 NPCs killed, 0.00 ISK bounty"), SpawnReport.lines(List.of(), row -> List.of(), SAVED));
     }
 }

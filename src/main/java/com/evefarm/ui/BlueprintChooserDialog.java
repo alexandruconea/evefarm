@@ -1,9 +1,10 @@
 package com.evefarm.ui;
 
 import com.evefarm.model.BlueprintChoice;
+import com.evefarm.service.ItemIconService;
+import com.evefarm.service.ItemIconService.EveImage;
+import com.evefarm.util.Completions;
 
-import javax.swing.BorderFactory;
-import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JDialog;
@@ -16,12 +17,8 @@ import javax.swing.ListSelectionModel;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
-import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Window;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
 import java.util.List;
 import java.util.Locale;
 
@@ -32,15 +29,17 @@ final class BlueprintChooserDialog extends JDialog {
     private final List<BlueprintChoice> choices;
     private final JTextField searchField = new JTextField();
     private final DefaultListModel<BlueprintChoice> listModel = new DefaultListModel<>();
-    private final JList<BlueprintChoice> list = new JList<>(listModel);
-    private final JLabel countLabel = new JLabel(" ");
+    private final JList<BlueprintChoice> list;
+    private final JLabel countLabel = UiColors.mutedLabel(" ");
     private final JButton chooseButton = new JButton("Choose", Icons.ADD);
     private BlueprintChoice chosen;
 
-    BlueprintChooserDialog(Window owner, List<BlueprintChoice> choices) {
+    BlueprintChooserDialog(Window owner, ItemIconService icons, List<BlueprintChoice> choices) {
         super(owner, "Choose a Blueprint", ModalityType.APPLICATION_MODAL);
         this.choices = choices;
-        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+        list = TileList.of(listModel, choice -> new TileList.Look(icons.liveImage(
+                EveImage.blueprint(choice.blueprintId(), false), ItemIconService.RENDER_SIZE), choice.productName(),
+                choice.groupName()));
         buildUi();
         filter();
         setSize(new Dimension(560, 600));
@@ -54,6 +53,9 @@ final class BlueprintChooserDialog extends JDialog {
 
     private void buildUi() {
         Inputs.search(searchField, "Search by what it makes, for example Jaguar");
+        List<String> products = Completions.shortestFirst(choices.stream().map(BlueprintChoice::productName));
+        InlineCompletion.install(searchField, InlineCompletion.Use.SEARCH,
+                typed -> Completions.ofSearch(typed, products));
         searchField.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) {
@@ -77,50 +79,16 @@ final class BlueprintChooserDialog extends JDialog {
             accept();
         });
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        list.setCellRenderer(new DefaultListCellRenderer() {
-            @Override
-            public Component getListCellRendererComponent(JList<?> source, Object value, int index,
-                                                          boolean isSelected, boolean hasFocus) {
-                super.getListCellRendererComponent(source, value, index, isSelected, hasFocus);
-                if (value instanceof BlueprintChoice choice) {
-                    setText(choice.productName() + "   ·   " + (choice.groupName() == null ? "" : choice.groupName()));
-                }
-                return this;
-            }
-        });
-        list.putClientProperty("html.disable", Boolean.TRUE);
+        EmptyHint.in(list, "No blueprint makes that.");
         list.addListSelectionListener(e -> chooseButton.setEnabled(list.getSelectedValue() != null));
-        list.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                if (e.getClickCount() == 2 && list.getSelectedValue() != null) {
-                    accept();
-                }
-            }
-        });
-
-        JPanel top = new JPanel(new BorderLayout(0, 6));
-        top.setBorder(BorderFactory.createEmptyBorder(8, 8, 0, 8));
-        top.add(searchField, BorderLayout.NORTH);
-        top.add(countLabel, BorderLayout.SOUTH);
-
-        JScrollPane scroll = new JScrollPane(list);
-        scroll.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(6, 8, 0, 8),
-                scroll.getBorder()));
+        Clicks.twice(list, point -> PointedRow.thingAt(list, point), choice -> accept());
 
         chooseButton.setEnabled(false);
         chooseButton.addActionListener(e -> accept());
-        JButton cancel = new JButton("Cancel", Icons.CANCEL);
-        cancel.addActionListener(e -> dispose());
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        buttons.add(chooseButton);
-        buttons.add(cancel);
-
-        setLayout(new BorderLayout());
-        add(top, BorderLayout.NORTH);
-        add(scroll, BorderLayout.CENTER);
-        add(buttons, BorderLayout.SOUTH);
-        getRootPane().setDefaultButton(chooseButton);
+        JPanel content = new JPanel(new BorderLayout(0, 8));
+        content.add(searchField, BorderLayout.NORTH);
+        content.add(new JScrollPane(list), BorderLayout.CENTER);
+        Dialogs.fill(this, content, countLabel, Dialogs.confirming(this, chooseButton, Dialogs.cancel(this)));
     }
 
     private void filter() {

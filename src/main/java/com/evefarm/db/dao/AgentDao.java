@@ -10,7 +10,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 public final class AgentDao {
 
@@ -85,46 +87,67 @@ public final class AgentDao {
     }
 
     public List<AgentRow> listAll() {
+        return list("ORDER BY agent_name", List.of());
+    }
+
+    public List<AgentRow> atStations(Collection<Long> stationIds) {
+        return list("WHERE station_id IN (" + JdbcUtil.placeholders(stationIds.size())
+                + ") ORDER BY level DESC, division_name, agent_name", stationIds);
+    }
+
+    public Optional<AgentRow> find(long agentId) {
+        return list("WHERE agent_id = ?", List.of(agentId)).stream().findFirst();
+    }
+
+    private List<AgentRow> list(String which, Collection<Long> parameters) {
         String sql = """
                 SELECT agent_id, agent_name, corporation_id, corporation_name, faction_id, faction_name,
                        division_name, agent_type_name, level, is_locator, station_id, station_name,
                        solar_system_name, security, constellation_name, region_name,
                        solar_system_id, constellation_id, region_id
                 FROM sde_agent
-                ORDER BY agent_name
-                """;
+                """ + which;
         synchronized (database) {
             Connection connection = database.connection();
             List<AgentRow> result = new ArrayList<>();
-            try (PreparedStatement ps = connection.prepareStatement(sql);
-                 ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    result.add(new AgentRow(
-                            rs.getLong("agent_id"),
-                            rs.getString("agent_name"),
-                            JdbcUtil.getNullableLong(rs, "corporation_id"),
-                            rs.getString("corporation_name"),
-                            JdbcUtil.getNullableLong(rs, "faction_id"),
-                            rs.getString("faction_name"),
-                            rs.getString("division_name"),
-                            rs.getString("agent_type_name"),
-                            rs.getInt("level"),
-                            rs.getInt("is_locator") != 0,
-                            JdbcUtil.getNullableLong(rs, "station_id"),
-                            rs.getString("station_name"),
-                            rs.getString("solar_system_name"),
-                            JdbcUtil.getNullableDouble(rs, "security"),
-                            rs.getString("constellation_name"),
-                            rs.getString("region_name"),
-                            JdbcUtil.getNullableLong(rs, "solar_system_id"),
-                            JdbcUtil.getNullableLong(rs, "constellation_id"),
-                            JdbcUtil.getNullableLong(rs, "region_id")
-                    ));
+            try (PreparedStatement ps = connection.prepareStatement(sql)) {
+                int index = 1;
+                for (long parameter : parameters) {
+                    ps.setLong(index++, parameter);
+                }
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        result.add(read(rs));
+                    }
                 }
             } catch (SQLException e) {
                 throw new IllegalStateException("Failed to list agents", e);
             }
             return result;
         }
+    }
+
+    private static AgentRow read(ResultSet rs) throws SQLException {
+        return new AgentRow(
+                rs.getLong("agent_id"),
+                rs.getString("agent_name"),
+                JdbcUtil.getNullableLong(rs, "corporation_id"),
+                rs.getString("corporation_name"),
+                JdbcUtil.getNullableLong(rs, "faction_id"),
+                rs.getString("faction_name"),
+                rs.getString("division_name"),
+                rs.getString("agent_type_name"),
+                rs.getInt("level"),
+                rs.getInt("is_locator") != 0,
+                JdbcUtil.getNullableLong(rs, "station_id"),
+                rs.getString("station_name"),
+                rs.getString("solar_system_name"),
+                JdbcUtil.getNullableDouble(rs, "security"),
+                rs.getString("constellation_name"),
+                rs.getString("region_name"),
+                JdbcUtil.getNullableLong(rs, "solar_system_id"),
+                JdbcUtil.getNullableLong(rs, "constellation_id"),
+                JdbcUtil.getNullableLong(rs, "region_id")
+        );
     }
 }

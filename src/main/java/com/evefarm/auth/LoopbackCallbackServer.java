@@ -80,7 +80,7 @@ public final class LoopbackCallbackServer implements AutoCloseable {
             return page("Login failed", "Missing code. You may close this window.");
         }
         authorizationCode.complete(code);
-        return page("Login successful", "You may close this window and return to EVE Farm.");
+        return page("Login successful", "You may close this window and return to Isolated Tech.");
     }
 
     private static String page(String title, String message) {

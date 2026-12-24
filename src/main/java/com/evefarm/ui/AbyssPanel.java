@@ -16,6 +16,7 @@ import com.evefarm.service.CargoParser;
 import com.evefarm.ui.column.ColumnDef;
 import com.evefarm.ui.column.ColumnTableModel;
 import com.evefarm.ui.column.ColumnWidthMemory;
+import com.evefarm.ui.column.Count;
 import com.evefarm.ui.column.Isk;
 import com.evefarm.util.DateUtil;
 import com.formdev.flatlaf.FlatLaf;
@@ -39,13 +40,12 @@ import javax.swing.table.TableCellRenderer;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -61,20 +61,22 @@ public final class AbyssPanel extends TabPanel {
     private static final String PANEL_KEY = "abyss";
     private static final long RUN_LIMIT_SECONDS = 20 * 60;
     private static final long WARNING_SECONDS = 5 * 60;
+    private static final int SHORTEST_STATUS = 150;
     private static final String GROUP_BY_TIER = "Tier";
     private static final String GROUP_BY_FILAMENT = "Filament";
     private static final String GROUP_BY_FLEET = "Fleet";
     private static final Color SURVIVED_ON_DARK = new Color(193, 212, 169);
     private static final Color SURVIVED_ON_LIGHT = new Color(0x3d, 0x7a, 0x2a);
-    private static final Color LOST_FALLBACK = new Color(0xc0, 0x39, 0x2b);
     private static final DateTimeFormatter COPY_TIME = DateTimeFormatter.ofPattern("HH:mm")
             .withZone(ZoneId.systemDefault());
 
     private static final List<ColumnDef<AbyssStats.Summary>> STATS_COLUMNS = List.of(
             new ColumnDef<>("group", "Group", String.class, AbyssStats.Summary::label,
                     "The tier, filament or fleet, as chosen in Group by"),
-            new ColumnDef<>("runs", "Runs", Integer.class, AbyssStats.Summary::runs, "How many runs"),
-            new ColumnDef<>("lost", "Lost", Integer.class, AbyssStats.Summary::deaths, "How many ships were lost"),
+            new ColumnDef<>("runs", "Runs", Count.class, summary -> new Count(summary.runs()),
+                    "How many runs"),
+            new ColumnDef<>("lost", "Lost", Count.class, summary -> new Count(summary.deaths()),
+                    "How many ships were lost"),
             new ColumnDef<>("loot", "Loot", Isk.class, summary -> Isk.of(summary.loot()),
                     "What the loot of all the runs is worth"),
             new ColumnDef<>("filaments", "Filaments", Isk.class,
@@ -99,14 +101,14 @@ public final class AbyssPanel extends TabPanel {
     private final JButton trackButton = new JButton();
     private final JCheckBox lootPromptCheck = new JCheckBox("Open the run window after each run");
     private final JButton pasteBeforeButton = new JButton("Paste Cargo Before", Icons.CLIPBOARD);
-    private final JLabel cargoLabel = new JLabel(" ");
+    private final JLabel cargoLabel = new ClippedLabel();
     private final AbyssVoicePanel voicePanel;
     private final AbyssCargoRouter cargoRouter = new AbyssCargoRouter();
     private final CargoClipboardWatcher clipboardWatcher = new CargoClipboardWatcher(this::clipboardChanged);
     private final JLabel timerLabel = new JLabel("--:--");
-    private final JLabel statusLabel = new JLabel(" ");
+    private final JLabel statusLabel = new ClippedLabel();
     private final JButton addButton = new JButton("Add Run...", Icons.ADD);
-    private final JButton editButton = new JButton("Edit...", Icons.DOCUMENT);
+    private final JButton editButton = new JButton("Edit...", Icons.EDIT);
     private final JButton deleteButton = new JButton("Delete", Icons.REMOVE);
     private final JButton ignoredButton = new JButton("Ignored Items...", Icons.EYE);
     private final AbyssRunsTableModel tableModel = new AbyssRunsTableModel();
@@ -170,15 +172,12 @@ public final class AbyssPanel extends TabPanel {
         support = new DataTablePanelSupport<>(appContext, PANEL_KEY, tableModel, table, filterBarContainer,
                 countLabel, "runs", appContext.abyssalRunDao::listRuns);
         support.setOnRowsShown(this::refreshStats);
+        support.setEmptyText("No runs yet.\nClick Start Tracking before you take a filament in EVE, or Add Run... to "
+                + "write one down.");
         support.init();
-        table.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e) && table.rowAtPoint(e.getPoint()) >= 0) {
-                    editSelected();
-                }
-            }
-        });
+        table.getSelectionModel().addListSelectionListener(e -> updateRunButtons());
+        updateRunButtons();
+        Clicks.twice(table, point -> tableModel.shownAt(table, table.rowAtPoint(point)), this::openRun);
         TableStyler.style(statsTable);
         ColumnWidthMemory.install(statsTable, "abyssStats", appContext.tableColumnStateDao);
 
@@ -247,8 +246,8 @@ public final class AbyssPanel extends TabPanel {
         }
         if (!AbyssTrackerService.canTrack(character)) {
             JOptionPane.showMessageDialog(this,
-                    character.characterName() + " has to log in again so EVE Farm may read its location and ship.\n\n"
-                            + "Open File > Characters, click Add Character and log in with "
+                    character.characterName() + " has to log in again so Isolated Tech may read its location and "
+                            + "ship.\n\nOpen File > Characters, click Add Character and log in with "
                             + character.characterName() + ".\nIts data stays as it is. Then start tracking again.",
                     "Abyss Tracking", JOptionPane.INFORMATION_MESSAGE);
             return;
@@ -482,7 +481,7 @@ public final class AbyssPanel extends TabPanel {
         } else {
             before = "Before the run: " + items + (items == 1 ? " item" : " items") + ", saved earlier";
         }
-        cargoLabel.setText(cargoNote == null ? before : before + "   |   " + cargoNote);
+        cargoLabel.setText(cargoNote == null ? before : before + "  ·  " + cargoNote);
     }
 
     private void updateTrackerUi() {
@@ -519,34 +518,33 @@ public final class AbyssPanel extends TabPanel {
         long left = Math.max(0, RUN_LIMIT_SECONDS - elapsed);
         timerLabel.setText(AbyssRunsTableModel.formatDuration(elapsed) + "   (" + AbyssRunsTableModel.formatDuration(left)
                 + " left)");
-        Color warning = UIManager.getColor("Actions.Red");
-        timerLabel.setForeground(left <= WARNING_SECONDS
-                ? (warning != null ? warning : new Color(0xDB5860))
-                : UIManager.getColor("Label.foreground"));
+        timerLabel.setForeground(left <= WARNING_SECONDS ? UiColors.danger() : UIManager.getColor("Label.foreground"));
     }
 
     private AbyssalRun selectedRun() {
-        int row = table.getSelectedRow();
-        return row < 0 ? null : tableModel.rowAt(table.convertRowIndexToModel(row));
+        return tableModel.shownAt(table, table.getSelectedRow());
     }
 
     private void openRun(AbyssalRun run) {
         new AbyssRunDialog(SwingUtilities.getWindowAncestor(this), appContext, run, support::reload).setVisible(true);
     }
 
+    private void updateRunButtons() {
+        boolean selected = selectedRun() != null;
+        editButton.setEnabled(selected);
+        deleteButton.setEnabled(selected);
+    }
+
     private void editSelected() {
         AbyssalRun run = selectedRun();
-        if (run == null) {
-            JOptionPane.showMessageDialog(this, "Select a run first.", "Edit Run", JOptionPane.INFORMATION_MESSAGE);
-            return;
+        if (run != null) {
+            openRun(run);
         }
-        openRun(run);
     }
 
     private void deleteSelected() {
         AbyssalRun run = selectedRun();
         if (run == null) {
-            JOptionPane.showMessageDialog(this, "Select a run first.", "Delete Run", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         int choice = JOptionPane.showConfirmDialog(this,
@@ -571,15 +569,15 @@ public final class AbyssPanel extends TabPanel {
         List<AbyssalRun> runs = support.visibleRows();
         AbyssStats.Summary overall = AbyssStats.overall(runs);
         if (overall.runs() == 0) {
-            overallLabel.setText("No runs yet.");
+            overallLabel.setText(" ");
         } else {
             overallLabel.setText(overall.runs() + (overall.runs() == 1 ? " run" : " runs")
                     + (overall.deaths() == 0 ? "" : ", " + overall.deaths() + " lost")
-                    + "   |   Profit " + compact(overall.profit())
-                    + "   |   Average " + compact(overall.averageProfit()) + " per run"
+                    + "  ·  Profit " + compact(overall.profit())
+                    + "  ·  Average " + compact(overall.averageProfit()) + " per run"
                     + (overall.averageSeconds() == null ? ""
                     : " in " + AbyssRunsTableModel.formatDuration(Math.round(overall.averageSeconds())))
-                    + (overall.iskPerHour() == null ? "" : "   |   " + compact(overall.iskPerHour()) + " ISK/h"));
+                    + (overall.iskPerHour() == null ? "" : "  ·  " + compact(overall.iskPerHour()) + " ISK/h"));
         }
         Object groupBy = groupByCombo.getSelectedItem();
         statsModel.setRows(GROUP_BY_FILAMENT.equals(groupBy) ? AbyssStats.byFilament(runs)
@@ -599,9 +597,7 @@ public final class AbyssPanel extends TabPanel {
 
     static void addStatusRow(JPanel panel, GridBagConstraints c, int row, String title,
                                      Component control, JLabel text) {
-        JLabel heading = new JLabel(title);
-        heading.setFont(heading.getFont().deriveFont(Font.BOLD));
-        heading.setForeground(UiColors.muted());
+        JLabel heading = UiColors.mutedLabel(title);
         c.gridy = row;
         c.gridx = 0;
         c.weightx = 0;
@@ -612,6 +608,7 @@ public final class AbyssPanel extends TabPanel {
         c.gridx = 2;
         c.weightx = 1;
         c.fill = GridBagConstraints.HORIZONTAL;
+        text.setMinimumSize(new Dimension(SHORTEST_STATUS, text.getPreferredSize().height));
         panel.add(text, c);
     }
 
@@ -640,18 +637,21 @@ public final class AbyssPanel extends TabPanel {
         addStatusRow(statusRows, c, 0, "Run", timerLabel, statusLabel);
         addStatusRow(statusRows, c, 1, "Cargo", pasteBeforeButton, cargoLabel);
 
-        Color separator = UIManager.getColor("Separator.foreground");
-        Color line = separator != null ? separator : Color.LIGHT_GRAY;
         voicePanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 1, 0, 0, line),
+                BorderFactory.createMatteBorder(0, 1, 0, 0, UiColors.separator()),
                 BorderFactory.createEmptyBorder(0, 16, 0, 0)));
-        JPanel status = new JPanel(new BorderLayout(16, 0));
-        status.add(topAligned(statusRows), BorderLayout.CENTER);
-        status.add(topAligned(voicePanel), BorderLayout.EAST);
+        JPanel status = new JPanel(new GridBagLayout());
+        GridBagConstraints half = new GridBagConstraints();
+        half.fill = GridBagConstraints.BOTH;
+        half.weighty = 1;
+        half.weightx = 1;
+        status.add(topAligned(statusRows), half);
+        half.weightx = 0;
+        status.add(topAligned(voicePanel), half);
 
         JPanel tracker = new JPanel(new BorderLayout(0, 2));
         tracker.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, line),
+                BorderFactory.createMatteBorder(0, 0, 1, 0, UiColors.separator()),
                 BorderFactory.createEmptyBorder(2, 8, 10, 8)));
         tracker.add(controls, BorderLayout.NORTH);
         tracker.add(status, BorderLayout.CENTER);
@@ -664,7 +664,7 @@ public final class AbyssPanel extends TabPanel {
         JPanel runsTop = new JPanel(new BorderLayout(0, 6));
         runsTop.add(runButtons, BorderLayout.NORTH);
         runsTop.add(filterBarContainer, BorderLayout.CENTER);
-        JPanel runsPanel = new JPanel(new BorderLayout());
+        JPanel runsPanel = new JPanel(new BorderLayout(0, 6));
         runsPanel.setBorder(BorderFactory.createEmptyBorder(8, 8, 4, 8));
         runsPanel.add(runsTop, BorderLayout.NORTH);
         runsPanel.add(new JScrollPane(table), BorderLayout.CENTER);
@@ -696,8 +696,7 @@ public final class AbyssPanel extends TabPanel {
             return FlatLaf.isLafDark() ? SURVIVED_ON_DARK : SURVIVED_ON_LIGHT;
         }
         if (value != null && !String.valueOf(value).isBlank()) {
-            Color red = UIManager.getColor("Actions.Red");
-            return red != null ? red : LOST_FALLBACK;
+            return UiColors.danger();
         }
         return table.getForeground();
     }

@@ -169,7 +169,7 @@ final class LpHeatmap extends JComponent {
         Color background = background();
         Color foreground = getForeground() != null ? getForeground() : Color.BLACK;
         Color[] levels = levelColors(Icons.accent(), foreground, background);
-        Color outline = blend(foreground, background, 0.22);
+        Color outline = UiColors.blend(foreground, background, 0.22);
         paintLabels(g, metrics);
         LocalDate first = firstShownDay();
         for (LocalDate date = first; !date.isAfter(today); date = date.plusDays(1)) {
@@ -270,15 +270,8 @@ final class LpHeatmap extends JComponent {
     }
 
     static Color[] levelColors(Color accent, Color foreground, Color background) {
-        return new Color[]{blend(foreground, background, 0.10), blend(accent, background, 0.32),
-                blend(accent, background, 0.55), blend(accent, background, 0.78), accent};
-    }
-
-    static Color blend(Color color, Color background, double share) {
-        return new Color(
-                (int) Math.round(color.getRed() * share + background.getRed() * (1 - share)),
-                (int) Math.round(color.getGreen() * share + background.getGreen() * (1 - share)),
-                (int) Math.round(color.getBlue() * share + background.getBlue() * (1 - share)));
+        return new Color[]{UiColors.blend(foreground, background, 0.10), UiColors.blend(accent, background, 0.32),
+                UiColors.blend(accent, background, 0.55), UiColors.blend(accent, background, 0.78), accent};
     }
 
     private Color background() {
@@ -287,7 +280,6 @@ final class LpHeatmap extends JComponent {
                 return parent.getBackground();
             }
         }
-        Color panel = UIManager.getColor("Panel.background");
-        return panel != null ? panel : Color.WHITE;
+        return UiColors.themed("Panel.background", Color.WHITE);
     }
 }

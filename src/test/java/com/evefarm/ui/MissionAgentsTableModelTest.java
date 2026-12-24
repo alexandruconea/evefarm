@@ -8,6 +8,7 @@ import com.evefarm.ui.MissionAgentsTableModel.Row;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -35,7 +36,7 @@ class MissionAgentsTableModelTest {
         Row row = new Row(new AgentTotals(null, 0, 0, 0, 6_000_000), null);
 
         assertEquals(MissionAgentsTableModel.NO_TURN_IN, row.agentLink().toString());
-        assertTrue(row.links().noneMatch(EveEntity::linked));
+        assertTrue(Stream.of(row.agentLink(), row.corporationLink(), row.factionLink()).noneMatch(EveEntity::linked));
         assertNull(row.agentLink().image());
     }
 

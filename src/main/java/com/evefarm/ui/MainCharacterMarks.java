@@ -1,6 +1,8 @@
 package com.evefarm.ui;
 
 import com.evefarm.model.EveCharacter;
+import com.evefarm.service.ItemIconService;
+import com.evefarm.service.ItemIconService.EveImage;
 
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.DefaultListCellRenderer;
@@ -23,6 +25,11 @@ final class MainCharacterMarks {
             return null;
         }
         return mainCharacterId == characterId ? Icons.MAIN : Icons.BLANK;
+    }
+
+    static Icon portrait(ItemIconService icons, Long mainCharacterId, long characterId, int size) {
+        return IconRow.of(iconFor(mainCharacterId, characterId),
+                icons.liveImage(EveImage.portrait(characterId), size));
     }
 
     static String mainName(List<EveCharacter> characters, Long mainCharacterId) {

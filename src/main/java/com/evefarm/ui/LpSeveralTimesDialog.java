@@ -16,7 +16,6 @@ import com.evefarm.util.DateUtil;
 import com.evefarm.util.IskFormatter;
 import com.evefarm.util.Text;
 
-import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
@@ -30,7 +29,6 @@ import javax.swing.JTextArea;
 import javax.swing.SpinnerNumberModel;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
-import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -50,7 +48,8 @@ final class LpSeveralTimesDialog extends JDialog {
     }
 
     private static final List<ColumnDef<Purchase>> PURCHASE_COLUMNS = List.of(
-            new ColumnDef<>("item", "Item", String.class, r -> r.item().itemName(),
+            new ColumnDef<>("item", "Item", EveEntity.class,
+                    r -> EveEntity.item(r.item().itemName(), r.item().typeId()),
                     "What you need to buy"),
             new ColumnDef<>("for", "For", String.class, r -> r.buildMaterial() ? "Build" : "Offer",
                     "Offer: the offer asks for it. Build: a material to build what the blueprint makes"),
@@ -122,7 +121,6 @@ final class LpSeveralTimesDialog extends JDialog {
         this.averagePrices = averagePrices;
         perOfferLabel = UiColors.mutedLabel(perOfferText(offer, null));
         perOfferLabel.putClientProperty("html.disable", Boolean.TRUE);
-        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         buildUi(yourLp);
         pack();
         setLocationRelativeTo(owner);
@@ -137,7 +135,7 @@ final class LpSeveralTimesDialog extends JDialog {
     private void buildUi(long yourLp) {
         JLabel item = new JLabel(offer.itemName());
         item.putClientProperty("html.disable", Boolean.TRUE);
-        item.setFont(item.getFont().deriveFont(Font.BOLD, item.getFont().getSize2D() + 1f));
+        Titles.headline(item);
 
         String timesTip = "How many times you buy the offer. The items it asks for and the units it gives are "
                 + "priced against the orders in Jita 4-4 for all of them together";
@@ -171,6 +169,7 @@ final class LpSeveralTimesDialog extends JDialog {
         header.add(statusLabel, h);
 
         TableStyler.style(purchaseTable);
+        EveEntityCells.install(purchaseTable, appContext.itemIconService);
         TableStyler.style(saleTable);
         ColumnWidthMemory.install(purchaseTable, "lpSeveralTimesPurchases", appContext.tableColumnStateDao);
         ColumnWidthMemory.install(saleTable, "lpSeveralTimesSales", appContext.tableColumnStateDao);
@@ -197,36 +196,23 @@ final class LpSeveralTimesDialog extends JDialog {
         c.insets = new Insets(4, 0, 4, 0);
         boolean buysItems = !offer.requiredItems().isEmpty() || !offer.buildMaterials().isEmpty();
         if (buysItems) {
-            body.add(boldLabel("What you buy in Jita 4-4"), c);
+            body.add(Titles.section("What you buy in Jita 4-4"), c);
             c.weighty = 1;
             c.fill = GridBagConstraints.BOTH;
             body.add(new JScrollPane(purchaseTable), c);
             c.weighty = 0;
             c.fill = GridBagConstraints.HORIZONTAL;
         }
-        body.add(boldLabel("What you get"), c);
+        body.add(Titles.section("What you get"), c);
         body.add(new JScrollPane(saleTable), c);
         body.add(costLabel, c);
         body.add(warningArea, c);
 
-        JButton close = new JButton("Close", Icons.CANCEL);
-        close.addActionListener(e -> dispose());
-        JPanel bottom = new JPanel(new BorderLayout());
-        bottom.add(UiColors.mutedLabel(tableText(offer, averagePrices)), BorderLayout.CENTER);
-        bottom.add(close, BorderLayout.EAST);
-
         JPanel content = new JPanel(new BorderLayout(0, 8));
-        content.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
         content.add(header, BorderLayout.NORTH);
         content.add(body, BorderLayout.CENTER);
-        content.add(bottom, BorderLayout.SOUTH);
-        setContentPane(content);
-    }
-
-    private static JLabel boldLabel(String text) {
-        JLabel label = new JLabel(text);
-        label.setFont(label.getFont().deriveFont(Font.BOLD));
-        return label;
+        Dialogs.fill(this, content, UiColors.mutedLabel(tableText(offer, averagePrices)),
+                Dialogs.closing(this, Dialogs.close(this)));
     }
 
     private void load() {

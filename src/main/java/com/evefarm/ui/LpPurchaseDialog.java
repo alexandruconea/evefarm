@@ -3,8 +3,6 @@ package com.evefarm.ui;
 import com.evefarm.model.LpPurchase;
 import com.evefarm.util.IskFormatter;
 
-import javax.swing.BorderFactory;
-import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
@@ -12,10 +10,7 @@ import javax.swing.JPanel;
 import javax.swing.JSpinner;
 import javax.swing.JTextField;
 import javax.swing.SpinnerNumberModel;
-import java.awt.BorderLayout;
 import java.awt.Component;
-import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -42,7 +37,7 @@ final class LpPurchaseDialog extends JDialog {
     private final JSpinner targetSpinner;
     private final JSpinner usedSpinner;
     private final JTextField notesField = new JTextField(28);
-    private final JLabel summaryLabel = new JLabel(" ");
+    private final JLabel summaryLabel = UiColors.mutedLabel(" ");
 
     LpPurchaseDialog(Window owner, String title, LpPurchase base, Consumer<LpPurchase> onSave) {
         super(owner, title, ModalityType.APPLICATION_MODAL);
@@ -77,13 +72,12 @@ final class LpPurchaseDialog extends JDialog {
     private void buildUi() {
         JLabel item = new JLabel(base.typeName());
         item.putClientProperty("html.disable", Boolean.TRUE);
-        item.setFont(item.getFont().deriveFont(Font.BOLD, item.getFont().getSize2D() + 1f));
+        Titles.headline(item);
         JLabel where = UiColors.mutedLabel((base.characterName() == null ? "" : base.characterName() + " - ")
                 + base.corporationName());
         where.putClientProperty("html.disable", Boolean.TRUE);
 
         JPanel form = new JPanel(new GridBagLayout());
-        form.setBorder(BorderFactory.createEmptyBorder(12, 12, 6, 12));
         GridBagConstraints c = new GridBagConstraints();
         c.anchor = GridBagConstraints.WEST;
         c.insets = new Insets(3, 0, 3, 10);
@@ -108,17 +102,7 @@ final class LpPurchaseDialog extends JDialog {
         c.gridwidth = 2;
         form.add(summaryLabel, c);
 
-        JButton save = new JButton("Save", Icons.SAVE);
-        save.addActionListener(e -> save());
-        JButton cancel = new JButton("Cancel", Icons.CANCEL);
-        cancel.addActionListener(e -> dispose());
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        buttons.add(ButtonSizing.row(6, save, cancel));
-        getRootPane().setDefaultButton(save);
-
-        setLayout(new BorderLayout());
-        add(form, BorderLayout.CENTER);
-        add(buttons, BorderLayout.SOUTH);
+        Dialogs.fill(this, form, Dialogs.confirming(this, Dialogs.save(this::save), Dialogs.cancel(this)));
     }
 
     static LocalDateTime parseDate(String text) {

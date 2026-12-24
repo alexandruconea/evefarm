@@ -7,7 +7,6 @@ import com.evefarm.util.AppInfo;
 import com.evefarm.util.Browser;
 import com.evefarm.util.Text;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JEditorPane;
@@ -22,7 +21,6 @@ import javax.swing.event.HyperlinkEvent;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Frame;
 import java.awt.Insets;
@@ -134,6 +132,11 @@ final class AppUpdateDialog extends JDialog {
             dispose();
         });
         laterButton.addActionListener(e -> closeOrCancel());
+        JPanel content = new JPanel(new BorderLayout(0, 10));
+        content.add(top, BorderLayout.NORTH);
+        content.add(notesScroll, BorderLayout.CENTER);
+        content.add(progress, BorderLayout.SOUTH);
+        Dialogs.fill(this, content, Dialogs.confirming(this, updateButton, pageButton, skipButton, laterButton));
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         addWindowListener(new WindowAdapter() {
             @Override
@@ -141,23 +144,6 @@ final class AppUpdateDialog extends JDialog {
                 closeOrCancel();
             }
         });
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-        buttons.add(updateButton);
-        buttons.add(pageButton);
-        buttons.add(skipButton);
-        buttons.add(laterButton);
-
-        JPanel south = new JPanel(new BorderLayout(0, 8));
-        south.add(progress, BorderLayout.NORTH);
-        south.add(buttons, BorderLayout.SOUTH);
-
-        JPanel content = new JPanel(new BorderLayout(0, 10));
-        content.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
-        content.add(top, BorderLayout.NORTH);
-        content.add(notesScroll, BorderLayout.CENTER);
-        content.add(south, BorderLayout.SOUTH);
-        setContentPane(content);
-        getRootPane().setDefaultButton(updateButton);
     }
 
     private static Color linkColor() {
@@ -182,7 +168,7 @@ final class AppUpdateDialog extends JDialog {
     }
 
     private void openReleasePage() {
-        String page = release.pageUrl() != null && release.pageUrl().startsWith(AppInfo.HOME_PAGE + "/")
+        String page = release.pageUrl() != null && release.pageUrl().startsWith(AppInfo.OWNER_PAGE)
                 ? release.pageUrl() : AppInfo.HOME_PAGE + "/releases";
         try {
             Browser.open(page);

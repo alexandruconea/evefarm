@@ -183,11 +183,11 @@ class MissionIncomeTest {
                 bounty(BARSET, "2026-10-29T06:58:39Z", 0, "11899: 1"),
                 reward("2026-10-27T20:00:00Z", 9_000_000, BURNER_AGENT));
         List<LpGain> gains = List.of(
-                new LpGain(MALPAIS, "Malpais Legate", "Carthum Conglomerate", 6_000,
+                new LpGain(MALPAIS, "Malpais Legate", 1_000_086, "Carthum Conglomerate", 6_000,
                         Instant.parse("2026-10-28T11:00:00Z"), Instant.parse("2026-10-28T10:00:00Z")),
-                new LpGain(MALPAIS, "Malpais Legate", "Paragon", 2_000,
+                new LpGain(MALPAIS, "Malpais Legate", 1_000_419, "Paragon", 2_000,
                         Instant.parse("2026-10-28T12:00:00Z"), Instant.parse("2026-10-27T18:00:00Z")),
-                new LpGain(MALPAIS, "Malpais Legate", "Carthum Conglomerate", 9_000,
+                new LpGain(MALPAIS, "Malpais Legate", 1_000_086, "Carthum Conglomerate", 9_000,
                         Instant.parse("2026-10-27T20:00:00Z"), null));
         LocalDate day = LocalDate.of(2026, 10, 28);
 

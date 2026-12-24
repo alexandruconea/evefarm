@@ -21,9 +21,6 @@ import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
-import java.awt.GridLayout;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -57,7 +54,7 @@ final class WhatToBuildPanel extends TabPanel {
     private final JComboBox<String> scopeCombo = new JComboBox<>(SCOPES);
     private final Map<TechLevel, JCheckBox> techBoxes = new EnumMap<>(TechLevel.class);
     private final JComboBox<String> categoryCombo = new JComboBox<>(new String[]{ALL_CATEGORIES});
-    private final JLabel status = UiColors.mutedLabel(" ");
+    private final JLabel status = new ClippedLabel();
     private final JLabel assumptions = UiColors.mutedLabel("Blueprints you don't have count as T1 originals "
             + "researched to ME 10 and TE 20, T2 and T3 copies invented with the best decryptor, and other copies "
             + "without their own price.");
@@ -107,7 +104,7 @@ final class WhatToBuildPanel extends TabPanel {
             }
         });
 
-        status.putClientProperty("html.disable", Boolean.TRUE);
+        status.setForeground(UiColors.muted());
         progress.setVisible(false);
         progress.setStringPainted(true);
         rankButton.setToolTipText("Work out the blueprints again, with the Calculator's settings and today's prices");
@@ -118,13 +115,13 @@ final class WhatToBuildPanel extends TabPanel {
         JPanel controls = new JPanel(new BorderLayout());
         controls.add(choices, BorderLayout.CENTER);
         controls.add(actions, BorderLayout.EAST);
-        JPanel lines = new JPanel(new GridLayout(0, 1, 0, 2));
+        JPanel lines = new JPanel(new BorderLayout(0, 2));
         lines.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 0));
-        lines.add(status);
-        lines.add(assumptions);
+        lines.add(status, BorderLayout.NORTH);
+        lines.add(assumptions, BorderLayout.SOUTH);
         assumptions.setVisible(everything);
         JPanel header = new JPanel(new BorderLayout());
-        header.setBorder(BorderFactory.createEmptyBorder(2, 6, 0, 12));
+        header.setBorder(BorderFactory.createEmptyBorder(2, 6, 4, 12));
         header.add(controls, BorderLayout.NORTH);
         header.add(lines, BorderLayout.SOUTH);
 
@@ -136,15 +133,7 @@ final class WhatToBuildPanel extends TabPanel {
                 "blueprints", this::shownRows);
         support.init();
         table.setToolTipText("Double-click a blueprint to open it in the Calculator");
-        table.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                int row = table.rowAtPoint(e.getPoint());
-                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e) && row >= 0) {
-                    openInCalculator.accept(model.rowAt(table.convertRowIndexToModel(row)));
-                }
-            }
-        });
+        Clicks.twice(table, point -> model.shownAt(table, table.rowAtPoint(point)), openInCalculator);
 
         add(header, BorderLayout.NORTH);
         add(body, BorderLayout.CENTER);
@@ -224,8 +213,11 @@ final class WhatToBuildPanel extends TabPanel {
     }
 
     private void showRanking() {
+        String summary = summaries.getOrDefault(everything, " ");
+        boolean nothingRanked = computed.getOrDefault(everything, List.of()).isEmpty();
+        support.setEmptyText(nothingRanked ? summary : "No blueprint has the tech and the category chosen above.");
         support.reload();
-        status.setText(summaries.getOrDefault(everything, " "));
+        status.setText(nothingRanked ? " " : summary);
         readSoldPerDay();
     }
 

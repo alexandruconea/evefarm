@@ -3,27 +3,31 @@ package com.evefarm.ui;
 import com.evefarm.AppContext;
 import com.evefarm.model.EveCharacter;
 import com.evefarm.model.SkillPointFilter;
+import com.evefarm.service.ItemIconService;
 
 import javax.swing.BorderFactory;
-import javax.swing.BoxLayout;
-import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
+import javax.swing.ScrollPaneConstants;
 import javax.swing.SpinnerNumberModel;
+import javax.swing.SwingConstants;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
-import java.awt.GridLayout;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
 import java.awt.Window;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 public final class SkillPointFilterDialog extends JDialog {
+
+    private static final int SCROLL_BAR_ROOM = 24;
 
     private final AppContext appContext;
     private final Map<Long, JCheckBox> enabledBoxes = new LinkedHashMap<>();
@@ -38,55 +42,47 @@ public final class SkillPointFilterDialog extends JDialog {
     }
 
     private void buildUi() {
-        List<EveCharacter> characters = appContext.characterService.listCharactersMainFirst();
         Long mainCharacterId = appContext.characterService.mainCharacterId().orElse(null);
-
-        JPanel rows = new JPanel();
-        rows.setLayout(new BoxLayout(rows, BoxLayout.Y_AXIS));
-        rows.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
-
-        JPanel header = new JPanel(new GridLayout(1, 3));
-        header.add(new JLabel("Character"));
-        header.add(new JLabel("Tracked"));
-        JLabel extraHeader = new JLabel("Extra SP kept");
+        JPanel rows = new JPanel(new GridBagLayout());
+        JLabel extraHeader = UiColors.mutedLabel("Extra SP kept");
         extraHeader.setToolTipText("Skill points above 5,000,000 that you never want to extract");
-        header.add(extraHeader);
-        rows.add(header);
+        addRow(rows, 0, UiColors.mutedLabel("Character"), UiColors.mutedLabel("Tracked"), extraHeader);
 
-        for (EveCharacter character : characters) {
-            SkillPointFilter filter = appContext.skillPointFilterDao.find(character.characterId());
-
-            JPanel row = new JPanel(new GridLayout(1, 3));
-            JLabel name = new JLabel(character.characterName());
-            name.setIcon(MainCharacterMarks.iconFor(mainCharacterId, character.characterId()));
-            row.add(name);
-
+        for (EveCharacter character : appContext.characterService.listCharactersMainFirst()) {
+            long characterId = character.characterId();
+            SkillPointFilter filter = appContext.skillPointFilterDao.find(characterId);
+            JLabel name = new JLabel(character.characterName(), MainCharacterMarks.portrait(
+                    appContext.itemIconService, mainCharacterId, characterId, ItemIconService.RENDER_SIZE),
+                    SwingConstants.LEADING);
+            name.setIconTextGap(8);
+            name.putClientProperty("html.disable", Boolean.TRUE);
             JCheckBox enabledBox = new JCheckBox("", filter.enabled());
-            row.add(enabledBox);
-
             JSpinner minimumSpinner = Inputs.whole(
                     new SpinnerNumberModel(filter.minimumSp(), 0L, 2_000_000_000L, 500_000L));
-            row.add(minimumSpinner);
-
-            enabledBoxes.put(character.characterId(), enabledBox);
-            minimumSpinners.put(character.characterId(), minimumSpinner);
-            rows.add(row);
+            enabledBoxes.put(characterId, enabledBox);
+            minimumSpinners.put(characterId, minimumSpinner);
+            addRow(rows, enabledBoxes.size(), name, enabledBox, minimumSpinner);
         }
 
-        JScrollPane scrollPane = new JScrollPane(rows);
-        scrollPane.setPreferredSize(new Dimension(480, 220));
+        JPanel top = new JPanel(new BorderLayout());
+        top.add(rows, BorderLayout.NORTH);
+        JScrollPane scroll = new JScrollPane(top, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        Dimension size = rows.getPreferredSize();
+        scroll.setPreferredSize(new Dimension(size.width + SCROLL_BAR_ROOM, Math.clamp(size.height, 120, 420)));
 
-        JButton saveButton = new JButton("Save", Icons.SAVE);
-        saveButton.addActionListener(e -> onSave());
-        JButton cancelButton = new JButton("Cancel", Icons.CANCEL);
-        cancelButton.addActionListener(e -> dispose());
+        Dialogs.fill(this, scroll, Dialogs.confirming(this, Dialogs.save(this::onSave), Dialogs.cancel(this)));
+    }
 
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        buttonPanel.add(ButtonSizing.row(6, saveButton, cancelButton));
-
-        setLayout(new BorderLayout());
-        add(scrollPane, BorderLayout.CENTER);
-        add(buttonPanel, BorderLayout.SOUTH);
+    private static void addRow(JPanel rows, int row, JComponent... cells) {
+        GridBagConstraints place = new GridBagConstraints();
+        place.gridy = row;
+        place.anchor = GridBagConstraints.WEST;
+        for (JComponent cell : cells) {
+            place.insets = new Insets(3, 0, 3, cell == cells[cells.length - 1] ? 0 : 28);
+            rows.add(cell, place);
+        }
     }
 
     private void onSave() {

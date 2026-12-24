@@ -1,5 +1,6 @@
 package com.evefarm.ui;
 
+import com.evefarm.util.AppInfo;
 import com.evefarm.util.AppPaths;
 
 import java.io.File;
@@ -34,7 +35,7 @@ final class LinuxNotifications {
     }
 
     static ProcessBuilder command(Path notifySend, String caption, String text, Optional<Path> icon) {
-        List<String> command = new ArrayList<>(List.of(notifySend.toString(), "--app-name=EVE Farm"));
+        List<String> command = new ArrayList<>(List.of(notifySend.toString(), "--app-name=" + AppInfo.NAME));
         icon.ifPresent(path -> command.add("--icon=" + path));
         command.addAll(List.of("--", caption, escapeMarkup(text)));
         return new ProcessBuilder(command)
@@ -52,11 +53,8 @@ final class LinuxNotifications {
         if (launcher == null || launcher.isBlank()) {
             return Optional.empty();
         }
-        Path bin = Path.of(launcher).toAbsolutePath().getParent();
-        if (bin == null || bin.getParent() == null) {
-            return Optional.empty();
-        }
-        Path icon = bin.getParent().resolve("lib").resolve("EVEFarm.png");
+        Path started = Path.of(launcher).toAbsolutePath();
+        Path icon = started.resolveSibling("../lib/" + started.getFileName() + ".png").normalize();
         return Files.isRegularFile(icon) ? Optional.of(icon) : Optional.empty();
     }
 }

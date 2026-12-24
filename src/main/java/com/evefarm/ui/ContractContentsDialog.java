@@ -4,7 +4,6 @@ import com.evefarm.AppContext;
 import com.evefarm.esi.EsiException;
 import com.evefarm.model.ContractItem;
 import com.evefarm.model.ContractRow;
-import com.evefarm.service.ItemIconService;
 import com.evefarm.ui.column.ColumnDef;
 import com.evefarm.ui.column.ColumnTableModel;
 import com.evefarm.ui.column.ColumnWidthMemory;
@@ -16,8 +15,6 @@ import com.evefarm.util.Text;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
-import javax.swing.ImageIcon;
-import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
@@ -26,8 +23,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -38,27 +33,37 @@ import java.util.Locale;
 
 final class ContractContentsDialog extends JDialog {
 
+    private static final List<ColumnDef<ContractItem>> ITEM_COLUMNS = List.of(
+            new ColumnDef<>("item", "Item", EveEntity.class, item -> EveEntity.item(item.name(), item.typeId()),
+                    "The item's name"),
+            new ColumnDef<>("group", "Group", String.class,
+                    item -> item.groupName() == null ? "" : item.groupName(),
+                    "The item's group, such as Frigate or Mineral"),
+            new ColumnDef<>("quantity", "Quantity", String.class, item -> Text.count(item.quantity()),
+                    "How many units"),
+            new ColumnDef<>("unitPrice", "Unit Price", Isk.class,
+                    item -> item.unitPrice() == null ? Isk.NONE : Isk.of(item.unitPrice()),
+                    "The price of one unit, from your price provider"),
+            new ColumnDef<>("total", "Total", Isk.class,
+                    item -> item.totalValue() == null ? Isk.NONE : Isk.of(item.totalValue()),
+                    "The unit price times the quantity"));
+
     private final AppContext appContext;
     private final ContractRow contract;
-    private final ColumnTableModel<ContractItem> includedModel;
-    private final ColumnTableModel<ContractItem> askedModel;
-    private final JTable includedTable;
-    private final JTable askedTable;
+    private final ColumnTableModel<ContractItem> includedModel = new ColumnTableModel<>(ITEM_COLUMNS);
+    private final ColumnTableModel<ContractItem> askedModel = new ColumnTableModel<>(ITEM_COLUMNS);
+    private final JTable includedTable = new JTable(includedModel);
+    private final JTable askedTable = new JTable(askedModel);
     private final JLabel includedTotal = new JLabel(" ");
     private final JLabel askedTotal = new JLabel(" ");
-    private final JLabel status = new JLabel("Loading the contract's items from EVE...");
+    private final EmptyHint includedHint = EmptyHint.in(includedTable, "Loading the contract's items from EVE...");
     private final JPanel askedSection;
 
     ContractContentsDialog(Window owner, AppContext appContext, ContractRow contract) {
         super(owner, "Contract - " + describe(contract), ModalityType.MODELESS);
         this.appContext = appContext;
         this.contract = contract;
-        this.includedModel = itemsModel(appContext.itemIconService);
-        this.askedModel = itemsModel(appContext.itemIconService);
-        this.includedTable = new JTable(includedModel);
-        this.askedTable = new JTable(askedModel);
         this.askedSection = section("Items asked for in return", askedTable, "contractItemsAsked", askedTotal);
-        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         buildUi();
         pack();
         setLocationRelativeTo(owner);
@@ -75,20 +80,10 @@ final class ContractContentsDialog extends JDialog {
     private void buildUi() {
         askedSection.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
         askedSection.setVisible(false);
-        status.setBorder(BorderFactory.createEmptyBorder(8, 0, 0, 0));
         JPanel content = column(details(),
                 section("Items in this contract", includedTable, "contractItemsIncluded", includedTotal),
-                askedSection, status);
-        content.setBorder(BorderFactory.createEmptyBorder(12, 12, 6, 12));
-
-        JButton close = new JButton("Close", Icons.CANCEL);
-        close.addActionListener(e -> dispose());
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        buttons.add(close);
-
-        setLayout(new BorderLayout());
-        add(content, BorderLayout.CENTER);
-        add(buttons, BorderLayout.SOUTH);
+                askedSection);
+        Dialogs.fill(this, content, Dialogs.closing(this, Dialogs.close(this)));
     }
 
     static JPanel column(JComponent... parts) {
@@ -106,9 +101,9 @@ final class ContractContentsDialog extends JDialog {
         addField(fields, contract.corporation() ? "Corporation" : "Character", contract.characterName());
         addField(fields, "Type", Text.titleCase(contract.type()));
         addField(fields, "Status", Text.titleCase(contract.status()));
-        addField(fields, "Issuer", contract.issuerName());
-        addField(fields, "Assignee", contract.assigneeName());
-        addField(fields, "Acceptor", contract.acceptorName());
+        addField(fields, "Issuer", contract.issuer().name());
+        addField(fields, "Assignee", contract.assignee().name());
+        addField(fields, "Acceptor", contract.acceptor().name());
         addField(fields, "Price", isk(contract.price()));
         addField(fields, "Reward", isk(contract.reward()));
         addField(fields, "Collateral", isk(contract.collateral()));
@@ -165,22 +160,16 @@ final class ContractContentsDialog extends JDialog {
 
     private JPanel section(String title, JTable table, String widthKey, JLabel total) {
         JPanel panel = new JPanel(new BorderLayout(0, 4));
-        panel.add(sectionTitle(title), BorderLayout.NORTH);
+        panel.add(Titles.section(title), BorderLayout.NORTH);
         panel.add(scroll(table, widthKey), BorderLayout.CENTER);
         panel.add(total, BorderLayout.SOUTH);
         return panel;
     }
 
-    private static JLabel sectionTitle(String title) {
-        JLabel label = new JLabel(title);
-        label.setFont(label.getFont().deriveFont(Font.BOLD));
-        return label;
-    }
-
     private JScrollPane scroll(JTable table, String widthKey) {
         TableStyler.style(table);
         ColumnWidthMemory.install(table, widthKey, appContext.tableColumnStateDao);
-        table.setRowHeight(Math.max(table.getRowHeight(), ItemIconService.RENDER_SIZE + 6));
+        EveEntityCells.install(table, appContext.itemIconService);
         JScrollPane scroll = new JScrollPane(table);
         scroll.setPreferredSize(new Dimension(760, 200));
         return scroll;
@@ -192,7 +181,7 @@ final class ContractContentsDialog extends JDialog {
                         ? appContext.contractService.priced(appContext.corporationService.contractItems(
                                 contract.characterId(), contract.contractId()))
                         : appContext.contractService.listContractItems(contract.characterId(), contract.contractId()),
-                this::showItems, "the items of contract " + contract.contractId(), failure -> status.setText(
+                this::showItems, "the items of contract " + contract.contractId(), failure -> includedHint.say(
                         failure instanceof EsiException esi && (esi.statusCode() == 403 || esi.statusCode() == 404)
                                 ? "EVE doesn't show the items of this contract any more - it may have expired or "
                                 + "been deleted."
@@ -209,42 +198,18 @@ final class ContractContentsDialog extends JDialog {
         askedSection.setVisible(!asked.isEmpty());
         TableStyler.packColumns(includedTable);
         TableStyler.packColumns(askedTable);
-        for (ContractItem item : items) {
-            appContext.itemIconService.loadAsync(item.typeId(), () -> {
-                includedTable.repaint();
-                askedTable.repaint();
-            });
-        }
-        status.setText(items.isEmpty() ? "EVE returned no items for this contract." : " ");
+        includedHint.say(items.isEmpty() ? "EVE returned no items for this contract." : "Nothing is given.");
         pack();
     }
 
     private static String total(List<ContractItem> items) {
         if (items.isEmpty()) {
-            return "No items.";
+            return " ";
         }
         double total = items.stream().filter(item -> item.totalValue() != null)
                 .mapToDouble(ContractItem::totalValue).sum();
         long unpriced = items.stream().filter(item -> item.totalValue() == null).count();
         return "Estimated value: " + IskFormatter.format(total)
                 + (unpriced == 0 ? "" : "  (" + unpriced + " without a market price)");
-    }
-
-    private static ColumnTableModel<ContractItem> itemsModel(ItemIconService icons) {
-        return new ColumnTableModel<>(List.of(
-                new ColumnDef<>("icon", "", ImageIcon.class, item -> icons.iconOrPlaceholder(item.typeId()),
-                        "The item's icon"),
-                new ColumnDef<>("item", "Item", String.class, ContractItem::name, "The item's name"),
-                new ColumnDef<>("group", "Group", String.class,
-                        item -> item.groupName() == null ? "" : item.groupName(),
-                        "The item's group, such as Frigate or Mineral"),
-                new ColumnDef<>("quantity", "Quantity", String.class, item -> Text.count(item.quantity()),
-                        "How many units"),
-                new ColumnDef<>("unitPrice", "Unit Price", Isk.class,
-                        item -> item.unitPrice() == null ? Isk.NONE : Isk.of(item.unitPrice()),
-                        "The price of one unit, from your price provider"),
-                new ColumnDef<>("total", "Total", Isk.class,
-                        item -> item.totalValue() == null ? Isk.NONE : Isk.of(item.totalValue()),
-                        "The unit price times the quantity")));
     }
 }

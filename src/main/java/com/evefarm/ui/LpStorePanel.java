@@ -10,7 +10,6 @@ import com.evefarm.model.LpPurchase;
 import com.evefarm.model.LpRequiredItem;
 import com.evefarm.model.NpcCorporationRow;
 import com.evefarm.model.SellingFees;
-import com.evefarm.service.ItemIconService;
 import com.evefarm.service.SellingFeesService;
 import com.evefarm.ui.column.ColumnCopySupport;
 import com.evefarm.ui.column.ColumnVisibilitySupport;
@@ -40,7 +39,6 @@ import javax.swing.table.TableRowSorter;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.Font;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
@@ -57,11 +55,14 @@ public final class LpStorePanel extends TabPanel {
 
     private static final Logger LOG = Logger.getLogger(LpStorePanel.class.getName());
     private static final String PANEL_KEY = "lpStore";
+    private static final String NOT_ASKED = "Choose a corporation above and click Show Offers.";
     private static final String AVERAGE_PRICE_WARNING = "These are CCP's average prices, not the prices in Jita 4-4, so "
             + "the real profit can be very different. Choose Fuzzwork in Options > Settings, then click Show Offers again";
 
     private final AppContext appContext;
-    private final LpStoreTableModel tableModel;
+    private final LpStoreTableModel tableModel = new LpStoreTableModel();
+    private EmptyHint hint;
+    private String emptyText = "";
     private FilterBarPanel filterBarPanel;
     private TableRowSorter<LpStoreTableModel> sorter;
 
@@ -79,26 +80,26 @@ public final class LpStorePanel extends TabPanel {
     public LpStorePanel(AppContext appContext) {
         this.appContext = appContext;
         initComponents();
-        this.tableModel = new LpStoreTableModel(appContext.itemIconService);
         postInit();
     }
 
     private void postInit() {
-        table.setModel(tableModel);
         sorter = SortableTables.install(table, tableModel);
         TableStyler.style(table);
-        table.setRowHeight(Math.max(table.getRowHeight(), ItemIconService.RENDER_SIZE + 6));
+        EveEntityCells.install(table, appContext.itemIconService);
+        hint = EmptyHint.in(table);
         installIskPerLpRenderer();
         ColumnVisibilitySupport.install(table, tableModel, PANEL_KEY, appContext.tableColumnStateDao);
 
-        filterBarPanel = new FilterBarPanel(PANEL_KEY, tableModel.columnNames(), appContext.savedFilterDao);
+        filterBarPanel = new FilterBarPanel(PANEL_KEY, tableModel.columnNames(), table, sorter,
+                appContext.savedFilterDao);
         filterBarPanel.setOnFilterChanged(this::applyFilter);
         filterBarContainer.setLayout(new BorderLayout());
         filterBarContainer.add(filterBarPanel, BorderLayout.CENTER);
 
         refreshOffersButton.setIcon(Icons.REFRESH);
         setTargetButton.setIcon(Icons.TARGET);
-        yourLpLabel.setFont(yourLpLabel.getFont().deriveFont(Font.BOLD));
+        Titles.bold(yourLpLabel);
         ColumnCopySupport.install(table, tableModel, this::copyLpColumn, this::addOfferActions);
 
         characterCombo.addActionListener(e -> updateYourLpLabel());
@@ -276,6 +277,11 @@ public final class LpStorePanel extends TabPanel {
             return;
         }
         updateFavoriteCheckBox();
+        showNoOffers(NOT_ASKED);
+    }
+
+    private void showNoOffers(String text) {
+        emptyText = text;
         tableModel.setRows(List.of());
         showAveragePriceWarning(Set.of());
         offerCount = 0;
@@ -304,12 +310,11 @@ public final class LpStorePanel extends TabPanel {
 
     private void fetchOffers() {
         if (selectedCorporationId < 0) {
-            tableModel.setRows(List.of());
-            showAveragePriceWarning(Set.of());
-            offerCount = 0;
-            updateOfferCountLabel();
-            applyFilter();
+            showNoOffers(NOT_ASKED);
             return;
+        }
+        if (tableModel.getRowCount() == 0) {
+            showNoOffers("Reading the offers from EVE...");
         }
         long corporationId = selectedCorporationId;
         refreshOffersButton.setEnabled(false);
@@ -335,21 +340,18 @@ public final class LpStorePanel extends TabPanel {
                     tableModel.setRows(rows);
                     showAveragePriceWarning(priced.averagePricedTypeIds());
                     offerCount = rows.size();
+                    emptyText = "This corporation has no offers.";
                     TableStyler.packColumns(table);
                     applyFilter();
-                    loadIcons(rows);
                 } catch (Exception e) {
                     LOG.log(Level.WARNING, "Couldn't load the offers of corporation " + corporationId, e);
                     offerCount = -1;
+                    emptyText = "Couldn't read the offers - see the log.";
+                    applyFilter();
                 }
                 updateOfferCountLabel();
             }
         }.execute();
-    }
-
-    private void loadIcons(List<LpOfferRow> rows) {
-        rows.stream().map(LpOfferRow::typeId).distinct()
-                .forEach(typeId -> appContext.itemIconService.loadAsync(typeId, table::repaint));
     }
 
     private void updateOfferCountLabel() {
@@ -378,12 +380,11 @@ public final class LpStorePanel extends TabPanel {
     }
 
     private void recordPurchase() {
-        int viewRow = table.getSelectedRow();
+        LpOfferRow offer = tableModel.shownAt(table, table.getSelectedRow());
         EveCharacter character = characterCombo.selectedCharacter();
-        if (viewRow < 0 || character == null || selectedCorporationId < 0) {
+        if (offer == null || character == null || selectedCorporationId < 0) {
             return;
         }
-        LpOfferRow offer = tableModel.rowAt(table.convertRowIndexToModel(viewRow));
         LpPurchase base;
         try {
             base = appContext.lpPurchaseService.purchaseFrom(offer, 1, character.characterId(),
@@ -447,6 +448,7 @@ public final class LpStorePanel extends TabPanel {
     private void applyFilter() {
         sorter.setRowFilter(filterBarPanel.buildRowFilter());
         filterBarPanel.setRowCounts(table.getRowCount(), tableModel.getRowCount());
+        hint.say(tableModel.getRowCount() == 0 ? emptyText : FilteredTable.NOTHING_MATCHES);
     }
 
     private CharacterCombo characterCombo;
@@ -494,7 +496,7 @@ public final class LpStorePanel extends TabPanel {
         filterBarContainer = new JPanel();
         jScrollPane2 = new JScrollPane();
         table = new JTable();
-        offerCountLabel = new JLabel();
+        offerCountLabel = UiColors.mutedLabel("0 offers");
 
         characterLabel.setText("Character:");
 
@@ -511,8 +513,6 @@ public final class LpStorePanel extends TabPanel {
         setTargetButton.setText("Set ISK/LP Target...");
 
         jScrollPane2.setViewportView(table);
-
-        offerCountLabel.setText("0 offers");
 
         JPanel controls = new JPanel(new WrapFlowLayout(0, 6));
         controls.add(WrapFlowLayout.group(characterLabel, characterCombo));

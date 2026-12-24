@@ -3,6 +3,7 @@ package com.evefarm.ui.filter;
 import com.evefarm.ui.ButtonSizing;
 import com.evefarm.ui.ComboFilter;
 import com.evefarm.ui.ComboSizing;
+import com.evefarm.ui.InlineCompletion;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -17,6 +18,7 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.Dimension;
 import java.util.List;
+import java.util.function.Function;
 
 final class FilterRow extends JPanel {
 
@@ -33,8 +35,10 @@ final class FilterRow extends JPanel {
     private final JButton addButton = new JButton("+");
     private final JButton removeButton = new JButton("-");
 
-    FilterRow(List<String> columnNames, Runnable onChange, Runnable onAdd, Runnable onRemove) {
+    FilterRow(List<String> columnNames, Function<FilterCondition, String> completion, Runnable onChange,
+              Runnable onAdd, Runnable onRemove) {
         setLayout(new BoxLayout(this, BoxLayout.X_AXIS));
+        setOpaque(false);
         setBorder(BorderFactory.createEmptyBorder(GAP / 2, GAP, GAP / 2, GAP));
 
         String[] columns = new String[columnNames.size() + 1];
@@ -71,6 +75,7 @@ final class FilterRow extends JPanel {
         columnCombo.addActionListener(e -> onChange.run());
         operatorCombo.addActionListener(e -> onChange.run());
         valueField.getDocument().addDocumentListener((SimpleDocumentListener) onChange::run);
+        InlineCompletion.install(valueField, InlineCompletion.Use.SEARCH, typed -> completion.apply(toCondition()));
         addButton.addActionListener(e -> onAdd.run());
         removeButton.addActionListener(e -> onRemove.run());
     }

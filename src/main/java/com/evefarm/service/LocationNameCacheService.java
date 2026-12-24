@@ -78,7 +78,7 @@ public final class LocationNameCacheService {
     private String resolveStation(long locationId, long characterId, String accessToken) {
         try {
             StationDto station = universeApi.getStation(locationId);
-            locationCacheDao.upsert(locationId, station.name(), "station", station.systemId());
+            locationCacheDao.upsert(locationId, station.name(), "station", station.systemId(), station.typeId());
             return station.name();
         } catch (EsiException e) {
             if (e.statusCode() == 404 && locationId >= MIN_POTENTIAL_STRUCTURE_ID) {
@@ -96,7 +96,8 @@ public final class LocationNameCacheService {
     private String resolveStructure(long locationId, long characterId, String accessToken) {
         try {
             StructureDto structure = universeApi.getStructure(locationId, accessToken);
-            locationCacheDao.upsert(locationId, structure.name(), "structure", structure.solarSystemId());
+            locationCacheDao.upsert(locationId, structure.name(), "structure", structure.solarSystemId(),
+                    structure.typeId());
             return structure.name();
         } catch (EsiException e) {
             String unknown = "Unknown Structure #" + locationId;
@@ -140,7 +141,7 @@ public final class LocationNameCacheService {
     }
 
     private String cacheUnknown(long locationId, String name) {
-        locationCacheDao.upsert(locationId, name, "unknown", null);
+        locationCacheDao.saveUnknown(locationId, name);
         return name;
     }
 }

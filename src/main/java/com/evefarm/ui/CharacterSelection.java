@@ -2,10 +2,10 @@ package com.evefarm.ui;
 
 import com.evefarm.model.EveCharacter;
 import com.evefarm.service.CharacterService;
+import com.evefarm.service.ItemIconService;
 
 import javax.swing.DefaultListModel;
 import javax.swing.JCheckBox;
-import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.ListSelectionModel;
 import java.util.List;
@@ -15,36 +15,41 @@ import java.util.stream.Collectors;
 final class CharacterSelection {
 
     private final CharacterService characterService;
-    private final JCheckBox allProfilesCheckBox;
-    private final JList<EveCharacter> characterList;
+    private final JCheckBox allProfilesCheckBox = new JCheckBox("All Profiles", true);
     private final DefaultListModel<EveCharacter> characterListModel = new DefaultListModel<>();
+    private final JList<EveCharacter> characterList;
     private Long mainCharacterId;
 
-    CharacterSelection(CharacterService characterService, JCheckBox allProfilesCheckBox,
-                       JList<EveCharacter> characterList, Runnable onChange) {
+    CharacterSelection(CharacterService characterService, ItemIconService icons, Runnable onChange) {
         this.characterService = characterService;
-        this.allProfilesCheckBox = allProfilesCheckBox;
-        this.characterList = characterList;
+        characterList = TileList.of(characterListModel, character -> new TileList.Look(
+                MainCharacterMarks.portrait(icons, mainCharacterId, character.characterId(),
+                        ItemIconService.RENDER_SIZE), character.characterName()));
         allProfilesCheckBox.addActionListener(e -> {
             characterList.setEnabled(!allProfilesCheckBox.isSelected());
             onChange.run();
         });
-        characterList.setModel(characterListModel);
         characterList.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
         characterList.setEnabled(false);
-        characterList.setCellRenderer((list, value, index, isSelected, cellHasFocus) -> {
-            JLabel label = new JLabel(value.characterName());
-            label.setIcon(MainCharacterMarks.iconFor(mainCharacterId, value.characterId()));
-            label.setOpaque(true);
-            label.setBackground(isSelected ? list.getSelectionBackground() : list.getBackground());
-            label.setForeground(isSelected ? list.getSelectionForeground() : list.getForeground());
-            return label;
-        });
         characterList.addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
                 onChange.run();
             }
         });
+    }
+
+    void addTo(Sidebar sidebar, double shareOfTheRest) {
+        sidebar.section("Characters");
+        sidebar.row(allProfilesCheckBox);
+        sidebar.list(characterList, shareOfTheRest);
+    }
+
+    JCheckBox allProfiles() {
+        return allProfilesCheckBox;
+    }
+
+    JList<EveCharacter> list() {
+        return characterList;
     }
 
     void reload() {

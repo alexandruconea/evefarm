@@ -69,6 +69,7 @@ public final class WalletTransactionDao {
                        ty.group_name, t.quantity, t.price,
                        CASE WHEN t.client_id IS NULL THEN NULL
                             ELSE COALESCE(en.name, '#' || t.client_id) END AS client_name,
+                       t.client_id, en.category AS client_category,
                        COALESCE(l.name, 'Location #' || t.location_id) AS location_name,
                        t.is_buy
                 FROM wallet_transaction t
@@ -95,7 +96,7 @@ public final class WalletTransactionDao {
                                 rs.getString("group_name"),
                                 rs.getLong("quantity"),
                                 rs.getDouble("price"),
-                                rs.getString("client_name"),
+                                Queries.party(rs, "client"),
                                 rs.getString("location_name"),
                                 rs.getInt("is_buy") != 0,
                                 false

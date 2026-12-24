@@ -19,7 +19,7 @@ class LpProductionPanelTest {
     private static final LocalDate TODAY = LocalDate.of(2026, 10, 12);
 
     private static LpGain earned(LocalDate day, long points) {
-        return new LpGain(2124165849L, "Malpais Legate", "Corporate Police Force", points,
+        return new LpGain(2124165849L, "Malpais Legate", 1_000_044, "Corporate Police Force", points,
                 day.atTime(12, 0).toInstant(ZoneOffset.UTC), null);
     }
 
@@ -48,7 +48,7 @@ class LpProductionPanelTest {
         assertEquals("Matches EVE as of Oct 11, 22:00  ·  next read in a few minutes  ·  EVE renews LP once an hour",
                 LpProductionPanel.syncText(Instant.parse("2026-10-11T22:00:00Z"),
                         Instant.parse("2026-10-11T23:00:30Z"), now, ZoneOffset.UTC));
-        assertEquals("EVE Farm hasn't read your LP from EVE yet.",
+        assertEquals("Isolated Tech hasn't read your LP from EVE yet.",
                 LpProductionPanel.syncText(null, null, now, ZoneOffset.UTC));
     }
 

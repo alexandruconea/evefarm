@@ -95,10 +95,8 @@ public final class WalletJournalDao {
                                 rs.getDouble("amount"),
                                 rs.getDouble("balance"),
                                 rs.getString("description"),
-                                new JournalRow.Party(JdbcUtil.getNullableLong(rs, "first_party_id"),
-                                        rs.getString("first_party_name"), rs.getString("first_party_category")),
-                                new JournalRow.Party(JdbcUtil.getNullableLong(rs, "second_party_id"),
-                                        rs.getString("second_party_name"), rs.getString("second_party_category")),
+                                Queries.party(rs, "first_party"),
+                                Queries.party(rs, "second_party"),
                                 false
                         ));
                     }

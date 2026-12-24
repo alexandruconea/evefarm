@@ -50,6 +50,9 @@ public final class ColumnCopySupport {
                 if (!table.isCellSelected(viewRow, viewColumn)) {
                     table.changeSelection(viewRow, viewColumn, false, false);
                 }
+                if (!table.isCellSelected(viewRow, viewColumn)) {
+                    return;
+                }
                 int modelColumn = table.convertColumnIndexToModel(viewColumn);
                 ColumnDef<T> column = model.columns().get(modelColumn);
 

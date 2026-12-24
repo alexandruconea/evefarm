@@ -2,15 +2,11 @@ package com.evefarm.ui;
 
 import com.evefarm.db.dao.SettingsDao;
 
-import javax.swing.BorderFactory;
-import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JSpinner;
 import javax.swing.SpinnerNumberModel;
-import java.awt.BorderLayout;
-import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.awt.Window;
 
@@ -31,7 +27,6 @@ public final class LpTargetDialog extends JDialog {
         Inputs.amount(targetSpinner, "ISK/LP");
 
         JPanel form = new JPanel(new GridLayout(0, 2, 8, 8));
-        form.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
         JLabel targetLabel = new JLabel("Target ISK/LP:");
         String help = "Offers at or above this are shown in green in the ISK/LP columns; offers below it are shown "
                 + "in red. Set it to 0 to turn the coloring off.";
@@ -40,17 +35,7 @@ public final class LpTargetDialog extends JDialog {
         form.add(targetLabel);
         form.add(targetSpinner);
 
-        JButton save = new JButton("Save", Icons.SAVE);
-        save.addActionListener(e -> save());
-        JButton cancel = new JButton("Cancel", Icons.CANCEL);
-        cancel.addActionListener(e -> dispose());
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        buttonPanel.add(ButtonSizing.row(6, save, cancel));
-
-        setLayout(new BorderLayout());
-        add(form, BorderLayout.CENTER);
-        add(buttonPanel, BorderLayout.SOUTH);
-
+        Dialogs.fill(this, form, Dialogs.confirming(this, Dialogs.save(this::save), Dialogs.cancel(this)));
         pack();
         setLocationRelativeTo(owner);
     }

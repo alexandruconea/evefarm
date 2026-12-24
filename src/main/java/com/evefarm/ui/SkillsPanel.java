@@ -40,7 +40,6 @@ import javax.swing.SwingWorker;
 import javax.swing.Timer;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
@@ -72,9 +71,10 @@ public final class SkillsPanel extends TabPanel {
     private final JLabel spLabel = new JLabel(" ");
     private final JLabel acceleratorLabel = new JLabel(" ");
     private final JButton acceleratorButton = new JButton("Accelerator...");
-    private final JLabel hintLabel = new JLabel(" ");
+    private final JLabel hintLabel = UiColors.mutedLabel(" ");
     private final DefaultListModel<SkillPlan> planListModel = new DefaultListModel<>();
-    private final JList<SkillPlan> planList = new JList<>(planListModel);
+    private final JList<SkillPlan> planList = TileList.of(planListModel,
+            shown -> new TileList.Look(null, shown.toString()));
     private final JButton newPlanButton = new JButton("New...", Icons.ADD);
     private final JButton renamePlanButton = new JButton("Rename...");
     private final JButton copyPlanButton = new JButton("Copy...");
@@ -89,6 +89,7 @@ public final class SkillsPanel extends TabPanel {
     private final JButton exportButton = new JButton("Copy as Text", Icons.CLIPBOARD);
     private final PlanTableModel tableModel = new PlanTableModel();
     private final JTable table = new JTable(tableModel);
+    private final EmptyHint planHint = EmptyHint.in(table);
     private final JLabel totalsLabel = new JLabel(" ");
     private final JLabel booksLabel = new JLabel(" ");
     private final JLabel injectorsLabel = new JLabel(" ");
@@ -294,7 +295,7 @@ public final class SkillsPanel extends TabPanel {
         }
         Instant end = AcceleratorTracking.parseEnd(answer.toString(), Instant.now(), ZoneId.systemDefault());
         if (end == null) {
-            JOptionPane.showMessageDialog(this, "That isn't a time left or a date EVE Farm understands.",
+            JOptionPane.showMessageDialog(this, "That isn't a time left or a date Isolated Tech understands.",
                     "Accelerator", JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -347,14 +348,11 @@ public final class SkillsPanel extends TabPanel {
     }
 
     private void updateTotals(List<PlanRow> rows) {
-        if (plan == null) {
-            totalsLabel.setText(planListModel.isEmpty() ? "Create a plan with New... on the left." : " ");
-            booksLabel.setText(" ");
-            injectorsLabel.setText(" ");
-            return;
-        }
         if (rows.isEmpty()) {
-            totalsLabel.setText("The plan is empty. Click Add Skills... or Import...");
+            planHint.say(plan == null ? planListModel.isEmpty() ? "No plans yet.\nClick New... on the left to make one."
+                    : "Choose a plan on the left."
+                    : "This plan is empty.\nClick Add Skills..., Import... or From Skill Queue.");
+            totalsLabel.setText(" ");
             booksLabel.setText(" ");
             injectorsLabel.setText(" ");
             return;
@@ -733,8 +731,7 @@ public final class SkillsPanel extends TabPanel {
         top.add(characterRow);
         top.add(spRow);
 
-        JLabel plansTitle = new JLabel("Plans");
-        plansTitle.setFont(plansTitle.getFont().deriveFont(Font.BOLD));
+        JLabel plansTitle = Titles.section("Plans");
         JPanel planButtons = new JPanel(new GridLayout(2, 2, 4, 4));
         planButtons.add(newPlanButton);
         planButtons.add(renamePlanButton);

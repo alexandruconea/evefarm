@@ -5,8 +5,8 @@ import com.evefarm.model.LpPurchase;
 import com.evefarm.service.LpPurchaseService.Candidate;
 import com.evefarm.service.LpPurchaseService.PendingPayment;
 import com.evefarm.ui.column.ColumnWidthMemory;
+import com.evefarm.util.Completions;
 
-import javax.swing.BorderFactory;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -21,7 +21,6 @@ import javax.swing.ListSelectionModel;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
-import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -41,7 +40,7 @@ final class LpPaymentsDialog extends JDialog {
     private final JTextField findField = new JTextField(16);
     private final JButton recordButton = new JButton("Record...", Icons.ADD);
     private final JButton ignoreButton = new JButton("Ignore", Icons.CANCEL);
-    private final JLabel statusLabel = new JLabel("Looking up the offers of each store...");
+    private final JLabel statusLabel = UiColors.mutedLabel("Looking up the offers of each store...");
     private List<PendingPayment> payments = new ArrayList<>();
 
     LpPaymentsDialog(Window owner, AppContext appContext, Runnable onChanged) {
@@ -87,23 +86,18 @@ final class LpPaymentsDialog extends JDialog {
                 showCandidates();
             }
         });
+        InlineCompletion.install(findField, InlineCompletion.Use.SEARCH,
+                typed -> Completions.ofSearch(typed, offeredItems()));
         recordButton.setToolTipText("Record the purchase with the chosen offer");
         recordButton.addActionListener(e -> record());
         ignoreButton.setToolTipText("This payment needs no record. It won't be shown again");
         ignoreButton.addActionListener(e -> ignore());
-        JButton close = new JButton("Close", Icons.CANCEL);
-        close.addActionListener(e -> dispose());
-
-        JPanel top = new JPanel(new BorderLayout());
-        top.setBorder(BorderFactory.createEmptyBorder(10, 10, 6, 10));
         statusLabel.setToolTipText("Payments to LP stores from your wallet journal that are not recorded yet. "
                 + "Run Update > Journal to see the newest ones");
-        top.add(statusLabel, BorderLayout.WEST);
 
         JPanel choose = new JPanel(new GridBagLayout());
-        choose.setBorder(BorderFactory.createEmptyBorder(6, 10, 8, 10));
         GridBagConstraints c = new GridBagConstraints();
-        c.insets = new Insets(3, 0, 3, 8);
+        c.insets = new Insets(0, 0, 3, 8);
         c.anchor = GridBagConstraints.WEST;
         choose.add(new JLabel("Offer:"), c);
         c.gridx = 1;
@@ -115,25 +109,15 @@ final class LpPaymentsDialog extends JDialog {
         c.weightx = 0;
         c.fill = GridBagConstraints.NONE;
         choose.add(new JLabel("Find:"), c);
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        actions.add(findField);
-        JPanel buttons = ButtonSizing.row(6, recordButton, ignoreButton);
-        buttons.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 0));
-        actions.add(buttons);
-        JPanel row = new JPanel(new BorderLayout());
-        row.add(actions, BorderLayout.WEST);
-        row.add(close, BorderLayout.EAST);
         c.gridx = 1;
-        c.fill = GridBagConstraints.HORIZONTAL;
-        choose.add(row, c);
+        c.insets = new Insets(3, 0, 0, 0);
+        choose.add(findField, c);
 
-        JScrollPane scroll = new JScrollPane(table);
-        scroll.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10),
-                scroll.getBorder()));
-        setLayout(new BorderLayout());
-        add(top, BorderLayout.NORTH);
-        add(scroll, BorderLayout.CENTER);
-        add(choose, BorderLayout.SOUTH);
+        JPanel content = new JPanel(new BorderLayout(0, 8));
+        content.add(statusLabel, BorderLayout.NORTH);
+        content.add(new JScrollPane(table), BorderLayout.CENTER);
+        content.add(choose, BorderLayout.SOUTH);
+        Dialogs.fill(this, content, Dialogs.confirming(this, recordButton, ignoreButton, Dialogs.close(this)));
         showCandidates();
     }
 
@@ -158,8 +142,13 @@ final class LpPaymentsDialog extends JDialog {
     }
 
     private PendingPayment selected() {
-        int viewRow = table.getSelectedRow();
-        return viewRow < 0 ? null : model.rowAt(table.convertRowIndexToModel(viewRow));
+        return model.shownAt(table, table.getSelectedRow());
+    }
+
+    private List<String> offeredItems() {
+        PendingPayment payment = selected();
+        return payment == null ? List.of()
+                : payment.candidates().stream().map(candidate -> candidate.offer().itemName()).toList();
     }
 
     private void showCandidates() {

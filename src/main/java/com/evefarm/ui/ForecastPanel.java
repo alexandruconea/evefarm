@@ -7,13 +7,11 @@ import com.evefarm.service.Forecast.Point;
 import com.evefarm.service.Forecast.Projection;
 import com.evefarm.service.IncomeSources.Source;
 import com.evefarm.service.TrackerCombination;
-import org.jfree.chart.ChartPanel;
 import org.jfree.chart.JFreeChart;
 import org.jfree.chart.annotations.XYTextAnnotation;
 import org.jfree.chart.axis.DateAxis;
 import org.jfree.chart.axis.DateTickUnit;
 import org.jfree.chart.axis.DateTickUnitType;
-import org.jfree.chart.axis.NumberAxis;
 import org.jfree.chart.labels.StandardXYToolTipGenerator;
 import org.jfree.chart.plot.ValueMarker;
 import org.jfree.chart.plot.XYPlot;
@@ -84,16 +82,16 @@ final class ForecastPanel extends JPanel {
     private final JLabel headlineLabel = new JLabel(" ");
     private final JLabel detailLabel = new JLabel(" ");
     private final JLabel goalLabel = new JLabel(" ");
-    private final ChartPanel chartPanel = new ChartPanel(null, false);
+    private final ChartView chartPanel = new ChartView(null, new Dimension(600, 300));
     private final JPanel sourcesRows = new JPanel(new GridBagLayout());
     private final JLabel sourcesTitle = new JLabel("Where it comes from");
 
     ForecastPanel() {
         super(new BorderLayout(0, 10));
         setOpaque(false);
-        headlineLabel.setFont(headlineLabel.getFont().deriveFont(Font.BOLD, headlineLabel.getFont().getSize2D() + 3f));
+        Titles.headline(headlineLabel);
         detailLabel.setForeground(UiColors.muted());
-        goalLabel.setFont(goalLabel.getFont().deriveFont(Font.BOLD));
+        Titles.bold(goalLabel);
         JPanel text = new JPanel(new GridBagLayout());
         text.setOpaque(false);
         text.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
@@ -107,14 +105,7 @@ final class ForecastPanel extends JPanel {
         text.add(detailLabel, c);
         text.add(goalLabel, c);
 
-        chartPanel.setPopupMenu(null);
-        chartPanel.setMouseZoomable(false);
-        chartPanel.setMinimumDrawWidth(0);
-        chartPanel.setMinimumDrawHeight(0);
-        chartPanel.setMaximumDrawWidth(Integer.MAX_VALUE);
-        chartPanel.setMaximumDrawHeight(Integer.MAX_VALUE);
-        chartPanel.setOpaque(false);
-        chartPanel.setPreferredSize(new Dimension(600, 300));
+        chartPanel.setBackground(UIManager.getColor("Table.background"));
         chartPanel.setMinimumSize(new Dimension(200, 200));
 
         CardPanel card = new CardPanel(new BorderLayout(0, 6));
@@ -122,7 +113,7 @@ final class ForecastPanel extends JPanel {
         card.add(chartPanel, BorderLayout.CENTER);
         add(card, BorderLayout.CENTER);
 
-        sourcesTitle.setFont(sourcesTitle.getFont().deriveFont(Font.BOLD));
+        Titles.bold(sourcesTitle);
         sourcesRows.setOpaque(false);
         CardPanel sources = new CardPanel(new BorderLayout(0, 6));
         JPanel sourcesHeader = new JPanel(new BorderLayout());
@@ -145,8 +136,8 @@ final class ForecastPanel extends JPanel {
         if (projection == null || projection.isEmpty()) {
             headlineLabel.setText("Nothing to forecast yet");
             detailLabel.setText(combination.usesSnapshots()
-                    ? "EVE Farm saves the values of " + who + " each time it updates, and forecasts them once it has "
-                    + "a few days of them."
+                    ? "Isolated Tech saves the values of " + who + " each time it updates, and forecasts them once "
+                    + "it has a few days of them."
                     : "Nothing earned in the last " + windowDays + " days from " + String.join(", ",
                     combination.parts()) + ".");
             chartPanel.setChart(null);
@@ -266,8 +257,7 @@ final class ForecastPanel extends JPanel {
             actual.add(point.at().toEpochMilli(), point.total());
         }
         DateAxis domainAxis = new DateAxis(null);
-        NumberAxis rangeAxis = new NumberAxis(null);
-        rangeAxis.setNumberFormatOverride(new CompactIskNumberFormat());
+        IskAxis rangeAxis = new IskAxis();
 
         XYLineAndShapeRenderer actualRenderer = new XYLineAndShapeRenderer(true, false);
         actualRenderer.setDrawSeriesLineAsPath(true);
@@ -328,11 +318,11 @@ final class ForecastPanel extends JPanel {
             }
         }
         if (goal != null && goal <= Math.max(highest, 1) * GOAL_IN_VIEW) {
-            Color goalColor = UIManager.getColor("Component.accentColor");
-            ValueMarker marker = new ValueMarker(goal, goalColor == null ? line.darker() : goalColor, GOAL_STROKE);
+            Color goalColor = UiColors.themed("Component.accentColor", line.darker());
+            ValueMarker marker = new ValueMarker(goal, goalColor, GOAL_STROKE);
             marker.setLabel("Goal " + compact(goal));
             marker.setLabelFont(axisFont.deriveFont(Font.BOLD));
-            marker.setLabelPaint(goalColor == null ? line.darker() : goalColor);
+            marker.setLabelPaint(goalColor);
             marker.setLabelAnchor(RectangleAnchor.TOP_LEFT);
             marker.setLabelTextAnchor(TextAnchor.BOTTOM_LEFT);
             marker.setLabelOffset(new RectangleInsets(2, 6, 2, 6));
@@ -352,7 +342,7 @@ final class ForecastPanel extends JPanel {
 
         plot.setAxisOffset(RectangleInsets.ZERO_INSETS);
         JFreeChart chart = new JFreeChart(null, JFreeChart.DEFAULT_TITLE_FONT, plot, false);
-        style.apply(chart, plot, domainAxis, rangeAxis);
+        style.apply(chart, plot);
         chart.setPadding(new RectangleInsets(4, 0, 8, 4));
         return chart;
     }
