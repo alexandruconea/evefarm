@@ -7,7 +7,6 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.geom.RoundRectangle2D;
 import java.util.Locale;
 
 final class ShareBar extends JComponent {
@@ -41,13 +40,18 @@ final class ShareBar extends JComponent {
         Graphics2D g = (Graphics2D) graphics.create();
         FlatUIUtils.setRenderingHints(g);
         double y = (getHeight() - THICKNESS) / 2.0;
+        double width = filled(share, getWidth());
         paint(g, UiColors.withAlpha(getForeground(), TRACK_ALPHA), y, getWidth());
-        paint(g, Icons.accent(), y, filled(share, getWidth()));
+        if (Shapes.cutCorners()) {
+            Glow.bar(g, Icons.accent(), y, width, THICKNESS);
+        } else {
+            paint(g, Icons.accent(), y, width);
+        }
         g.dispose();
     }
 
     private static void paint(Graphics2D g, Color color, double y, double width) {
         g.setColor(color);
-        g.fill(new RoundRectangle2D.Double(0, y, width, THICKNESS, THICKNESS, THICKNESS));
+        g.fill(Shapes.cell(0, y, width, THICKNESS, THICKNESS));
     }
 }

@@ -196,7 +196,7 @@ final class StarMapStations extends JPanel {
     }
 
     private static JLabel service(StationService service) {
-        JLabel label = new JLabel(service.label(), FontAwesome.icon(switch (service) {
+        String icon = switch (service) {
             case REPAIR -> "wrench";
             case CLONE_BAY -> "dna";
             case REPROCESSING -> "recycle";
@@ -208,7 +208,9 @@ final class StarMapStations extends JPanel {
             case SECURITY_OFFICE -> "shield-halved";
             case LP_STORE -> "star";
             case OFFICES -> "building";
-        }, FontAwesome::neutral, 14), JLabel.LEADING);
+        };
+        JLabel label = new JLabel(service.label(), FontAwesome.icon(icon,
+                service == StationService.LP_STORE ? "lp-store" : icon, FontAwesome::neutral, 14), JLabel.LEADING);
         label.setIconTextGap(6);
         return label;
     }

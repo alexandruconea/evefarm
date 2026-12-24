@@ -23,7 +23,8 @@ final class CardPanel extends JPanel {
 
     private void style() {
         setBackground(UIManager.getColor("Table.background"));
-        setBorder(new FlatLineBorder(new Insets(4, 14, 4, 14),
+        Insets insets = new Insets(4, 14, 4, 14);
+        setBorder(Shapes.cutCorners() ? new NewEdenCardBorder(insets) : new FlatLineBorder(insets,
                 UiColors.themed("Component.borderColor", Color.LIGHT_GRAY), 1, 12));
     }
 }

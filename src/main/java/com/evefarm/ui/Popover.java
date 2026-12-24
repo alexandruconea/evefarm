@@ -20,6 +20,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.Shape;
 import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.event.AWTEventListener;
@@ -28,7 +29,6 @@ import java.awt.event.HierarchyBoundsAdapter;
 import java.awt.event.HierarchyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.awt.geom.RoundRectangle2D;
 
 final class Popover extends JPanel {
 
@@ -149,8 +149,7 @@ final class Popover extends JPanel {
         g.dispose();
     }
 
-    private RoundRectangle2D shape(int inset, int arc) {
-        return new RoundRectangle2D.Double(inset + 0.5, inset + 0.5, getWidth() - 2 * inset - 1,
-                getHeight() - 2 * inset - 1, arc, arc);
+    private Shape shape(int inset, int arc) {
+        return Shapes.box(inset + 0.5, inset + 0.5, getWidth() - 2 * inset - 1, getHeight() - 2 * inset - 1, arc);
     }
 }

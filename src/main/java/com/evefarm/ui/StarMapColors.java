@@ -38,7 +38,8 @@ record StarMapColors(boolean dark, Color background, Color foreground, Color mut
     static StarMapColors ofTheme() {
         boolean dark = FlatLaf.isLafDark();
         Color table = UiColors.themed("Table.background", dark ? Color.DARK_GRAY : Color.WHITE);
-        return new StarMapColors(dark, dark ? UiColors.blend(SPACE, table, 0.75) : table,
+        Color ground = UiColors.themed("Map.background", dark ? UiColors.blend(SPACE, table, 0.75) : table);
+        return new StarMapColors(dark, ground,
                 UiColors.themed("Label.foreground", dark ? Color.WHITE : Color.BLACK), UiColors.muted(), Icons.accent(),
                 UiColors.danger(), UiColors.themed("Panel.background", table),
                 UiColors.themed("Component.borderColor", Color.LIGHT_GRAY));

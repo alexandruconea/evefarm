@@ -12,12 +12,12 @@ import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
+import java.awt.Shape;
 import java.awt.event.ActionEvent;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.awt.geom.RoundRectangle2D;
 import java.util.function.IntConsumer;
 
 final class LevelPicker extends JComponent {
@@ -135,8 +135,7 @@ final class LevelPicker extends JComponent {
         double top = (getHeight() - SQUARE) / 2.0;
         for (int square = 1; square <= most; square++) {
             double left = EDGE + (square - 1) * (SQUARE + GAP);
-            RoundRectangle2D shape = new RoundRectangle2D.Double(left + 0.5, top + 0.5, SQUARE - 1, SQUARE - 1, ARC,
-                    ARC);
+            Shape shape = Shapes.cell(left + 0.5, top + 0.5, SQUARE - 1, SQUARE - 1, ARC);
             boolean had = square <= level;
             boolean gets = square <= next;
             if (had || gets) {
@@ -149,8 +148,8 @@ final class LevelPicker extends JComponent {
         }
         if (isFocusOwner()) {
             g.setColor(UiColors.blend(accent, back, 0.5));
-            g.draw(new RoundRectangle2D.Double(0.5, top - EDGE + 0.5, getPreferredSize().width - 1.0,
-                    SQUARE + 2 * EDGE - 1.0, 2 * ARC, 2 * ARC));
+            g.draw(Shapes.cell(0.5, top - EDGE + 0.5, getPreferredSize().width - 1.0, SQUARE + 2 * EDGE - 1.0,
+                    2 * ARC));
         }
         g.dispose();
     }

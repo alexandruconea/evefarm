@@ -10,7 +10,7 @@ final class UpdateNotice extends JButton {
     private String version = "";
 
     UpdateNotice(Runnable onClick) {
-        super(Icons.REFRESH);
+        super(Icons.NEW_VERSION);
         putClientProperty("JButton.buttonType", "toolBarButton");
         setFocusable(false);
         setVisible(false);

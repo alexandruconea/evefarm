@@ -10,7 +10,7 @@ import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
-import java.awt.geom.RoundRectangle2D;
+import java.awt.Shape;
 import java.util.List;
 
 record StarMapCard(String title, String badge, Color badgeColor, String detail, List<Fact> facts) {
@@ -54,8 +54,7 @@ record StarMapCard(String title, String badge, Color badgeColor, String detail, 
     }
 
     static void paintBox(Graphics2D g, StarMapColors colors, Rectangle area) {
-        RoundRectangle2D shape = new RoundRectangle2D.Double(area.x + 0.5, area.y + 0.5, area.width - 1,
-                area.height - 1, 12, 12);
+        Shape shape = Shapes.box(area.x + 0.5, area.y + 0.5, area.width - 1, area.height - 1, 12);
         g.setColor(colors.card());
         g.fill(shape);
         g.setColor(colors.border());

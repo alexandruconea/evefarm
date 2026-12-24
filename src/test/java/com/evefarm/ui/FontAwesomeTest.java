@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import javax.swing.Icon;
 import javax.swing.JButton;
+import javax.swing.JLabel;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
@@ -38,8 +39,14 @@ class FontAwesomeTest {
 
     @Test
     void theTabsAndTheMenusHaveOneColourForAll() {
-        assertTrue(pixels(FontAwesome.bar("star"), null, FontAwesome.neutral()) > 0);
-        assertTrue(pixels(FontAwesome.menu("wallet"), null, FontAwesome.neutral()) > 0);
+        JLabel name = new JLabel();
+        name.setForeground(Color.RED);
+        for (Icon icon : new Icon[]{FontAwesome.bar("star"), FontAwesome.menu("wallet")}) {
+            assertTrue(pixels(icon, null, FontAwesome.neutral()) > 0);
+            assertTrue(pixels(icon, name, FontAwesome.neutral()) > 0);
+        }
+        assertTrue(pixels(Icons.TAB_DROPDOWN, name, null) > 0);
+        assertEquals(0, pixels(Icons.TAB_DROPDOWN, name, Color.RED));
     }
 
     @Test

@@ -23,7 +23,7 @@ import java.time.Instant;
 final class UpdateButton extends JButton {
 
     private static final int ICON_SIZE = 20;
-    private static final Icon IDLE = FontAwesome.icon("arrows-rotate", FontAwesome::neutral, ICON_SIZE);
+    private static final Icon IDLE = FontAwesome.bar("arrows-rotate", ICON_SIZE);
     private static final Dimension SIZE = new Dimension(34, 30);
 
     private final DataUpdater updater;
@@ -36,6 +36,7 @@ final class UpdateButton extends JButton {
         Icon icon = new StateIcon();
         setIcon(icon);
         setDisabledIcon(icon);
+        setForeground(UIManager.getColor("Menu.foreground"));
         setFocusable(false);
         setRolloverEnabled(true);
         putClientProperty("JButton.buttonType", "toolBarButton");

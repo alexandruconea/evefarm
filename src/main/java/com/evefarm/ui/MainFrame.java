@@ -129,7 +129,7 @@ public final class MainFrame extends JFrame {
                 page("values", "Values", "chart-pie", new ValuesPanel(appContext)),
                 page("tracker", "Tracker", "chart-line", new TrackerPanel(appContext)),
                 page("forecast", "Forecast", "arrow-trend-up", new ForecastPage(appContext)),
-                page("assets", "Assets", "box", new AssetsPanel(appContext)));
+                page("assets", "Assets", FontAwesome.menu("box", "assets"), new AssetsPanel(appContext)));
         group("group.wallet", "Wallet", "wallet",
                 page("journal", "Journal", "book", new DataTablePanel<>(appContext, "journal",
                         new JournalTableModel(), "entries",
@@ -144,7 +144,8 @@ public final class MainFrame extends JFrame {
                 page("marketOrders", "Market Orders", "tag", marketOrdersPanel),
                 page("contracts", "Contracts", "handshake", new ContractsPanel(appContext)));
         standingsPanel = new StandingsPanel(appContext, this::showOnMap);
-        tab("lpStore", "LP Store", "star", new LpStoreTabs(appContext, this::showStandings));
+        tab("lpStore", "LP Store", FontAwesome.bar("star", "lp-store"),
+                new LpStoreTabs(appContext, this::showStandings));
         tab("kills", "NPC Kills", "crosshairs", new NpcKillsPanel(appContext));
         tab("abyss", "Abyss", "hurricane", new AbyssPanel(appContext, this::showTrayNotification));
         starMapPanel = new StarMapPanel(appContext, this::showInAgents);
@@ -152,16 +153,16 @@ public final class MainFrame extends JFrame {
         industryPanel = new IndustryPanel(appContext);
         group(INDUSTRY_GROUP, "Industry", "industry",
                 page(CALCULATOR_PAGE, "Calculator", "calculator", industryPanel),
-                page("whatToBuild", "What to Build", "arrow-trend-up", new WhatToBuildPanel(appContext,
-                        industryPanel::rankingSettings, this::showInCalculator)),
+                page("whatToBuild", "What to Build", FontAwesome.menu("arrow-trend-up", "what-to-build"),
+                        new WhatToBuildPanel(appContext, industryPanel::rankingSettings, this::showInCalculator)),
                 page("industryJobs", "Jobs", "hammer", new DataTablePanel<>(appContext, "industryJobs",
                         new IndustryJobsTableModel(), "jobs",
                         "No industry jobs yet.\nRun Update > Industry Jobs to read them from EVE.",
                         () -> CorporationService.merged(
                                 appContext.industryJobService.getJobRows(null),
                                 appContext.corporationService.jobRows(), IndustryJobRow::jobId))),
-                page("blueprints", "Blueprints", "file-lines", new DataTablePanel<>(appContext, "blueprints",
-                        new BlueprintsTableModel(), "blueprints",
+                page("blueprints", "Blueprints", FontAwesome.menu("file-lines", "blueprints"), new DataTablePanel<>(
+                        appContext, "blueprints", new BlueprintsTableModel(), "blueprints",
                         "No blueprints yet.\nRun Update > Blueprints to read them from EVE.", () -> Stream.concat(
                                 appContext.blueprintService.getBlueprintRows().stream(),
                                 appContext.corporationService.blueprintRows().stream()).toList())),
@@ -294,9 +295,9 @@ public final class MainFrame extends JFrame {
         helpMenu.add(aboutItem);
         jMenuBar1.remove(updateMenu);
         jMenuBar1.remove(optionsMenu);
-        jMenuBar1.add(Box.createHorizontalStrut(12));
+        jMenuBar1.add(new BarGap());
         jMenuBar1.add(mainTabs.strip());
-        jMenuBar1.add(Box.createHorizontalStrut(12));
+        jMenuBar1.add(new BarGap());
         jMenuBar1.add(updateMenu);
         jMenuBar1.add(optionsMenu);
         jMenuBar1.add(helpMenu);
@@ -605,13 +606,20 @@ public final class MainFrame extends JFrame {
     }
 
     private void tab(String key, String label, String icon, TabPanel panel) {
-        Icon barIcon = FontAwesome.bar(icon);
+        tab(key, label, FontAwesome.bar(icon), panel);
+    }
+
+    private void tab(String key, String label, Icon barIcon, TabPanel panel) {
         tabGroups.put(key, new TabGroup(key, label, barIcon, panel,
                 List.of(new SubTabs.Page(key, label, barIcon, panel))));
     }
 
     private static SubTabs.Page page(String key, String title, String icon, TabPanel panel) {
-        return new SubTabs.Page(key, title, FontAwesome.menu(icon), panel);
+        return page(key, title, FontAwesome.menu(icon), panel);
+    }
+
+    private static SubTabs.Page page(String key, String title, Icon icon, TabPanel panel) {
+        return new SubTabs.Page(key, title, icon, panel);
     }
 
     private void onCharactersChanged() {

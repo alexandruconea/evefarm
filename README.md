@@ -1,6 +1,6 @@
 # Isolated Tech
 
-Isolated Tech is a desktop app for Windows and Linux that keeps all your EVE Online characters in one place: assets and net worth over time, wallet journal and transactions, market orders, contracts, industry jobs, blueprints, mining ledger, loyalty points and LP store value, standings with factions, corporations and agents, a skill planner, an industry calculator with invention, build or buy and reactions, NPC kills from your game logs, officer spawns and drops, agents, Abyssal Deadspace runs with a timer that starts and stops by itself, and a map of New Eden with routes, a jump planner that uses your characters' skills, sovereignty, live kills and jumps, NPC stations with their services and agents, your own assets and characters, and a button that sets your destination in the game.
+Isolated Tech is a desktop app for Windows and Linux that keeps all your EVE Online characters in one place: assets and net worth over time, wallet journal and transactions, market orders, contracts, industry jobs, blueprints, mining ledger, loyalty points and LP store value, standings with factions, corporations and agents, a skill planner, an industry calculator with invention, build or buy and reactions, NPC kills from your game logs, officer spawns and drops, agents, Abyssal Deadspace runs with a timer that starts and stops by itself, and a map of New Eden with routes, a jump planner that uses your characters' skills, sovereignty, live kills and jumps, NPC stations with their services and agents, your own assets and characters, and a button that sets your destination in the game. It has light and dark themes, and one that looks like the windows of the game, with its icons.
 
 The app was called EVE Farm until version 1.0.51. If you have that version, see [Coming from EVE Farm](#coming-from-eve-farm).
 
@@ -98,6 +98,8 @@ You need JDK 25.
 Isolated Tech's own code is released under the [MIT License](LICENSE). The license doesn't cover EVE Online's names, images or game data, which belong to their owners (see Trademarks below).
 
 The icons are from Font Awesome Free by Fonticons, Inc., under the Creative Commons Attribution 4.0 License. See [fontawesome.com/license/free](https://fontawesome.com/license/free) ([copy](src/main/resources/icons/fontawesome/LICENSE.txt)).
+
+The New Eden theme uses icons of the EVE Online client, which belong to CCP hf., and a changed copy of the font Saira Semi Condensed by the Saira Project Authors, under the SIL Open Font License 1.1. See the [notice about the icons](src/main/resources/icons/eve/NOTICE.txt) and the [license of the font](src/main/resources/fonts/OFL.txt).
 
 ## Trademarks
 

@@ -11,6 +11,7 @@ import com.evefarm.ui.CompactToolTips;
 import com.evefarm.ui.EveLaf;
 import com.evefarm.ui.LightLaf;
 import com.evefarm.ui.MainFrame;
+import com.evefarm.ui.NewEdenLaf;
 import com.evefarm.ui.TableStyler;
 import com.evefarm.ui.UnderlineTabbedPaneUI;
 import com.evefarm.util.AppInfo;
@@ -166,6 +167,8 @@ public final class Main {
                 UIManager.setLookAndFeel(new FlatDarkLaf());
             } else if ("eve".equals(theme)) {
                 UIManager.setLookAndFeel(new EveLaf());
+            } else if ("new-eden".equals(theme)) {
+                UIManager.setLookAndFeel(new NewEdenLaf());
             } else if ("adwaita".equals(theme)) {
                 UIManager.setLookAndFeel(new AdwaitaLaf());
             } else if (SettingsDao.WINDOWS_CLASSIC_THEME.equals(theme) && Platform.isWindows()) {

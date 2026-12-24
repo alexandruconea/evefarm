@@ -80,7 +80,7 @@ public class Tile extends JPanel {
         Graphics2D g = (Graphics2D) graphics.create();
         FlatUIUtils.setRenderingHints(g);
         g.setColor(color);
-        g.fillRoundRect(x, y, width, height, ARC, ARC);
+        g.fill(Shapes.box(x, y, width, height, ARC));
         g.dispose();
     }
 }

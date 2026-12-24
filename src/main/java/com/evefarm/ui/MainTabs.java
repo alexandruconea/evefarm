@@ -1,7 +1,7 @@
 package com.evefarm.ui;
 
 import javax.swing.BorderFactory;
-import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.Icon;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -17,6 +17,7 @@ import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
@@ -40,7 +41,7 @@ final class MainTabs {
     private static final int ICON_TEXT_GAP = 6;
     private static final int ARROW_GAP = 4;
 
-    private final Box strip = Box.createHorizontalBox();
+    private final JPanel strip = new JPanel();
     private final CardLayout cards = new CardLayout();
     private final JPanel content = new JPanel(cards);
     private final List<TabButton> buttons = new ArrayList<>();
@@ -49,10 +50,13 @@ final class MainTabs {
     private TabPanel selected;
     private SubTabs pagesMenuClosedFor;
     private long pagesMenuClosedAt;
+    private int between;
 
     MainTabs(Consumer<TabPanel> onSelected, BiConsumer<TabPanel, MouseEvent> onContextMenu) {
         this.onSelected = onSelected;
         this.onContextMenu = onContextMenu;
+        strip.setOpaque(false);
+        strip.setLayout(new StripLayout());
     }
 
     JComponent strip() {
@@ -73,6 +77,15 @@ final class MainTabs {
 
     void showNames(boolean names) {
         buttons.forEach(button -> button.showName(names));
+        strip.invalidate();
+    }
+
+    int gaps() {
+        return Math.max(0, buttons.size() - 1);
+    }
+
+    void spread(int pixels) {
+        between = pixels;
         strip.invalidate();
     }
 
@@ -116,7 +129,7 @@ final class MainTabs {
         if (panel != null) {
             cards.show(content, key(panel));
         }
-        buttons.forEach(Component::repaint);
+        buttons.forEach(TabButton::colorNames);
     }
 
     private static String key(TabPanel panel) {
@@ -152,14 +165,46 @@ final class MainTabs {
             public void popupMenuCanceled(PopupMenuEvent event) {
             }
         });
-        menu.show(button, 0, button.getHeight());
+        menu.show(button, 0, button.getHeight() - (Shapes.cutCorners() ? BarLine.BELOW : 0));
+    }
+
+    private final class StripLayout extends BoxLayout {
+
+        StripLayout() {
+            super(strip, BoxLayout.X_AXIS);
+        }
+
+        @Override
+        public Dimension preferredLayoutSize(Container target) {
+            return spread(super.preferredLayoutSize(target));
+        }
+
+        @Override
+        public Dimension maximumLayoutSize(Container target) {
+            return spread(super.maximumLayoutSize(target));
+        }
+
+        private Dimension spread(Dimension size) {
+            return new Dimension(size.width + gaps() * between, size.height);
+        }
+
+        @Override
+        public void layoutContainer(Container target) {
+            super.layoutContainer(target);
+            int moved = 0;
+            for (Component button : target.getComponents()) {
+                button.setLocation(button.getX() + moved, button.getY());
+                moved += between;
+            }
+        }
     }
 
     private final class TabButton extends JPanel {
 
         private final Tab tab;
         private final JLabel title;
-        private final JLabel arrow = new JLabel(Icons.DROPDOWN);
+        private final JLabel arrow = new JLabel(Icons.TAB_DROPDOWN);
+        private final Glow glow = new Glow(this, this::colorNames);
         private boolean hover;
         private boolean named = true;
 
@@ -174,7 +219,8 @@ final class MainTabs {
             }
             title.setForeground(UiColors.themed("Menu.foreground", title.getForeground()));
             setOpaque(false);
-            setBorder(BorderFactory.createEmptyBorder(0, SIDE_PADDING, 0, SIDE_PADDING));
+            setBorder(BorderFactory.createEmptyBorder(0, SIDE_PADDING, Shapes.cutCorners() ? BarLine.ROOM : 0,
+                    SIDE_PADDING));
             add(title, BorderLayout.CENTER);
             arrow.setVisible(hasPages());
             add(arrow, BorderLayout.EAST);
@@ -185,14 +231,12 @@ final class MainTabs {
             MouseAdapter mouse = new MouseAdapter() {
                 @Override
                 public void mouseEntered(MouseEvent e) {
-                    hover = true;
-                    repaint();
+                    point(true);
                 }
 
                 @Override
                 public void mouseExited(MouseEvent e) {
-                    hover = false;
-                    repaint();
+                    point(false);
                 }
 
                 @Override
@@ -217,6 +261,21 @@ final class MainTabs {
             addMouseListener(mouse);
         }
 
+        private void point(boolean pointed) {
+            hover = pointed;
+            glow.light(pointed && Shapes.cutCorners());
+            repaint();
+        }
+
+        private void colorNames() {
+            if (Shapes.cutCorners()) {
+                Color color = BarLine.nameAt(tab.panel() == selected ? 1 : glow.level());
+                title.setForeground(color);
+                arrow.setForeground(color);
+            }
+            repaint();
+        }
+
         boolean hasPages() {
             return tab.panel() instanceof SubTabs subTabs && subTabs.visiblePages().size() > 1;
         }
@@ -236,14 +295,15 @@ final class MainTabs {
                 width += ICON_TEXT_GAP + title.getFontMetrics(title.getFont()).stringWidth(tab.label());
             }
             if (hasPages()) {
-                width += ARROW_GAP + Icons.DROPDOWN.getIconWidth();
+                width += ARROW_GAP + Icons.TAB_DROPDOWN.getIconWidth();
             }
             return width;
         }
 
         @Override
         public Dimension getPreferredSize() {
-            return new Dimension(width(named), TAB_HEIGHT);
+            return new Dimension(width(named),
+                    Shapes.cutCorners() ? BarLine.ABOVE + BarLine.ROOM : TAB_HEIGHT);
         }
 
         @Override
@@ -253,13 +313,21 @@ final class MainTabs {
 
         @Override
         public Dimension getMaximumSize() {
-            return getPreferredSize();
+            Dimension size = getPreferredSize();
+            return Shapes.cutCorners() ? new Dimension(size.width, Short.MAX_VALUE) : size;
         }
 
         @Override
         protected void paintComponent(Graphics g) {
-            Color accent = UiColors.themed("TabbedPane.underlineColor", Icons.accent());
             boolean isSelected = tab.panel() == selected;
+            if (Shapes.cutCorners()) {
+                BarLine.lightUnder(this, g, glow.level());
+                if (isSelected) {
+                    BarLine.markUnder(this, g);
+                }
+                return;
+            }
+            Color accent = UiColors.themed("TabbedPane.underlineColor", Icons.accent());
             Color fill = null;
             if (isSelected) {
                 fill = UiColors.themed("TabbedPane.selectedBackground",

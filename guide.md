@@ -656,7 +656,7 @@ Most pages show a table, and all of them work the same way.
 
 Open **Options > Settings...**.
 
-- **Theme:** Light, in the style of Windows 11, Dark, EVE or Adwaita, the dark look of GNOME apps such as Files. On Windows, **Windows Classic** brings back the older Windows look. Restart Isolated Tech to see the new theme.
+- **Theme:** Light, in the style of Windows 11, Dark, EVE, New Eden, which looks like the windows of the game and uses its icons, or Adwaita, the dark look of GNOME apps such as Files. On Windows, **Windows Classic** brings back the older Windows look. Restart Isolated Tech to see the new theme.
 - **Price provider:** where prices come from:
   - **CCP (ESI, global average)**: EVE's own average price across all markets;
   - **Fuzzwork (Jita 4-4 sell price)**: prices from the Jita 4-4 market;

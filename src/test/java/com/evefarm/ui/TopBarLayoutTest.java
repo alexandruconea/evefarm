@@ -131,6 +131,26 @@ class TopBarLayoutTest {
     }
 
     @Test
+    void theTabsAreAsHighAsTheyWantToBe() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            widen(SMALLEST_WINDOW);
+            bar.setSize(SMALLEST_WINDOW, 50);
+            layOut(bar);
+            assertEquals(tabs.strip().getComponent(0).getPreferredSize().height, tabs.strip().getHeight());
+        });
+    }
+
+    @Test
+    void theTabsStandSideBySideHoweverWideTheWindowIs() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            widen(1_900);
+            Component[] shown = tabs.strip().getComponents();
+            IntStream.range(1, shown.length).forEach(i -> assertEquals(
+                    shown[i - 1].getX() + shown[i - 1].getWidth(), shown[i].getX()));
+        });
+    }
+
+    @Test
     void theNamesOfTheTabsAppearAsSoonAsThereIsRoomForThem() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             int smallest = bar.getPreferredSize().width;

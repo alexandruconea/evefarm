@@ -10,7 +10,6 @@ import java.awt.Graphics2D;
 import java.awt.Insets;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
-import java.awt.geom.RoundRectangle2D;
 
 final class RoundedEdge extends AbstractBorder {
 
@@ -32,11 +31,11 @@ final class RoundedEdge extends AbstractBorder {
         FlatUIUtils.setRenderingHints(g);
         Path2D corners = new Path2D.Double(Path2D.WIND_EVEN_ODD);
         corners.append(new Rectangle2D.Double(x, y, width, height), false);
-        corners.append(new RoundRectangle2D.Double(x, y, width, height, Tile.ARC, Tile.ARC), false);
+        corners.append(Shapes.box(x, y, width, height, Tile.ARC), false);
         g.setColor(component.getParent().getBackground());
         g.fill(corners);
         g.setColor(line);
-        g.draw(new RoundRectangle2D.Double(x + 0.5, y + 0.5, width - 1, height - 1, Tile.ARC, Tile.ARC));
+        g.draw(Shapes.box(x + 0.5, y + 0.5, width - 1, height - 1, Tile.ARC));
         g.dispose();
     }
 }

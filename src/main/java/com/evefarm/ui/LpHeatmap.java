@@ -19,7 +19,6 @@ import java.awt.Shape;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Path2D;
-import java.awt.geom.RoundRectangle2D;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -176,13 +175,13 @@ final class LpHeatmap extends JComponent {
             Rectangle cell = cellBounds(date, metrics);
             if (trackedFrom == null || date.isBefore(trackedFrom)) {
                 g.setColor(outline);
-                g.draw(new RoundRectangle2D.Double(cell.x + 0.5, cell.y + 0.5, cell.width - 1, cell.height - 1, 3, 3));
+                g.draw(Shapes.cell(cell.x + 0.5, cell.y + 0.5, cell.width - 1, cell.height - 1, 3));
                 continue;
             }
             Day day = days.get(date);
             int level = day == null ? 0 : scale.level(day.points());
             g.setColor(levels[level]);
-            g.fill(new RoundRectangle2D.Double(cell.x, cell.y, cell.width, cell.height, 3, 3));
+            g.fill(Shapes.cell(cell.x, cell.y, cell.width, cell.height, 3));
             if (day != null && day.includesEarlierDays()) {
                 g.setColor(level >= 3 ? background : foreground);
                 g.fill(marker(cell.x, cell.y, cell.width));
@@ -190,7 +189,7 @@ final class LpHeatmap extends JComponent {
             if (date.equals(selected)) {
                 g.setColor(foreground);
                 g.setStroke(new BasicStroke(1.5f));
-                g.draw(new RoundRectangle2D.Double(cell.x - 1.5, cell.y - 1.5, cell.width + 3, cell.height + 3, 4, 4));
+                g.draw(Shapes.cell(cell.x - 1.5, cell.y - 1.5, cell.width + 3, cell.height + 3, 4));
                 g.setStroke(new BasicStroke(1f));
             }
         }
@@ -234,13 +233,13 @@ final class LpHeatmap extends JComponent {
         int baseline = y + (CELL + metrics.getAscent() - metrics.getDescent()) / 2;
         int x = left(metrics);
         g.setColor(outline);
-        g.draw(new RoundRectangle2D.Double(x + 0.5, y + 0.5, CELL - 1, CELL - 1, 3, 3));
+        g.draw(Shapes.cell(x + 0.5, y + 0.5, CELL - 1, CELL - 1, 3));
         x += CELL + 5;
         g.setColor(UiColors.muted());
         g.drawString("Not saved yet", x, baseline);
         x += metrics.stringWidth("Not saved yet") + 16;
         g.setColor(levels[2]);
-        g.fill(new RoundRectangle2D.Double(x, y, CELL, CELL, 3, 3));
+        g.fill(Shapes.cell(x, y, CELL, CELL, 3));
         g.setColor(foreground);
         g.fill(marker(x, y, CELL));
         x += CELL + 5;
@@ -253,7 +252,7 @@ final class LpHeatmap extends JComponent {
         int cellX = right - more - 6 - CELL;
         for (int level = levels.length - 1; level >= 0; level--) {
             g.setColor(levels[level]);
-            g.fill(new RoundRectangle2D.Double(cellX, y, CELL, CELL, 3, 3));
+            g.fill(Shapes.cell(cellX, y, CELL, CELL, 3));
             cellX -= STEP;
         }
         g.setColor(UiColors.muted());

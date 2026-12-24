@@ -32,6 +32,8 @@ final class LegalFooter {
             + "cover EVE Online's names, images or game data, which belong to their owners.\n\n"
             + "The icons are from Font Awesome Free by Fonticons, Inc., under the Creative Commons Attribution 4.0 "
             + "License.\n\n"
+            + "The New Eden theme uses icons of the EVE Online client, which belong to CCP hf., and a changed copy of "
+            + "the font Saira Semi Condensed by the Saira Project Authors, under the SIL Open Font License 1.1.\n\n"
             + "© 2014 CCP hf. All rights reserved. \"EVE\", \"EVE Online\", \"CCP\", and all related logos and "
             + "images are trademarks or registered trademarks of CCP hf.\n\n"
             + "Isolated Tech is an independent, fan-made application that uses the official EVE Online APIs under the "

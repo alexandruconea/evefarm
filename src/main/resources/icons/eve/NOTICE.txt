@@ -1,0 +1,7 @@
+The pictures in this folder are icons of the EVE Online client, unchanged. The New Eden theme shows them
+in its own colors. They are not covered by the MIT License of Isolated Tech and may not be reused under it.
+
+© 2014 CCP hf. All rights reserved. "EVE", "EVE Online", "CCP", and all related logos and images are
+trademarks or registered trademarks of CCP hf.
+
+icons.properties says which file of the client each of them is.

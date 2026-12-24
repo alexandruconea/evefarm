@@ -21,7 +21,6 @@ import java.awt.Toolkit;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Rectangle2D;
-import java.awt.geom.RoundRectangle2D;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -88,8 +87,7 @@ final class TrackerHoverOverlay extends AbstractOverlay implements Overlay {
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             if (reveal < 1) {
                 double revealed = area.getWidth() * reveal;
-                g.setPaint(chartPanel.getBackground());
-                g.fill(new Rectangle2D.Double(area.getX() + revealed, area.getY(),
+                ((ChartView) chartPanel).cover(g, new Rectangle2D.Double(area.getX() + revealed, area.getY(),
                         area.getWidth() - revealed + 1, area.getHeight()));
             } else if (item >= 0) {
                 paintHover(g, plot, area, chartPanel.getBackground());
@@ -164,8 +162,8 @@ final class TrackerHoverOverlay extends AbstractOverlay implements Overlay {
         double boxY = Math.max(area.getMinY(), Math.min(mouseY - height / 2.0, area.getMaxY() - height));
 
         g.setColor(new Color(0, 0, 0, dark ? 90 : 28));
-        g.fill(new RoundRectangle2D.Double(boxX + 1, boxY + 2, width, height, ARC, ARC));
-        RoundRectangle2D box = new RoundRectangle2D.Double(boxX, boxY, width, height, ARC, ARC);
+        g.fill(Shapes.box(boxX + 1, boxY + 2, width, height, ARC));
+        Shape box = Shapes.box(boxX, boxY, width, height, ARC);
         g.setColor(dark ? UiColors.blend(Color.WHITE, background, 0.08) : Color.WHITE);
         g.fill(box);
         g.setColor(UiColors.withAlpha(foreground, dark ? 70 : 45));

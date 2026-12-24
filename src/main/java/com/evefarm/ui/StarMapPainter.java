@@ -17,7 +17,6 @@ import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
-import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.BitSet;
@@ -367,7 +366,7 @@ final class StarMapPainter {
         if (text.pinned()) {
             Rectangle2D room = text.room();
             g.setColor(colors.faded(colors.foreground(), 0.1));
-            g.fill(new RoundRectangle2D.Double(room.getX(), room.getY(), room.getWidth(), room.getHeight(), 10, 10));
+            g.fill(Shapes.box(room.getX(), room.getY(), room.getWidth(), room.getHeight(), 10));
             g.setColor(text.color());
             g.drawString(text.text(), x, y);
             return;

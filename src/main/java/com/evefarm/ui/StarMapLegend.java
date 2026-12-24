@@ -6,7 +6,6 @@ import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.geom.Ellipse2D;
-import java.awt.geom.RoundRectangle2D;
 import java.util.List;
 
 final class StarMapLegend {
@@ -52,7 +51,7 @@ final class StarMapLegend {
         int x = left + PADDING;
         g.setFont(component.getFont());
         g.setColor(look.colors().card());
-        g.fill(new RoundRectangle2D.Double(left, top, size.width, size.height, 10, 10));
+        g.fill(Shapes.box(left, top, size.width, size.height, 10));
         if (look.legendScale() == null) {
             boolean oneBelowTheOther = size.height > metrics.getHeight() + 10;
             for (StarMapLook.LegendEntry entry : look.legend()) {
@@ -74,7 +73,7 @@ final class StarMapLegend {
         x += metrics.stringWidth(look.legendScale().from()) + GAP;
         for (Color step : look.legendScale().steps()) {
             g.setColor(step);
-            g.fill(new RoundRectangle2D.Double(x, dotTop, STEP - 2, DOT, 4, 4));
+            g.fill(Shapes.cell(x, dotTop, STEP - 2, DOT, 4));
             x += STEP;
         }
         g.setColor(look.colors().muted());

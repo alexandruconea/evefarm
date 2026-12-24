@@ -44,10 +44,14 @@ public final class Icons {
     public static final Icon CANCEL = icon("xmark", Tone.DANGER);
     public static final Icon PLAY = icon("play", Tone.SUCCESS);
     public static final Icon EYE = icon("eye", Tone.NEUTRAL);
-    public static final Icon TARGET = icon("bullseye", Tone.NEUTRAL);
+    public static final Icon TARGET = FontAwesome.icon("bullseye", "target", Tone.NEUTRAL::color, SIZE);
     public static final Icon ARCHIVE = icon("box-archive", Tone.NEUTRAL);
     public static final Icon DROPDOWN = FontAwesome.icon("chevron-down", Tone.NEUTRAL::color, DROPDOWN_SIZE,
             DROPDOWN_SIZE, SIZE);
+    static final Icon NEW_VERSION = FontAwesome.inTheBar("arrows-rotate", "arrows-rotate", Tone.ACCENT::color, SIZE,
+            SIZE, SIZE);
+    static final Icon TAB_DROPDOWN = FontAwesome.inTheBar("chevron-down", "chevron-down", Tone.NEUTRAL::color,
+            DROPDOWN_SIZE, DROPDOWN_SIZE, SIZE);
     public static final Icon EXPAND = FontAwesome.icon("chevron-right", Tone.NEUTRAL::color, DROPDOWN_SIZE,
             DROPDOWN_SIZE, SIZE);
     public static final Icon CHART = icon("chart-line", Tone.NEUTRAL);

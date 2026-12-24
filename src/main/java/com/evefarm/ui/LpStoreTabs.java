@@ -10,7 +10,8 @@ public final class LpStoreTabs extends SubTabs {
     LpStoreTabs(AppContext appContext, Consumer<StandingTarget> showStandings) {
         super(appContext.settingsDao, "lpStore",
                 new Page("offers", "Offers", icon("store"), new LpStorePanel(appContext)),
-                new Page("purchases", "Purchases", icon("cart-shopping"), new LpPurchasesPanel(appContext),
+                new Page("purchases", "Purchases", FontAwesome.menu("cart-shopping", "purchases"),
+                        new LpPurchasesPanel(appContext),
                         "What you bought in LP stores and the price you need to sell it without a loss"),
                 new Page("lpPerDay", "LP per Day", icon("calendar-days"), new LpProductionPanel(appContext),
                         "The LP your characters earn each day, as a calendar"),

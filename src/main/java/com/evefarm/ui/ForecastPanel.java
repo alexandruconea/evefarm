@@ -36,6 +36,7 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -396,8 +397,12 @@ final class ForecastPanel extends JPanel {
         @Override
         protected void paintComponent(Graphics g) {
             Color color = loss ? TableStyler.lossColor() : TableStyler.gainColor();
-            g.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), 150));
             int width = (int) Math.round(Math.min(getWidth(), BAR_WIDTH) * share);
+            if (Shapes.cutCorners()) {
+                Glow.bar((Graphics2D) g, color, (getHeight() - 6) / 2.0, Math.max(width, 2), 6);
+                return;
+            }
+            g.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), 150));
             g.fillRoundRect(0, (getHeight() - 8) / 2, Math.max(width, 2), 8, 4, 4);
         }
     }

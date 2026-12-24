@@ -9,6 +9,7 @@ import javax.swing.UIManager;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Graphics;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 final class FontAwesome {
@@ -23,24 +24,52 @@ final class FontAwesome {
     }
 
     static Color neutral() {
-        return FlatLaf.isLafDark() ? DARK : LIGHT;
+        return UiColors.themed("Icons.neutral", FlatLaf.isLafDark() ? DARK : LIGHT);
     }
 
     static Icon bar(String name) {
-        return icon(name, FontAwesome::neutral, BAR_SIZE);
+        return bar(name, name);
+    }
+
+    static Icon bar(String name, String inGame) {
+        return inTheBar(name, inGame, FontAwesome::neutral, BAR_SIZE, BAR_SIZE, BAR_SIZE);
+    }
+
+    static Icon bar(String name, int size) {
+        return inTheBar(name, name, FontAwesome::neutral, size, size, size);
+    }
+
+    static Icon inTheBar(String name, String inGame, Supplier<Color> color, int glyphSize, int width, int height) {
+        return icon(name, inGame, part -> part != null && Shapes.cutCorners() ? part.getForeground() : color.get(),
+                glyphSize, width, height);
     }
 
     static Icon menu(String name) {
-        return icon(name, FontAwesome::neutral, MENU_SIZE);
+        return menu(name, name);
+    }
+
+    static Icon menu(String name, String inGame) {
+        return icon(name, inGame, FontAwesome::neutral, MENU_SIZE);
     }
 
     static Icon icon(String name, Supplier<Color> color, int size) {
-        return icon(name, color, size, size, size);
+        return icon(name, name, color, size);
+    }
+
+    static Icon icon(String name, String inGame, Supplier<Color> color, int size) {
+        return icon(name, inGame, part -> color.get(), size, size, size);
     }
 
     static Icon icon(String name, Supplier<Color> color, int glyphSize, int width, int height) {
-        return new Glyph(svg(name, glyphSize, color), svg(name, glyphSize, UiColors::muted),
-                svg(name, glyphSize, () -> UIManager.getColor("Button.default.foreground")), width, height, false);
+        return icon(name, name, part -> color.get(), glyphSize, width, height);
+    }
+
+    private static Icon icon(String name, String inGame, Function<Component, Color> color, int glyphSize, int width,
+                             int height) {
+        return new Glyph(drawn(name, inGame, glyphSize, color),
+                drawn(name, inGame, glyphSize, part -> UiColors.themed("Icons.disabled", UiColors.muted())),
+                drawn(name, inGame, glyphSize, part -> UIManager.getColor("Button.default.foreground")), width, height,
+                false);
     }
 
     static Icon disabled(Icon icon) {
@@ -49,15 +78,37 @@ final class FontAwesome {
                 : icon;
     }
 
-    private static FlatSVGIcon svg(String name, int size, Supplier<Color> color) {
+    private static Icon drawn(String name, String inGame, int size, Function<Component, Color> color) {
         FlatSVGIcon icon = new FlatSVGIcon("icons/fontawesome/" + name + ".svg", size, size);
-        icon.setColorFilter(new FlatSVGIcon.ColorFilter(original -> color.get()));
-        return icon;
+        icon.setColorFilter(new FlatSVGIcon.ColorFilter((part, original) -> color.apply(part)));
+        return new Picture(icon, inGame, color);
     }
 
     private static boolean isOnAccent(Component component) {
         return component instanceof JButton button && button.isDefaultButton()
                 && UIManager.getLookAndFeel() instanceof FlatLaf;
+    }
+
+    private record Picture(Icon drawing, String inGame, Function<Component, Color> color) implements Icon {
+
+        @Override
+        public void paintIcon(Component component, Graphics graphics, int x, int y) {
+            if (GameIcons.draws(inGame, getIconWidth())) {
+                GameIcons.paint(graphics, inGame, color.apply(component), x, y, getIconWidth());
+            } else {
+                drawing.paintIcon(component, graphics, x, y);
+            }
+        }
+
+        @Override
+        public int getIconWidth() {
+            return drawing.getIconWidth();
+        }
+
+        @Override
+        public int getIconHeight() {
+            return drawing.getIconHeight();
+        }
     }
 
     private record Glyph(Icon normal, Icon muted, Icon onAccent, int width, int height, boolean alwaysDisabled)
