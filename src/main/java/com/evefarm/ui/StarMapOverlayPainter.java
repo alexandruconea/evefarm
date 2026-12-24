@@ -66,6 +66,7 @@ final class StarMapOverlayPainter {
     private static final int CORNER = 12;
     private static final float HALO = 3.2f;
     private static final float TITLE_GROWTH = 1.5f;
+    private static final double SMALLER = 0.96;
     private static final Color SHADE = new Color(4, 8, 12);
     private static final Color LINK = new Color(0xC4DFE6);
     private static final Color NOTHING_THERE = new Color(0x8A9BA3);
@@ -573,17 +574,28 @@ final class StarMapOverlayPainter {
     }
 
     private void paintLine(Graphics2D g, Line line, double y, double high) {
-        Font used = font(line);
-        double fit = Math.min(1, room() / width(line));
-        Font fitting = fit < 1 ? used.deriveFont((float) (used.getSize2D() * fit)) : used;
+        Font fitting = fitting(g, line);
         FontMetrics metrics = g.getFontMetrics(fitting);
-        double wide = line.words().stream().mapToDouble(words -> metrics.stringWidth(words.text())).sum();
-        double x = (width - room()) / 2 + (room() - wide) * leaning();
+        double x = (width - room()) / 2 + (room() - width(line, metrics)) * leaning();
         for (Words words : line.words()) {
             write(g, words.text(), fitting, words.color(), x,
                     y + (high - metrics.getAscent() - metrics.getDescent()) / 2 + metrics.getAscent());
             x += metrics.stringWidth(words.text());
         }
+    }
+
+    private Font fitting(Graphics2D g, Line line) {
+        Font fitting = font(line);
+        double wide = width(line, g.getFontMetrics(fitting));
+        while (wide > room() && fitting.getSize2D() > 1) {
+            fitting = fitting.deriveFont((float) (fitting.getSize2D() * Math.min(SMALLER, room() / wide)));
+            wide = width(line, g.getFontMetrics(fitting));
+        }
+        return fitting;
+    }
+
+    private static double width(Line line, FontMetrics metrics) {
+        return line.words().stream().mapToDouble(words -> metrics.stringWidth(words.text())).sum();
     }
 
     private double leaning() {

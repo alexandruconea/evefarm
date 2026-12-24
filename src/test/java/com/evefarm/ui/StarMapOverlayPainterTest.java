@@ -273,8 +273,9 @@ class StarMapOverlayPainterTest {
         assertTrue(region[0] > 10 && region[1] < box.width - 10, "nothing is cut");
     }
 
-    @Test
-    void aLongNameInTheTextGetsSmallerInsteadOfRunningOut() {
+    @ParameterizedTest
+    @ValueSource(strings = {Font.DIALOG, Font.SERIF, Font.MONOSPACED})
+    void aLongNameInTheTextGetsSmallerInsteadOfRunningOut(String font) {
         StarMap map = new StarMap(List.of(system(1, "A Name So Long That It Can Not Be Written In Such A Small Place",
                 0.9, "Home", HOME, 0, 0)), List.of(), List.of());
         settings.show(Part.SYSTEM, true);
@@ -282,11 +283,11 @@ class StarMapOverlayPainterTest {
         BufferedImage image = new BufferedImage(200, 150, BufferedImage.TYPE_INT_ARGB_PRE);
 
         new StarMapOverlayPainter(scene(map, 0, List.of(), Live.NONE, Crew.NOBODY, Set.of(), settings), settings,
-                Size.SMALL, 200, 150, FONT).paint(image, 1);
+                Size.SMALL, 200, 150, new Font(font, Font.PLAIN, 12)).paint(image, 1);
 
         for (int y = 0; y < 40; y++) {
-            assertEquals(0, at(image, 2, y).getAlpha());
-            assertEquals(0, at(image, 197, y).getAlpha());
+            assertEquals(0, at(image, 5, y).getAlpha(), "on the left");
+            assertEquals(0, at(image, 194, y).getAlpha(), "on the right");
         }
     }
 
