@@ -9,10 +9,13 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Types;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -73,6 +76,23 @@ public final class CharacterSkillDao {
                 attributes.executeUpdate();
             }
         });
+    }
+
+    public Map<Long, Map<Integer, Integer>> activeLevels() {
+        synchronized (database) {
+            try (Statement statement = database.connection().createStatement();
+                 ResultSet rs = statement.executeQuery(
+                         "SELECT character_id, skill_id, active_level FROM character_skill")) {
+                Map<Long, Map<Integer, Integer>> levels = new HashMap<>();
+                while (rs.next()) {
+                    levels.computeIfAbsent(rs.getLong("character_id"), id -> new HashMap<>())
+                            .put(rs.getInt("skill_id"), rs.getInt("active_level"));
+                }
+                return levels;
+            } catch (SQLException e) {
+                throw new IllegalStateException("Failed to read the skill levels of the characters", e);
+            }
+        }
     }
 
     public Optional<CharacterSkills> find(long characterId) {

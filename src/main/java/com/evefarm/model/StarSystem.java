@@ -6,7 +6,7 @@ public record StarSystem(long id, String name, double security, long constellati
                          long regionId, String region, double mapX, double mapY, double x, double y, double z) {
 
     private static final double HIGH_SECURITY = 0.45;
-    private static final double METERS_PER_LIGHT_YEAR = 9_460_730_472_580_800.0;
+    public static final double METERS_PER_LIGHT_YEAR = 9_460_000_000_000_000.0;
 
     public boolean isHighSecurity() {
         return security >= HIGH_SECURITY;

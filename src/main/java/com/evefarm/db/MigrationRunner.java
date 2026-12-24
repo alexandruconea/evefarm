@@ -86,7 +86,8 @@ public final class MigrationRunner {
             "db/migrations/V61__station_details.sql",
             "db/migrations/V62__agent_station_names.sql",
             "db/migrations/V63__location_types.sql",
-            "db/migrations/V64__private_structures.sql"
+            "db/migrations/V64__private_structures.sql",
+            "db/migrations/V65__jump_ships.sql"
     );
 
     public static void run(Database database) {

@@ -10,7 +10,9 @@ import com.evefarm.service.AgentImportService;
 import com.evefarm.service.CharacterLocationService;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.service.ItemIconService.EveImage;
-import com.evefarm.service.RoutePlanner;
+import com.evefarm.service.JumpPlanner;
+import com.evefarm.service.JumpPlanner.Way;
+import com.evefarm.service.JumpService;
 import com.evefarm.service.RoutePlanner.Preference;
 import com.evefarm.service.StarMapLiveService;
 import com.evefarm.service.StarMapLiveService.Live;
@@ -57,6 +59,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.LongConsumer;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public final class StarMapPanel extends TabPanel {
 
@@ -83,13 +86,15 @@ public final class StarMapPanel extends TabPanel {
     private final Popover avoidMenu = new Popover(avoidButton, avoidedPane);
     private final JButton rangeButton = new JButton(FontAwesome.icon("xmark", FontAwesome::neutral, 12));
     private final JLabel statusLabel = UiColors.mutedLabel(" ");
-    private final StarMapView view = new StarMapView(this::facts, new ViewActions());
+    private final StarMapView view = new StarMapView(this::factsUnderPointer, new ViewActions());
     private final JTabbedPane tabs = new JTabbedPane();
     private final JLabel layerLabel = new JLabel(" ");
     private final StarMapList ranking = new StarMapList(this::choose);
     private final StarMapStations stations;
     private final StarMapSystemPane systemPane;
     private final StarMapRoutePane routePane = new StarMapRoutePane(new RouteActions());
+    private final StarMapJumpPane jumpPane;
+    private final StarMapJumps jumps;
 
     private final AtomicInteger liveGeneration = new AtomicInteger();
     private final AtomicInteger mineGeneration = new AtomicInteger();
@@ -107,16 +112,17 @@ public final class StarMapPanel extends TabPanel {
     private Long wantedAgent;
     private StarMapCamera.Spot arrival = StarMapCamera.Spot.WHOLE_MAP;
     private boolean opening;
+    private boolean jumping;
 
     public StarMapPanel(AppContext appContext, LongConsumer showInAgents) {
         this(appContext.starMapService, appContext.starMapLiveService, appContext.characterLocationService,
-                appContext.agentDao, appContext.agentImportService, appContext.itemIconService,
-                appContext.settingsDao, showInAgents);
+                appContext.agentDao, appContext.agentImportService, appContext.jumpService,
+                appContext.itemIconService, appContext.settingsDao, showInAgents);
     }
 
     StarMapPanel(StarMapService mapService, StarMapLiveService liveService,
                  CharacterLocationService locationService, AgentDao agentDao, AgentImportService agentImportService,
-                 ItemIconService icons, SettingsDao settingsDao, LongConsumer showInAgents) {
+                 JumpService jumpService, ItemIconService icons, SettingsDao settingsDao, LongConsumer showInAgents) {
         super(new BorderLayout());
         this.mapService = mapService;
         this.liveService = liveService;
@@ -127,6 +133,9 @@ public final class StarMapPanel extends TabPanel {
         this.settingsDao = settingsDao;
         stations = new StarMapStations(icons, this::agentsAt, showInAgents);
         systemPane = new StarMapSystemPane(new SystemActions(), stations);
+        jumpPane = new StarMapJumpPane(jumpService, icons, settingsDao, this::facts, this::pilotsIn,
+                new JumpActions());
+        jumps = jumpPane.jumps();
         buildUi();
         restoreChoices();
         listen();
@@ -166,6 +175,7 @@ public final class StarMapPanel extends TabPanel {
         tabs.addTab("Ranking", rankingPane);
         tabs.addTab("System", systemPane);
         tabs.addTab("Route", routePane);
+        tabs.addTab("Jump", jumpPane);
         tabs.setPreferredSize(new Dimension(SIDE_WIDTH, 100));
 
         view.setBorder(new RoundedEdge(colors.border()));
@@ -214,6 +224,7 @@ public final class StarMapPanel extends TabPanel {
             avoidedPane.startTyping();
         });
         rangeButton.addActionListener(e -> systemPane.turnJumpRangeOff());
+        tabs.addChangeListener(e -> tabOpened());
         agentImportService.addImportListener(() -> SwingUtilities.invokeLater(stations::readAgents));
         way(backButton, KeyEvent.VK_LEFT, this::goBack);
         way(forwardButton, KeyEvent.VK_RIGHT, this::goForward);
@@ -257,6 +268,24 @@ public final class StarMapPanel extends TabPanel {
             loadMyData();
             refreshLive();
         }
+        loadFleet();
+    }
+
+    private void loadFleet() {
+        if (isJumpTabOpen()) {
+            jumpPane.load();
+        }
+    }
+
+    private boolean isJumpTabOpen() {
+        return tabs.getSelectedComponent() == jumpPane;
+    }
+
+    private void tabOpened() {
+        jumping = isJumpTabOpen() || jumping && tabs.getSelectedComponent() != routePane;
+        loadFleet();
+        showRoute();
+        showSystem();
     }
 
     @Override
@@ -271,6 +300,7 @@ public final class StarMapPanel extends TabPanel {
     void onDataUpdated(boolean selectedTab) {
         if (selectedTab && !map.isEmpty()) {
             loadMyData();
+            loadFleet();
         }
     }
 
@@ -305,7 +335,7 @@ public final class StarMapPanel extends TabPanel {
         selected = selected < 0 ? -1 : newMap.indexOf(map.system(selected).id());
         pilots = Map.of();
         map = newMap;
-        route.plan(map);
+        plan();
         showLayer();
         showRoute();
         arrival = view.destination();
@@ -356,6 +386,7 @@ public final class StarMapPanel extends TabPanel {
             } else {
                 refreshLive();
             }
+            loadFleet();
         }
     }
 
@@ -363,6 +394,7 @@ public final class StarMapPanel extends TabPanel {
         if (liveService.isDue()) {
             BackgroundLoader.load(liveGeneration, liveService::read, read -> {
                 live = read;
+                plan();
                 showLayer();
                 showStatus();
             }, "what happens in New Eden");
@@ -435,11 +467,22 @@ public final class StarMapPanel extends TabPanel {
         ranking.show(look.ranking());
         showSystem();
         routePane.showSteps(map, route.systems(), live, colors);
+        if (isJumpTabOpen()) {
+            jumpPane.show(live, colors);
+        }
     }
 
     private List<Fact> facts(int system) {
-        return StarMapFacts.of(map, system, live, mine,
-                pilots.getOrDefault(system, List.of()).stream().map(StarMapView.Pilot::name).toList());
+        return StarMapFacts.of(map, system, live, mine, pilotsIn(system));
+    }
+
+    private List<String> pilotsIn(int system) {
+        return pilots.getOrDefault(system, List.of()).stream().map(StarMapView.Pilot::name).toList();
+    }
+
+    private List<Fact> factsUnderPointer(int system) {
+        return Stream.concat(isJumpTabOpen() ? jumps.distances(system).stream() : Stream.empty(),
+                facts(system).stream()).toList();
     }
 
     private void choose(int[] systems) {
@@ -515,12 +558,13 @@ public final class StarMapPanel extends TabPanel {
 
     private void showSystem() {
         JumpRange range = selected < 0 ? JumpRange.OFF : systemPane.jumpRange();
-        BitSet inRange = range == JumpRange.OFF ? null
-                : RoutePlanner.inJumpRange(map, selected, range.lightYears());
-        view.mark(selected, inRange);
+        BitSet inRange = isJumpTabOpen() || range == JumpRange.OFF ? null
+                : JumpPlanner.inRange(map, selected, range.lightYears());
+        view.mark(selected, isJumpTabOpen() ? jumps.rings() : inRange);
         rangeButton.setVisible(inRange != null);
         if (inRange != null) {
-            rangeButton.setText("Jump range: " + range.lightYears() + " ly from " + map.system(selected).name());
+            rangeButton.setText("Jump range: " + JumpText.range(range.lightYears()) + " from "
+                    + map.system(selected).name());
             rangeButton.setToolTipText("The systems with a ring around them are in range of: " + range.ships()
                     + ". Click to turn it off.");
         }
@@ -535,15 +579,30 @@ public final class StarMapPanel extends TabPanel {
         }
     }
 
-    private void planRoute() {
+    private void plan() {
         route.plan(map);
+        jumps.surroundings(map, Set.copyOf(avoided()), live.incursions().stream()
+                .flatMap(incursion -> incursion.systemIds().stream()).map(map::indexOf).filter(i -> i >= 0)
+                .collect(Collectors.toSet()));
+    }
+
+    private void planRoute() {
+        plan();
         showRoute();
     }
 
+    private List<Integer> avoided() {
+        return route.avoided().stream().map(map::indexOf).filter(i -> i >= 0).toList();
+    }
+
     private void showRoute() {
-        List<Integer> avoided = route.avoided().stream().map(map::indexOf).filter(i -> i >= 0).toList();
-        view.showRoute(route.systems(), Set.copyOf(avoided));
+        List<Integer> avoided = avoided();
+        boolean jumpsShown = jumping && (isJumpTabOpen() || !jumps.way().isEmpty());
+        Way way = jumpsShown ? jumps.way() : Way.NONE;
+        view.showRoute(jumpsShown ? way.gates() : route.systems(), way.stops(),
+                jumpsShown ? jumps.places() : List.of(), Set.copyOf(avoided));
         routePane.show(map, route, live, colors);
+        jumpPane.show(live, colors);
         avoidedPane.show(map, avoided, colors);
         avoidButton.setText(avoided.isEmpty() ? "Avoid" : "Avoid (" + avoided.size() + ")");
     }
@@ -560,6 +619,35 @@ public final class StarMapPanel extends TabPanel {
             arrival = view.destination();
         }
         tabs.setSelectedComponent(routePane);
+    }
+
+    private void newJumps(Runnable change) {
+        go(() -> {
+            changeJumps(change);
+            flyToJumps();
+        });
+    }
+
+    private void changeJumps(Runnable change) {
+        int[] before = jumps.focus();
+        change.run();
+        if (isJumpTabOpen()) {
+            showRoute();
+            showSystem();
+        } else {
+            tabs.setSelectedComponent(jumpPane);
+        }
+        if (!Arrays.equals(before, jumps.focus())) {
+            flyToJumps();
+        }
+    }
+
+    private void flyToJumps() {
+        int[] focus = jumps.focus();
+        if (focus.length > 0) {
+            view.flyTo(focus);
+            arrival = view.destination();
+        }
     }
 
     private void toggleAvoided(int system) {
@@ -603,7 +691,7 @@ public final class StarMapPanel extends TabPanel {
         public void selected(int system) {
             if (system < 0) {
                 close();
-            } else {
+            } else if (!isJumpTabOpen() || !jumpPane.clicked(system)) {
                 choose(new int[] {system});
             }
         }
@@ -636,6 +724,11 @@ public final class StarMapPanel extends TabPanel {
             item(menu, "Route To Here", () -> newRoute(() -> route.goTo(clicked)));
             item(menu, avoided ? "Stop Avoiding on Routes" : "Avoid on Routes", () -> toggleAvoided(system));
             menu.addSeparator();
+            item(menu, "Jump From Here", () -> newJumps(() -> jumps.travel(clicked, jumps.to())));
+            item(menu, "Jump To Here", () -> newJumps(() -> jumps.travel(jumps.from(), clicked)));
+            item(menu, "Jump Through Here", () -> newJumps(() -> jumps.goThrough(clicked)))
+                    .setEnabled(jumps.canGoThrough(clicked));
+            menu.addSeparator();
             item(menu, "Copy Name", () -> Toolkit.getDefaultToolkit().getSystemClipboard()
                     .setContents(new StringSelection(clicked.name()), null));
             item(menu, "Open on zKillboard", () -> openZkillboard(system));
@@ -643,10 +736,10 @@ public final class StarMapPanel extends TabPanel {
             menu.show(view, x, y);
         }
 
-        private static void item(JPopupMenu menu, String text, Runnable action) {
+        private static JMenuItem item(JPopupMenu menu, String text, Runnable action) {
             JMenuItem item = new JMenuItem(text);
             item.addActionListener(e -> action.run());
-            menu.add(item);
+            return menu.add(item);
         }
     }
 
@@ -660,6 +753,16 @@ public final class StarMapPanel extends TabPanel {
         @Override
         public void routeTo(int system) {
             newRoute(() -> route.goTo(map.system(system)));
+        }
+
+        @Override
+        public void jumpFrom(int system) {
+            newJumps(() -> jumps.travel(map.system(system), jumps.to()));
+        }
+
+        @Override
+        public void jumpTo(int system) {
+            newJumps(() -> jumps.travel(jumps.from(), map.system(system)));
         }
 
         @Override
@@ -723,6 +826,50 @@ public final class StarMapPanel extends TabPanel {
         public void choose(int[] systems) {
             avoidMenu.close();
             StarMapPanel.this.choose(systems);
+        }
+    }
+
+    private final class JumpActions implements StarMapJumpPane.Actions {
+
+        @Override
+        public List<StarMap.Place> suggest(String text) {
+            return map.suggestSystems(text, SUGGESTIONS);
+        }
+
+        @Override
+        public Optional<StarSystem> find(String name) {
+            return map.find(name);
+        }
+
+        @Override
+        public void travel(Runnable change) {
+            newJumps(change);
+        }
+
+        @Override
+        public void change(Runnable change) {
+            changeJumps(change);
+        }
+
+        @Override
+        public void arrived(Runnable change) {
+            boolean waited = jumps.focus().length == 0;
+            change.run();
+            showRoute();
+            showSystem();
+            if (waited && isJumpTabOpen()) {
+                flyToJumps();
+            }
+        }
+
+        @Override
+        public void avoid(int system) {
+            toggleAvoided(system);
+        }
+
+        @Override
+        public void choose(int system) {
+            StarMapPanel.this.choose(new int[] {system});
         }
     }
 

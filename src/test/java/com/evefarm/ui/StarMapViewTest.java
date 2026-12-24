@@ -338,14 +338,20 @@ class StarMapViewTest {
 
         onScreen(() -> {
             BufferedImage plain = paint();
-            view.showRoute(List.of(jita, amarr), Set.of());
+            view.showRoute(List.of(jita, amarr), List.of(), List.of(), Set.of());
             BufferedImage withRoute = paint();
             assertFalse(same(plain, withRoute));
-            view.showRoute(List.of(jita, amarr), Set.of(map.indexOf(StarMapFixture.AHBAZON)));
+            view.showRoute(List.of(jita, amarr), List.of(), List.of(), Set.of(map.indexOf(StarMapFixture.AHBAZON)));
             BufferedImage withAvoided = paint();
             assertFalse(same(withRoute, withAvoided));
             view.showPilots(Map.of(jita, List.of(new StarMapView.Pilot("Trader", Swatch.dot(Color.RED)))));
             assertFalse(same(withAvoided, paint()));
+            view.showPilots(Map.of());
+            view.showRoute(List.of(), List.of(jita, amarr), List.of(jita, amarr), Set.of());
+            BufferedImage withJumps = paint();
+            assertFalse(same(plain, withJumps));
+            view.showRoute(List.of(), List.of(), List.of(jita, amarr), Set.of());
+            assertFalse(same(withJumps, paint()));
         });
     }
 

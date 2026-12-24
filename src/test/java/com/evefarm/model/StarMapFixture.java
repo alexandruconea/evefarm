@@ -3,6 +3,9 @@ package com.evefarm.model;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
+
+import static com.evefarm.model.StarSystem.METERS_PER_LIGHT_YEAR;
 
 public final class StarMapFixture {
 
@@ -28,13 +31,12 @@ public final class StarMapFixture {
     private static final StarMap.Owner CALDARI_NAVY = new StarMap.Owner(1_000_035L, "Caldari Navy", 500_001L,
             "Caldari State");
     private static final double CELL = 6.0e15;
-    private static final double LIGHT_YEAR = 9_460_730_472_580_800.0;
 
     public static StarSystem system(long id, String name, double security, String constellation, String region,
                                     double column, double row) {
         return new StarSystem(id, name, security, 20_000_000L + Math.floorMod(constellation.hashCode(), 1_000_000),
                 constellation, REGIONS.getOrDefault(region, 12_000_000L), region, column * CELL, 0 - row * CELL,
-                column * LIGHT_YEAR, 0, row * LIGHT_YEAR);
+                column * METERS_PER_LIGHT_YEAR, 0, row * METERS_PER_LIGHT_YEAR);
     }
 
     public static StarMap newEden() {
@@ -58,6 +60,18 @@ public final class StarMapFixture {
                                 new StarMap.Owner(1_000_038L, "Caldari Steel", 500_001L, "Caldari State")),
                         station(AMARR_STATION, AMARR, "Amarr VIII (Oris) - Emperor Family Academy",
                                 new StarMap.Owner(1_000_086L, "Emperor Family", 500_003L, "Amarr Empire"))));
+    }
+
+    public static StarMap jumpLane() {
+        return new StarMap(List.of(
+                system(1, "Start", -0.3, "Lane", "A", 0, 0), system(2, "Near", -0.2, "Lane", "A", 4, 0),
+                system(3, "Middle", -0.2, "Lane", "A", 6, 0), system(4, "Aside", 0.3, "Lane", "A", 6, 1),
+                system(5, "End", 0.4, "Lane", "A", 12, 0), system(6, "Harbor", 0.2, "Lane", "A", 18, 0),
+                system(7, "Gateway", 0.4, "Lane", "A", 23, 0), system(8, "Suburb", 0.6, "Lane", "A", 24, 0),
+                system(9, "Capital", 0.9, "Lane", "A", 25, 0), system(10, "Back Door", 0.3, "Lane", "A", 17, 3)),
+                List.of(new StarMap.Gate(7, 8), new StarMap.Gate(8, 9), new StarMap.Gate(10, 7)),
+                Stream.of(4L, 6L, 7L).map(id -> new StarMap.Station(100 + id, id, "Station", null, null, Set.of()))
+                        .toList());
     }
 
     private static StarMap.Station station(long id, long system, String name, StarMap.Owner owner) {

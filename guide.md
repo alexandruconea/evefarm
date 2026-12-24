@@ -383,9 +383,9 @@ All of New Eden on one map: who holds each system, where ships are being lost, w
 
 - Drag the map to move it, and turn the mouse wheel to zoom in where the pointer is; a double-click on an empty place zooms in there too. The buttons in the corner zoom in, zoom out and show the whole map. After a click on the map, the arrow keys, **+**, **-** and **Home** do the same.
 - Type a system, a constellation or a region in the search field and press Enter, or pick it from the list. The map flies there.
-- The two arrows before the search field take you back to where you were on the map, and forward again, with the system, the region or the route you had open there. **Alt+Left** and **Alt+Right**, or the side buttons of the mouse, do the same. If you closed a system by mistake, going back opens it again.
+- The two arrows before the search field take you back to where you were on the map, and forward again, with the system, the region, the route or the jumps you had open there. **Alt+Left** and **Alt+Right**, or the side buttons of the mouse, do the same. If you closed a system by mistake, going back opens it again.
 - Point at a system to see what Isolated Tech knows about it and where its stargates lead. Click it, and the map zooms in on it and opens it in the **System** tab on the right. A click on an empty place closes it.
-- Right-click a system to plan a route from it or to it, to avoid it on routes, to copy its name, or to open it on zKillboard or Dotlan.
+- Right-click a system to plan a route or jumps from it or to it, to avoid it on routes, to copy its name, or to open it on zKillboard or Dotlan.
 
 Wormhole systems aren't on the map, because no stargate leads to them.
 
@@ -405,7 +405,7 @@ To make the tabs on the right wider, drag the edge between them and the map. Iso
 
 **My characters** puts the portraits of your characters on the map. While it is ticked and the map is open, Isolated Tech asks EVE once a minute where they are. It is off until you tick it.
 
-**System** shows the system you clicked: who holds it and when it can be attacked, what happened there in the last hour, what you own there, its stargates and its NPC stations. **Jump range** puts a ring around the systems a capital ship can jump to from there with Jump Drive Calibration V: 6 light-years for a Supercarrier or a Titan, 7 for a Carrier, a Dreadnought or a Force Auxiliary, 8 for a Black Ops or a Lancer Dreadnought and 10 for a Jump Freighter or a Rorqual. High-sec, Pochven and Zarzakh are left out, because no cynosural field can be lit there. The colors stay those you chose under **Show:**. While the rings are on, a button above the map says from which system; click it to turn them off.
+**System** shows the system you clicked: who holds it and when it can be attacked, what happened there in the last hour, what you own there, its stargates and its NPC stations. **Jump range** puts a ring around the systems a capital ship can jump to from there with Jump Drive Calibration V: 6 light-years for a Supercarrier or a Titan, 7 for a Carrier, a Dreadnought or a Force Auxiliary, 7.5 for a Command Carrier, 8 for a Black Ops or a Lancer Dreadnought and 10 for a Jump Freighter or a Rorqual. High-sec, Pochven and Zarzakh are left out, because no cynosural field can be lit there. The colors stay those you chose under **Show:**. While the rings are on, a button above the map says from which system; click it to turn them off.
 
 The **NPC stations** of the system are at the end of the **System** tab, in the order of its planets and moons. Each has its picture, the planet or the moon it is at and how many agents it has. Click a station to open it, and click it again to close it:
 
@@ -421,6 +421,30 @@ Point at a station to read its full name, and right-click a station or an agent 
 - Each step shows the security of the system or, in red, how many ships were lost there in the last hour. Click a step to fly there.
 - **Avoid on Routes**, on a system or in its right-click menu, keeps it out of every route. The **Avoid** button above the map shows how many systems you avoid and opens their list: type a system to add it, click one to fly there, click its **×** to allow it again, or **Avoid Nothing** to allow them all.
 - A route can start or end in Zarzakh but never goes through it, because EVE doesn't let you leave through another stargate right after you arrive.
+
+**Jump** plans the way of a ship with a jump drive, from one cynosural field to the next:
+
+- Type **From:** and **To:**, or click **Jump From** and **Jump To** on a system. While only the start is chosen, the map puts a ring around every system the ship can jump to from there; click one to go there.
+- **Ship:** lists every ship that can jump. Isolated Tech downloads them from EVE the first time you open the tab, and once a month after that.
+- Under the ship, choose the character who flies it. Next to each name you see how far they jump with that ship, or that they can't fly it yet. The squares are their levels in Jump Drive Calibration, Jump Fuel Conservation and, for a jump freighter, Jump Freighters, as of the last **Update > Skills**. Click a square to try another level: the plan then uses the skills under **Set by hand**, and your character's stay as they are.
+- **Options** chooses where to stop: in any system, in systems with an NPC station if possible, or only in those. A jump freighter or a Rorqual can also count the Jump Drive Economizers you fit. In **Fatigue now**, type the minutes of jump fatigue you already have, as EVE shows them.
+
+Isolated Tech finds the way with the fewest jumps, without the systems you avoid on routes, and shows its distance, the isotopes it burns with their volume and price, how long you wait between the jumps and the jump fatigue at the end. **Copy** copies the stops as text.
+
+Each stop on the list says how long the jump cooldown keeps you there, how many NPC stations it has and, in red, how many ships were lost there in the last hour. Click a stop, on the list or on the map, to open it:
+
+- **Stop somewhere else** lists the other systems you could stop in, and the map puts a ring around all of them. Click one, on the list or on the map, and the plan goes through it.
+- **Pin** keeps the stop, whatever ship and options you choose next. **Avoid** leaves the system out of your jumps and your routes.
+
+**Through:** adds a stop of your own, and so does **Jump Through Here** in the right-click menu of the map.
+
+Isolated Tech keeps to EVE's rules:
+
+- no cynosural field can be lit in high-sec, Pochven or Zarzakh, so no jump ends there. You can still jump out of high-sec and Pochven;
+- a jump freighter or a Black Ops can still go to high-sec: the plan jumps close to it and lists the stargates for the rest of the way. One jump counts as much as four stargates, so a short way may need no jump at all. Other ships with a jump drive aren't allowed in high-sec;
+- while a system is under a Sansha incursion, only a Black Ops can jump there.
+
+EVE doesn't show which systems an alliance has jammed with its own structures, so check your stops in null-sec before you jump.
 
 ### Industry
 

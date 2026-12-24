@@ -12,7 +12,7 @@ import java.awt.LayoutManager;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 
-public final class Tile extends JPanel {
+public class Tile extends JPanel {
 
     static final int ARC = 10;
 

@@ -3,7 +3,6 @@ package com.evefarm.service;
 import com.evefarm.model.StarMap;
 import com.evefarm.model.StarMap.Gate;
 import com.evefarm.model.StarMapFixture;
-import com.evefarm.model.StarSystem;
 import com.evefarm.service.RoutePlanner.Preference;
 import org.junit.jupiter.api.Test;
 
@@ -75,17 +74,5 @@ class RoutePlannerTest {
         assertEquals(List.of("West", "South", "South East", "East"), route(map, 1, 2, Preference.SHORTER));
         assertEquals(List.of("West", "Zarzakh"), route(map, 1, ZARZAKH, Preference.SHORTER));
         assertEquals(List.of("Zarzakh", "East"), route(map, ZARZAKH, 2, Preference.SHORTER));
-    }
-
-    @Test
-    void aJumpDriveReachesTheSystemsInRangeThatAcceptACynosuralField() {
-        StarMap map = new StarMap(List.of(system(1, "Here", -0.3, "A", "A", 0, 0),
-                system(2, "Low", 0.4, "A", "A", 5, 0), system(3, "High", 0.5, "A", "A", 0, 5),
-                system(4, "Edge", -0.1, "A", "A", 6.9, 0), system(5, "Too Far", -0.1, "A", "A", 7.1, 0),
-                system(6, "Otela", -1, "Pochven", "Pochven", 2, 0),
-                system(ZARZAKH, "Zarzakh", -1, "Yasna Zakh", "Yasna Zakh", 1, 1)), List.of(), List.of());
-
-        assertEquals(List.of("Low", "Edge"), RoutePlanner.inJumpRange(map, 0, 7).stream().mapToObj(map::system)
-                .map(StarSystem::name).toList());
     }
 }

@@ -79,6 +79,8 @@ final class StarMapView extends JComponent {
     private StarMapLook look;
     private String message = " ";
     private List<Integer> route = List.of();
+    private List<Integer> jumps = List.of();
+    private List<Integer> stops = List.of();
     private Set<Integer> avoided = Set.of();
     private BitSet inRange;
     private Map<Integer, List<Pilot>> pilots = Map.of();
@@ -164,6 +166,8 @@ final class StarMapView extends JComponent {
             selected = -1;
             hovered = -1;
             route = List.of();
+            jumps = List.of();
+            stops = List.of();
             avoided = Set.of();
             inRange = null;
             pilots = Map.of();
@@ -186,8 +190,11 @@ final class StarMapView extends JComponent {
         refresh();
     }
 
-    void showRoute(List<Integer> newRoute, Set<Integer> newAvoided) {
+    void showRoute(List<Integer> newRoute, List<Integer> newJumps, List<Integer> newStops,
+                   Set<Integer> newAvoided) {
         route = newRoute;
+        jumps = newJumps;
+        stops = newStops;
         avoided = newAvoided;
         refresh();
     }
@@ -344,8 +351,8 @@ final class StarMapView extends JComponent {
         }
         if (stale) {
             camera.resize(getWidth(), getHeight());
-            StarMapPainter.Scene scene = new StarMapPainter.Scene(map, look, route, avoided, inRange, selected,
-                    hovered, pilots.keySet(), List.of(legendArea(), zoomButtons.getBounds()));
+            StarMapPainter.Scene scene = new StarMapPainter.Scene(map, look, route, jumps, stops, avoided,
+                    inRange, selected, hovered, pilots.keySet(), List.of(legendArea(), zoomButtons.getBounds()));
             new StarMapPainter(scene, camera, this).paint(picture, pixels);
             stale = false;
         }

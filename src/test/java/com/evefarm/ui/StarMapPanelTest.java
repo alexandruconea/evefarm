@@ -6,6 +6,9 @@ import com.evefarm.db.dao.AgentDao;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.AgentRow;
 import com.evefarm.model.EveCharacter;
+import com.evefarm.model.Incursion;
+import com.evefarm.model.JumpPilot;
+import com.evefarm.model.JumpShip;
 import com.evefarm.model.StarMap;
 import com.evefarm.model.StarMapFixture;
 import com.evefarm.model.SystemKills;
@@ -13,6 +16,7 @@ import com.evefarm.service.AgentImportService;
 import com.evefarm.service.CharacterLocationService;
 import com.evefarm.service.CharacterLocationService.Located;
 import com.evefarm.service.ItemIconService;
+import com.evefarm.service.JumpService;
 import com.evefarm.service.RoutePlanner.Preference;
 import com.evefarm.service.StarMapLiveService;
 import com.evefarm.service.StarMapLiveService.Live;
@@ -35,6 +39,7 @@ import javax.swing.JRootPane;
 import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import javax.swing.ListModel;
@@ -43,28 +48,36 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Cursor;
+import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.stream.IntStream;
 
+import static com.evefarm.model.JumpShipFixture.PANTHER;
+import static com.evefarm.model.JumpShipFixture.RHEA;
 import static com.evefarm.model.StarMapFixture.AHBAZON;
 import static com.evefarm.model.StarMapFixture.AMARR;
 import static com.evefarm.model.StarMapFixture.AMARR_STATION;
+import static com.evefarm.model.StarMapFixture.ASHAB;
 import static com.evefarm.model.StarMapFixture.JITA;
 import static com.evefarm.model.StarMapFixture.JITA_WAREHOUSE;
 import static com.evefarm.model.StarMapFixture.NIYABAINEN;
 import static com.evefarm.model.StarMapFixture.PERIMETER;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -75,6 +88,7 @@ import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -90,6 +104,9 @@ class StarMapPanelTest {
     private final CharacterLocationService locationService = mock(CharacterLocationService.class);
     private final ItemIconService icons = mock(ItemIconService.class);
     private final AgentImportService agentImport = mock(AgentImportService.class);
+    private final JumpService jumpService = mock(JumpService.class);
+    private volatile Callable<List<JumpShip>> ships = List::of;
+    private volatile List<JumpPilot> pilots = List.of();
     private AgentDao agents;
     private SettingsDao settings;
 
@@ -106,6 +123,8 @@ class StarMapPanelTest {
         when(mapService.myData()).thenReturn(MyData.NONE);
         when(liveService.isDue()).thenReturn(true);
         when(liveService.read()).thenReturn(liveAt("2026-12-23T18:24:10Z"));
+        when(jumpService.savedShips()).thenAnswer(call -> ships.call());
+        when(jumpService.pilots()).thenAnswer(call -> pilots);
         when(icons.liveImage(any(), anyInt())).thenReturn(Swatch.dot(Color.RED));
     }
 
@@ -122,7 +141,7 @@ class StarMapPanelTest {
     private StarMapPanel page() throws Exception {
         StarMapPanel[] page = new StarMapPanel[1];
         SwingUtilities.invokeAndWait(() -> page[0] = new StarMapPanel(mapService, liveService, locationService,
-                agents, agentImport, icons, settings, agent -> {
+                agents, agentImport, jumpService, icons, settings, agent -> {
                 }));
         return page[0];
     }
@@ -661,7 +680,8 @@ class StarMapPanelTest {
             field(page, "Start system").setText("perimeter");
             type(page, "Destination", "ashab");
             Spot shorter = spot(page);
-            all(page, JComboBox.class).getLast().setSelectedItem(Preference.SAFER);
+            all(page, JComboBox.class).stream().filter(combo -> combo.getSelectedItem() instanceof Preference)
+                    .findFirst().orElseThrow().setSelectedItem(Preference.SAFER);
             assertNotEquals(shorter, spot(page));
 
             way(page, "Back").doClick();
@@ -800,6 +820,202 @@ class StarMapPanelTest {
         until(() -> shows(page, "To see Scout here, log in again from File > Characters"));
         SwingUtilities.invokeAndWait(() -> type(page, "Find a system, constellation or region", "jita"));
         assertTrue(shows(page, "Trader"));
+    }
+
+    private static void openTab(StarMapPanel page, String title) {
+        JTabbedPane tabs = all(page, JTabbedPane.class).getFirst();
+        tabs.setSelectedIndex(tabs.indexOfTab(title));
+    }
+
+    private StarMapPanel openJumps(JumpShip ship) throws Exception {
+        ships = () -> List.of(ship);
+        StarMapPanel page = openPage();
+        resize(page, 1_400);
+        SwingUtilities.invokeAndWait(() -> openTab(page, "Jump"));
+        until(() -> shows(page, "with the " + ship.name()));
+        return page;
+    }
+
+    private static void jump(StarMapPanel page, String from, String to) {
+        find(page, from);
+        click(page, "Jump From");
+        find(page, to);
+        click(page, "Jump To");
+    }
+
+    private static String saidAboutTheJumps(StarMapPanel page) {
+        return all(page, JTextArea.class).getFirst().getText();
+    }
+
+    private static int[] paint(StarMapPanel page) {
+        StarMapView view = all(page, StarMapView.class).getFirst();
+        view.flyTo(Spot.WHOLE_MAP);
+        view.camera().finish();
+        BufferedImage image = new BufferedImage(view.getWidth(), view.getHeight(), BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = image.createGraphics();
+        view.paint(g);
+        g.dispose();
+        return image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
+    }
+
+    @Test
+    void aJumpStartsAndEndsWithTheSystemsYouOpen() throws Exception {
+        StarMapPanel page = openJumps(RHEA);
+        SwingUtilities.invokeAndWait(() -> {
+            jump(page, "jita", "ahbazon");
+            assertEquals("Jump", openTab(page));
+            assertTrue(shows(page, "1 jump"));
+            assertNotEquals(closeUp(AHBAZON), spot(page));
+
+            way(page, "Back").doClick();
+
+            assertEquals("System", openTab(page));
+            assertEquals(closeUp(AHBAZON), spot(page));
+        });
+    }
+
+    @Test
+    void aClickOnTheMapPicksASystemWithARingAndOpensAnyOther() throws Exception {
+        StarMapPanel page = openJumps(RHEA);
+        SwingUtilities.invokeAndWait(() -> {
+            StarMapView view = all(page, StarMapView.class).getFirst();
+            find(page, "jita");
+            click(page, "Jump From");
+            assertEquals("1 system is in range. Click a ring on the map, or type the destination.",
+                    saidAboutTheJumps(page));
+
+            view.camera().finish();
+            clickOnTheMap(page, at(page, AHBAZON));
+            assertEquals("Jump", openTab(page));
+            assertTrue(shows(page, "1 jump"));
+            StarMapJumpSteps steps = all(page, StarMapJumpSteps.class).getFirst();
+            assertEquals(0, all(steps, FactRows.class).size());
+
+            view.camera().finish();
+            clickOnTheMap(page, at(page, AHBAZON));
+            assertEquals(1, all(steps, FactRows.class).size());
+
+            clickOnTheMap(page, at(page, PERIMETER));
+            assertEquals("Kimotoro  ·  The Forge", opened(page));
+        });
+    }
+
+    @Test
+    void whatArrivesInTheBackgroundMovesNeitherTheMapNorTheTab() throws Exception {
+        StarMapPanel page = openJumps(RHEA);
+        CountDownLatch reading = new CountDownLatch(1);
+        ships = () -> {
+            assertTrue(reading.await(10, TimeUnit.SECONDS));
+            return List.of(PANTHER);
+        };
+        SwingUtilities.invokeAndWait(() -> {
+            jump(page, "jita", "ahbazon");
+            page.onDataUpdated(true);
+            find(page, "amarr");
+        });
+
+        reading.countDown();
+        until(() -> shows(page, "with the Panther"));
+
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals("Throne Worlds  ·  Domain", opened(page));
+            assertEquals(closeUp(AMARR), spot(page));
+        });
+    }
+
+    @Test
+    void theMapYouMovedStaysThereWhileTheWayIsTheSame() throws Exception {
+        StarMapPanel page = openJumps(RHEA);
+        SwingUtilities.invokeAndWait(() -> {
+            jump(page, "jita", "ahbazon");
+            all(page, StarMapView.class).getFirst().flyTo(closeUp(AMARR));
+            LevelPicker fuelConservation = all(page, LevelPicker.class).get(1);
+            fuelConservation.getActionMap().get("LEFT").actionPerformed(null);
+            assertEquals(4, fuelConservation.level());
+            assertEquals(closeUp(AMARR), spot(page));
+        });
+
+        pilots = List.of(new JumpPilot(7, "New Hauler", Map.of()));
+        SwingUtilities.invokeAndWait(() -> page.onDataUpdated(true));
+        until(() -> shows(page, "New Hauler"));
+
+        assertEquals(closeUp(AMARR), spot(page));
+    }
+
+    @Test
+    void theMapShowsTheRouteOrTheJumpsYouLookedAtLast() throws Exception {
+        StarMapPanel page = openJumps(RHEA);
+        SwingUtilities.invokeAndWait(() -> {
+            int[] nothing = paint(page);
+            field(page, "Start system").setText("jita");
+            type(page, "Destination", "amarr");
+            int[] route = paint(page);
+            assertFalse(Arrays.equals(nothing, route));
+            openTab(page, "Jump");
+            assertArrayEquals(nothing, paint(page));
+            openTab(page, "Ranking");
+            assertArrayEquals(route, paint(page));
+
+            openTab(page, "Jump");
+            List<JTextField> ends = all(page, JTextField.class).stream().filter(field -> List.of("Start system",
+                    "Destination").contains(field.getClientProperty("JTextField.placeholderText"))).toList();
+            ends.get(2).setText("jita");
+            ends.get(3).setText("ahbazon");
+            ends.get(3).postActionEvent();
+            int[] jumps = paint(page);
+            assertFalse(Arrays.equals(nothing, jumps) || Arrays.equals(route, jumps));
+            openTab(page, "Ranking");
+            assertArrayEquals(jumps, paint(page));
+            openTab(page, "Route");
+            assertArrayEquals(route, paint(page));
+        });
+    }
+
+    @Test
+    void theJumpsGoAroundWhatYouAvoid() throws Exception {
+        StarMapPanel page = openJumps(RHEA);
+        SwingUtilities.invokeAndWait(() -> {
+            jump(page, "jita", "amarr");
+            assertTrue(shows(page, "4 stargates"));
+            find(page, "ashab");
+            click(page, "Avoid on Routes");
+            assertTrue(shows(page, "1 jump, 1 stargate"));
+            find(page, "ahbazon");
+            click(page, "Avoid on Routes");
+            assertEquals("There is no way there in jumps of up to 10 ly around the systems you avoid.",
+                    saidAboutTheJumps(page));
+        });
+    }
+
+    @Test
+    void anIncursionJamsTheJumpsExceptThoseOfBlackOps() throws Exception {
+        Live live = liveAt("2026-12-23T18:24:10Z");
+        when(liveService.read()).thenReturn(new Live(live.kills(), live.jumps(), live.holders(),
+                List.of(new Incursion("mobilizing", 0.5, false, AHBAZON, List.of(AHBAZON))), live.warfare(),
+                live.names(), live.countedAt(), live.missing()));
+        settings.set(SettingsDao.STAR_MAP_AVOIDED, String.valueOf(ASHAB));
+        StarMapPanel page = openJumps(RHEA);
+        SwingUtilities.invokeAndWait(() -> {
+            jump(page, "jita", "amarr");
+            assertEquals("There is no way there in jumps of up to 10 ly around the systems you avoid.",
+                    saidAboutTheJumps(page));
+        });
+
+        StarMapPanel covert = openJumps(PANTHER);
+        SwingUtilities.invokeAndWait(() -> {
+            jump(covert, "jita", "amarr");
+            assertTrue(shows(covert, "1 jump, 1 stargate"));
+        });
+    }
+
+    @Test
+    void theShipsAreReadOnlyOnceTheJumpTabIsOpened() throws Exception {
+        StarMapPanel page = openPage();
+        verify(jumpService, never()).savedShips();
+
+        SwingUtilities.invokeAndWait(() -> openTab(page, "Jump"));
+
+        verify(jumpService, timeout(10_000)).savedShips();
     }
 
     @Test

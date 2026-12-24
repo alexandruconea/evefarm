@@ -17,7 +17,6 @@ import javax.swing.ScrollPaneConstants;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Component;
-import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.util.Arrays;
@@ -30,6 +29,10 @@ final class StarMapSystemPane extends JPanel {
         void routeFrom(int system);
 
         void routeTo(int system);
+
+        void jumpFrom(int system);
+
+        void jumpTo(int system);
 
         void avoid(int system);
 
@@ -53,7 +56,7 @@ final class StarMapSystemPane extends JPanel {
     private final JButton avoidButton;
     private final JComboBox<JumpRange> rangeCombo = new JComboBox<>(JumpRange.values());
     private final JLabel rangeLabel = UiColors.mutedLabel(" ");
-    private final JPanel factsPanel = new JPanel(new GridBagLayout());
+    private final FactRows factRows = new FactRows();
     private final JLabel stationsTitle = Titles.section("Stations");
     private final StarMapList gates;
     private final JScrollPane scroll;
@@ -64,6 +67,8 @@ final class StarMapSystemPane extends JPanel {
         gates = new StarMapList(actions::choose);
         JButton from = button("Route From", "location-dot", () -> actions.routeFrom(system));
         JButton to = button("Route To", "route", () -> actions.routeTo(system));
+        JButton jumpFrom = button("Jump From", null, () -> actions.jumpFrom(system));
+        JButton jumpTo = button("Jump To", null, () -> actions.jumpTo(system));
         JButton killboard = button("zKillboard", null, () -> actions.zkillboard(system));
         JButton dotlan = button("Dotlan", null, () -> actions.dotlan(system));
         avoidButton = button("Avoid on Routes", null, () -> actions.avoid(system));
@@ -87,9 +92,10 @@ final class StarMapSystemPane extends JPanel {
         add(content, header, 0);
         add(content, placeLabel, 2);
         add(content, ButtonSizing.row(6, from, to), GAP);
+        add(content, ButtonSizing.row(6, jumpFrom, jumpTo), 6);
         add(content, ButtonSizing.row(6, killboard, dotlan), 6);
         add(content, ButtonSizing.row(0, avoidButton), 6);
-        add(content, factsPanel, GAP);
+        add(content, factRows, GAP);
         add(content, Titles.section("Jump range"), GAP);
         add(content, rangeCombo, 4);
         add(content, rangeLabel, 4);
@@ -151,7 +157,7 @@ final class StarMapSystemPane extends JPanel {
         avoidButton.setText(avoided ? "Stop Avoiding" : "Avoid on Routes");
         rangeLabel.setText(jumpRange() == JumpRange.OFF ? "See where capital ships can jump from here"
                 : StarMapLook.systems(inRange) + " in range");
-        fill(facts);
+        factRows.show(facts);
         gates.show(Arrays.stream(map.neighbors(newSystem)).mapToObj(neighbor -> {
             StarSystem other = map.system(neighbor);
             return new StarMapList.Entry(colors.security(other.security()), other.name(),
@@ -167,28 +173,5 @@ final class StarMapSystemPane extends JPanel {
         }
         revalidate();
         repaint();
-    }
-
-    private void fill(List<Fact> facts) {
-        factsPanel.removeAll();
-        GridBagConstraints c = new GridBagConstraints();
-        c.anchor = GridBagConstraints.NORTHWEST;
-        c.gridy = 0;
-        for (Fact fact : facts) {
-            JLabel value = new JLabel(fact.value());
-            value.putClientProperty("html.disable", Boolean.TRUE);
-            value.setToolTipText(fact.value());
-            c.gridx = 0;
-            c.weightx = 0;
-            c.fill = GridBagConstraints.NONE;
-            c.insets = new Insets(c.gridy == 0 ? 0 : 5, 0, 0, 14);
-            factsPanel.add(UiColors.mutedLabel(fact.name()), c);
-            c.gridx = 1;
-            c.weightx = 1;
-            c.fill = GridBagConstraints.HORIZONTAL;
-            c.insets = new Insets(c.gridy == 0 ? 0 : 5, 0, 0, 0);
-            factsPanel.add(value, c);
-            c.gridy++;
-        }
     }
 }

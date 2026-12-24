@@ -13,6 +13,7 @@ public record TypeDetailsDto(
         @JsonProperty("name") String name,
         @JsonProperty("description") String description,
         @JsonProperty("published") Boolean published,
+        @JsonProperty("volume") Double volume,
         @JsonProperty("dogma_attributes") List<DogmaAttribute> dogmaAttributes
 ) {
 

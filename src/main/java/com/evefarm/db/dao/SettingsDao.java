@@ -82,6 +82,13 @@ public final class SettingsDao {
     public static final String STAR_MAP_AVOIDED = "star_map_avoided";
     public static final String STAR_MAP_CHARACTERS = "star_map_characters";
     public static final String STAR_MAP_SIDE_WIDTH = "star_map_side_width";
+    public static final String JUMP_SHIPS_IMPORTED_AT = "jump_ships_imported_at";
+    public static final String JUMP_SHIP = "jump_ship";
+    public static final String JUMP_PILOT = "jump_pilot";
+    public static final String JUMP_SKILLS = "jump_skills";
+    public static final String JUMP_STOPS = "jump_stops";
+    public static final String JUMP_ECONOMIZERS = "jump_economizers";
+    public static final String JUMP_SKILLS_OPEN = "jump_skills_open";
     public static final String SKILLS_DIVIDER = "skills_divider";
     public static final String MISSION_REPORT_PERIOD = "mission_report_period";
     public static final String MISSION_REPORT_DIVIDER = "mission_report_stacked_split";

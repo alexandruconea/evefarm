@@ -17,6 +17,7 @@ import com.evefarm.db.dao.ImplantBonusDao;
 import com.evefarm.db.dao.IndustryCatalogDao;
 import com.evefarm.db.dao.IndustryJobDao;
 import com.evefarm.db.dao.ItemTypeDao;
+import com.evefarm.db.dao.JumpShipDao;
 import com.evefarm.db.dao.KillDao;
 import com.evefarm.db.dao.LocationCacheDao;
 import com.evefarm.db.dao.LoyaltyPointDao;
@@ -81,6 +82,7 @@ import com.evefarm.service.IndustryMarketService;
 import com.evefarm.service.IndustryService;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.service.JournalService;
+import com.evefarm.service.JumpService;
 import com.evefarm.service.KillService;
 import com.evefarm.service.KillsReportService;
 import com.evefarm.service.LocationNameCacheService;
@@ -194,6 +196,7 @@ public final class AppContext {
     public final ItemIconService itemIconService;
     public final StarMapService starMapService;
     public final StarMapLiveService starMapLiveService;
+    public final JumpService jumpService;
     public final CharacterLocationService characterLocationService;
     public final ValueSummaryService valueSummaryService;
     public final TrackerCombinationService trackerCombinationService;
@@ -286,6 +289,9 @@ public final class AppContext {
         this.itemIconService = new ItemIconService(AppPaths.iconCacheDir());
         this.starMapService = new StarMapService(fuzzworkApi, new StarMapDao(database), settingsDao);
         this.starMapLiveService = new StarMapLiveService(new StarMapApi(esiHttpClient), entityNameCacheService);
+        CharacterSkillDao characterSkillDao = new CharacterSkillDao(database);
+        this.jumpService = new JumpService(skillCatalogApi, new JumpShipDao(database), settingsDao, characterService,
+                characterSkillDao, priceService);
         this.characterLocationService = new CharacterLocationService(authService, characterService, locationApi);
         this.trackerSnapshotService = new TrackerSnapshotService(authService, walletApi, clonesApi, marketsApi,
                 contractsApi, industryApi, skillsApi, loyaltyPointService, priceService, assetDao,
@@ -312,7 +318,7 @@ public final class AppContext {
         this.skillCatalogService = new SkillCatalogService(skillCatalogApi,
                 new SkillCatalogDao(database), new ImplantBonusDao(database), acceleratorDao, settingsDao);
         this.skillService = new SkillService(authService, characterDao, skillsApi, clonesApi, skillCatalogService,
-                new CharacterSkillDao(database), new SkillPlanDao(database), acceleratorDao);
+                characterSkillDao, new SkillPlanDao(database), acceleratorDao);
         this.sellingFeesService = new SellingFeesService(characterService, skillService, standingService);
         this.industryService = new IndustryService(industryCatalogService,
                 new IndustryMarketService(new IndustryIndexApi(esiHttpClient), marketsApi), priceService, skillService,
