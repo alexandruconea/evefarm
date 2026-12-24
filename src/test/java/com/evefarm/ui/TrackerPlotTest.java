@@ -7,6 +7,8 @@ import org.jfree.chart.axis.DateAxis;
 import org.jfree.chart.event.ChartProgressEvent;
 import org.jfree.data.Range;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.awt.Color;
 import java.awt.Dimension;
@@ -18,10 +20,12 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TrackerPlotTest {
 
@@ -57,11 +61,23 @@ class TrackerPlotTest {
     }
 
     private Color at(BufferedImage screen, double days, double value) {
+        return at(screen, days, value, 0);
+    }
+
+    private Color at(BufferedImage screen, double days, double value, int below) {
         Rectangle2D area = view.getScreenDataArea();
         double x = plot.getDomainAxis().valueToJava2D(START.toEpochMilli() + days * 86_400_000, area,
                 plot.getDomainAxisEdge());
         double y = plot.getRangeAxis().valueToJava2D(value, area, plot.getRangeAxisEdge());
-        return new Color(screen.getRGB((int) x, (int) y));
+        return new Color(screen.getRGB((int) x, (int) y + below));
+    }
+
+    // A thin line can fall between two pixels, which are then a bit paler than the line.
+    private void assertLine(Color expected, BufferedImage screen, double days, double value) {
+        List<Color> across = IntStream.rangeClosed(-1, 1).mapToObj(below -> at(screen, days, value, below)).toList();
+        assertTrue(across.stream().anyMatch(color -> Math.abs(color.getRed() - expected.getRed()) <= 60
+                && Math.abs(color.getGreen() - expected.getGreen()) <= 60
+                && Math.abs(color.getBlue() - expected.getBlue()) <= 60), () -> expected + " is not in " + across);
     }
 
     @Test
@@ -96,25 +112,27 @@ class TrackerPlotTest {
         assertEquals(1, drawings.size());
     }
 
-    @Test
-    void everySeriesHasItsColorAndOnlyTheTotalIsFilled() {
+    @ParameterizedTest
+    @ValueSource(ints = {700, 701, 702, 703, 704})
+    void everySeriesHasItsColorAndOnlyTheTotalIsFilled(int height) {
         show(100, 100, 100);
-        BufferedImage screen = painted(900, 700);
+        BufferedImage screen = painted(900, height);
 
-        assertEquals(TOTAL, at(screen, 0.5, 160));
-        assertEquals(WALLET, at(screen, 0.5, 100));
+        assertLine(TOTAL, screen, 0.5, 160);
+        assertLine(WALLET, screen, 0.5, 100);
         assertEquals(Color.WHITE, at(screen, 0.5, 190));
         assertNotEquals(Color.WHITE, at(screen, 0.5, 130));
     }
 
-    @Test
-    void theLinesReachTheEdgesWhenNoSnapshotIsInSight() {
+    @ParameterizedTest
+    @ValueSource(ints = {700, 701, 702, 703, 704})
+    void theLinesReachTheEdgesWhenNoSnapshotIsInSight(int height) {
         show(100, 100, 100);
         plot.getDomainAxis().setRange(START.toEpochMilli() + 86_400_000 * 1.2, START.toEpochMilli() + 86_400_000 * 1.6);
-        BufferedImage screen = painted(900, 700);
+        BufferedImage screen = painted(900, height);
 
-        assertEquals(WALLET, at(screen, 1.21, 100));
-        assertEquals(WALLET, at(screen, 1.59, 100));
+        assertLine(WALLET, screen, 1.21, 100);
+        assertLine(WALLET, screen, 1.59, 100);
         assertNotEquals(Color.WHITE, at(screen, 1.21, 130));
     }
 
