@@ -133,15 +133,20 @@ What your characters are worth: **Values** for today, **Tracker** for how it cha
 
 #### Values
 
-A quick look at what your characters are worth. The left card is the **Grand Total** of all characters; the right card is the character chosen in **Character:**.
+A quick look at what your characters are worth. The first card is the **Grand Total** of all characters; the second is the character chosen in **Character:**.
 
-Each card shows:
+At the top of each card is the total, and under it every part of it, with a bar and a percentage for its share of the total:
 
-- **Total**: everything below added up;
 - **Wallet Balance**: ISK in the wallet;
 - **Assets**: the value of everything the character owns;
-- **Sell Orders**: the value of the items on your open sell orders. Orders you placed for your corporation belong to the corporation and don't count here;
-- **Earned Today**: the ISK from missions and the LP earned today, counted as in **LP Store > Report**, and below it both together, with the LP at your **Set ISK/LP Target...**;
+- **Implants**, **Escrows**, **Manufacturing**, **Contract Collateral**, **Contracts**, **Skill Points** and **LP Value**: the same as in the **Tracker**, below. Each shows only when one of the cards has some;
+- **Sell Orders**: the value of the items on your open sell orders. Orders you placed for your corporation belong to the corporation and don't count here.
+
+The values come from the latest Tracker snapshot of each character. Hover a line to read what it counts. The cards list the same lines in the same order, so you can compare them side by side.
+
+Below are:
+
+- **Earned Today**: the ISK from missions and the LP earned today, counted as in **LP Store > Report**, and next to it both together, with the LP at your **Set ISK/LP Target...**. It isn't one of the parts of the total;
 - **Best Asset**, **Best Ship** and **Best Module**: the most valuable item of each kind, with its value.
 
 If you added a character with **Also read the corporation**, a third card shows a corporation: the ISK in all its wallets, its assets, its open sell orders and its most valuable items. **Corporation:** at the top picks which one, when you have more than one. The corporation's ISK and items belong to the corporation, so the **Grand Total** leaves them out at first; tick **Add the corporations to the Grand Total**, next to it, to count them all.

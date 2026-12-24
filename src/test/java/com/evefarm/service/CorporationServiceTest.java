@@ -170,7 +170,7 @@ class CorporationServiceTest {
         assertEquals(List.of(8L), service.jobRows().stream().map(IndustryJobRow::jobId).toList());
         assertEquals(List.of(11L), service.blueprintRows().stream().map(BlueprintRow::itemId).toList());
         CorporationService.Card card = service.cards().getFirst();
-        assertEquals(300, card.summary().sellOrdersValue(), 1e-9);
+        assertEquals(300, card.summary().part("Sell Orders"), 1e-9);
         assertEquals(7_000_300, card.summary().total(), 1e-9);
     }
 

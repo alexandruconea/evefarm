@@ -12,8 +12,10 @@ import com.evefarm.db.dao.WalletJournalDao;
 import com.evefarm.model.AssetEntry;
 import com.evefarm.model.JournalEntry;
 import com.evefarm.model.LoyaltyPointEntry;
+import com.evefarm.model.TrackerSnapshot;
 import com.evefarm.model.TypeInfo;
 import com.evefarm.model.ValueSummary;
+import com.evefarm.model.ValueSummary.Item;
 import com.evefarm.model.ValueSummary.Today;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,7 +28,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -45,6 +46,7 @@ class ValueSummaryServiceTest {
     private static final Instant NOW = Instant.parse("2026-11-17T18:00:00Z");
 
     private ValueSummaryService values;
+    private SnapshotDao snapshots;
     private WalletJournalDao journal;
     private LoyaltyPointDao loyaltyPoints;
     private SettingsDao settings;
@@ -73,8 +75,11 @@ class ValueSummaryServiceTest {
         settings = new SettingsDao(database);
         NpcCatalogService npcs = mock(NpcCatalogService.class);
         when(npcs.catalog()).thenReturn(NpcCatalog.of(List.of()));
-        values = new ValueSummaryService(mock(SnapshotDao.class), assets, mock(CharacterService.class), journal,
-                loyaltyPoints, npcs, settings, Clock.fixed(NOW, BUCHAREST));
+        snapshots = new SnapshotDao(database);
+        CharacterService service = mock(CharacterService.class);
+        when(service.listCharacters()).thenReturn(characters.listAll());
+        values = new ValueSummaryService(snapshots, assets, service, journal, loyaltyPoints, npcs, settings,
+                Clock.fixed(NOW, BUCHAREST));
     }
 
     private static JournalEntry reward(long entryId, long characterId, String date, double amount) {
@@ -107,22 +112,48 @@ class ValueSummaryServiceTest {
     void theMostValuableItemsAreThoseWithTheHighestUnitPrice() {
         ValueSummary everyone = values.summarizeGrandTotal();
 
-        assertEquals("Thanatos", everyone.bestAssetName(), "a pile of minerals worth more in total doesn't count");
-        assertEquals(2_181_000_000.0, everyone.bestAssetValue());
-        assertEquals("Thanatos", everyone.bestShipName());
-        assertEquals("Corpus X-Type Thermal Armor Hardener", everyone.bestModuleName());
-        assertEquals(348_400_000.0, everyone.bestModuleValue());
+        assertEquals(new Item(THANATOS, "Thanatos", 2_181_000_000.0), everyone.bestAsset(),
+                "a pile of minerals worth more in total doesn't count");
+        assertEquals(everyone.bestAsset(), everyone.bestShip());
+        assertEquals(new Item(HARDENER, "Corpus X-Type Thermal Armor Hardener", 348_400_000.0),
+                everyone.bestModule());
     }
 
     @Test
     void aCharacterSeesOnlyTheirOwnItems() {
         ValueSummary sabina = values.summarizeCharacter(SABINA);
 
-        assertEquals("Rifter", sabina.bestAssetName());
-        assertEquals("Rifter", sabina.bestShipName());
-        assertEquals(500_000.0, sabina.bestShipValue());
-        assertNull(sabina.bestModuleName());
-        assertEquals(0.0, sabina.bestModuleValue());
+        assertEquals(new Item(RIFTER, "Rifter", 500_000.0), sabina.bestAsset());
+        assertEquals(sabina.bestAsset(), sabina.bestShip());
+        assertNull(sabina.bestModule());
+    }
+
+    @Test
+    void theTotalIsEveryPartOfTheLatestSnapshotsAddedUp() {
+        snapshots.insert(TrackerSnapshot.of(MALPAIS, NOW.minusSeconds(3600), 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9));
+        TrackerSnapshot malpais = TrackerSnapshot.of(MALPAIS, NOW, 1, 20, 300, 4_000, 50_000, 7, 600_000, 7_000_000,
+                80_000_000, 5, 900_000_000, 2_000_000_000.0);
+        snapshots.insert(malpais);
+        TrackerSnapshot sabina = TrackerSnapshot.of(SABINA, NOW, 2, 30, 0, 0, 0, 7, 0, 0, 0, 5, 0, 0);
+        snapshots.insert(sabina);
+
+        ValueSummary one = values.summarizeCharacter(MALPAIS);
+        ValueSummary everyone = values.summarizeGrandTotal();
+
+        assertEquals(TrackerSnapshot.VALUE_PARTS.keySet(), one.parts().keySet());
+        assertEquals(malpais.totalValue(), one.total(), 1e-6);
+        assertEquals(300, one.part("Implants"));
+        assertEquals(900_000_000, one.part("Skill Points"));
+        assertEquals(malpais.totalValue() + sabina.totalValue(), everyone.total(), 1e-6);
+        assertEquals(3, everyone.part(TrackerSnapshot.WALLET));
+        assertEquals(50, everyone.part(TrackerSnapshot.ASSETS));
+        assertEquals(7_000_000, everyone.part("Contract Collateral"));
+    }
+
+    @Test
+    void aCharacterWithoutASnapshotIsWorthNothingYet() {
+        assertEquals(0, values.summarizeCharacter(SABINA).total());
+        assertEquals(0, values.summarizeGrandTotal().total());
     }
 
     @Test
@@ -169,6 +200,6 @@ class ValueSummaryServiceTest {
 
         assertEquals(2_000L, today.lp());
         assertEquals(0.0, today.total(), "without a target the LP has no ISK value");
-        assertTrue(values.summarizeCharacter(SABINA).today().isEmpty());
+        assertEquals(new Today(0, 0, 0), values.summarizeCharacter(SABINA).today());
     }
 }

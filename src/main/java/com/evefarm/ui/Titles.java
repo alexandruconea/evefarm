@@ -7,6 +7,7 @@ import java.awt.Font;
 final class Titles {
 
     private static final float HEADLINE_GROWTH = 3f;
+    private static final float FIGURE_GROWTH = 8f;
 
     static JLabel section(String text) {
         return bold(new JLabel(text));
@@ -18,8 +19,16 @@ final class Titles {
     }
 
     static JLabel headline(JLabel label) {
+        return grown(label, HEADLINE_GROWTH);
+    }
+
+    static JLabel figure(JLabel label) {
+        return grown(label, FIGURE_GROWTH);
+    }
+
+    private static JLabel grown(JLabel label, float growth) {
         Font font = label.getFont();
-        label.setFont(font.deriveFont(Font.BOLD, font.getSize2D() + HEADLINE_GROWTH));
+        label.setFont(font.deriveFont(Font.BOLD, font.getSize2D() + growth));
         return label;
     }
 

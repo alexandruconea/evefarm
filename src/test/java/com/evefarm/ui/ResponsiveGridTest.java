@@ -29,6 +29,8 @@ class ResponsiveGridTest {
         grid.doLayout();
 
         assertEquals(new Dimension(340, 150), grid.getComponent(1).getSize());
+        assertEquals(150, grid.getComponent(0).getHeight(), "the cards of a row are as tall as its tallest");
+        assertEquals(200, grid.getComponent(2).getHeight());
         assertEquals(360, grid.getComponent(1).getX());
         assertEquals(0, grid.getComponent(2).getX());
         assertEquals(170, grid.getComponent(2).getY(), "below the taller card of the first row");

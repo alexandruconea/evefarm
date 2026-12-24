@@ -3,11 +3,14 @@ package com.evefarm.ui;
 import com.evefarm.model.Corporation;
 import com.evefarm.model.CorporationAccess;
 import com.evefarm.model.ValueSummary;
+import com.evefarm.model.ValueSummary.Item;
+import com.evefarm.model.ValueSummary.Today;
 import com.evefarm.service.CorporationService;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -33,16 +36,21 @@ class CorporationViewsTest {
 
     @Test
     void theGrandTotalCanAddTheCorporations() {
-        ValueSummary personal = new ValueSummary(100, 40, 50, 10, null, "Rifter", 1, null, 0, null, 0);
-        CorporationService.Card card = new CorporationService.Card(DCM,
-                new ValueSummary(30, 20, 10, 0, null, null, 0, null, 0, null, 0));
+        Item rifter = new Item(587, "Rifter", 1);
+        ValueSummary personal = new ValueSummary(Map.of("Wallet Balance", 40.0, "Assets", 50.0, "Implants", 10.0),
+                new Today(5, 6, 7), rifter, rifter, null);
+        ValueSummary mining = new ValueSummary(Map.of("Wallet Balance", 20.0, "Sell Orders", 10.0), null,
+                new Item(23911, "Thanatos", 9), null, null);
+        ValueSummary second = new ValueSummary(Map.of("Wallet Balance", 1.0), null, null, null, null);
 
-        ValueSummary total = ValuesPanel.withCorporations(personal, List.of(card));
+        ValueSummary total = ValuesPanel.withCorporations(personal, List.of(
+                new CorporationService.Card(DCM, mining), new CorporationService.Card(DCM, second)));
 
-        assertEquals(130, total.total(), 1e-9);
-        assertEquals(60, total.walletBalance(), 1e-9);
-        assertEquals(60, total.assetsValue(), 1e-9);
-        assertEquals(10, total.sellOrdersValue(), 1e-9);
-        assertEquals("Rifter", total.bestAssetName());
+        assertEquals(Map.of("Wallet Balance", 61.0, "Assets", 50.0, "Implants", 10.0, "Sell Orders", 10.0),
+                total.parts());
+        assertEquals(131, total.total(), 1e-9);
+        assertEquals(rifter, total.bestAsset(), "the items stay those of the characters");
+        assertEquals(new Today(5, 6, 7), total.today());
+        assertEquals(100, personal.total(), 1e-9, "and the characters' own values don't change");
     }
 }

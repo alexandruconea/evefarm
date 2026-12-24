@@ -29,6 +29,7 @@ import com.evefarm.model.EveCharacter;
 import com.evefarm.model.IndustryJobRow;
 import com.evefarm.model.JournalRow;
 import com.evefarm.model.MarketOrderRow;
+import com.evefarm.model.TrackerSnapshot;
 import com.evefarm.model.TransactionRow;
 import com.evefarm.model.ValueSummary;
 
@@ -369,15 +370,17 @@ public final class CorporationService {
             if (assets == 0 && sellOrders == 0 && !corporationDao.hasWallets(id)) {
                 continue;
             }
-            Optional<AssetRow> best = corporationDao.mostValuable(id, null);
-            Optional<AssetRow> ship = corporationDao.mostValuable(id, CATEGORY_SHIP);
-            Optional<AssetRow> module = corporationDao.mostValuable(id, CATEGORY_MODULE);
-            cards.add(new Card(corporation, new ValueSummary(walletTotal + assets + sellOrders, walletTotal, assets,
-                    sellOrders, null,
-                    best.map(AssetRow::typeName).orElse(null), best.map(AssetRow::unitPrice).orElse(0.0),
-                    ship.map(AssetRow::typeName).orElse(null), ship.map(AssetRow::unitPrice).orElse(0.0),
-                    module.map(AssetRow::typeName).orElse(null), module.map(AssetRow::unitPrice).orElse(0.0))));
+            Map<String, Double> parts = new LinkedHashMap<>();
+            parts.put(TrackerSnapshot.WALLET, walletTotal);
+            parts.put(TrackerSnapshot.ASSETS, assets);
+            parts.put(TrackerSnapshot.SELL_ORDERS, sellOrders);
+            cards.add(new Card(corporation, new ValueSummary(parts, null, best(id, null), best(id, CATEGORY_SHIP),
+                    best(id, CATEGORY_MODULE))));
         }
         return cards;
+    }
+
+    private ValueSummary.Item best(long corporationId, String category) {
+        return corporationDao.mostValuable(corporationId, category).map(ValueSummaryService::item).orElse(null);
     }
 }

@@ -29,7 +29,7 @@ import java.util.function.BiConsumer;
 final class TrackerCombinationsDialog extends JDialog {
 
     private static final String TITLE = "Tracker Combinations";
-    private static final Map<String, String> PART_TIPS = Map.ofEntries(
+    static final Map<String, String> PART_TIPS = Map.ofEntries(
             Map.entry("Wallet Balance", "The ISK in the wallets"),
             Map.entry("Assets", "What everything the characters own is worth"),
             Map.entry("Implants", "The implants in every clone"),

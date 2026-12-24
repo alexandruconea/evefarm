@@ -62,8 +62,7 @@ final class ResponsiveGrid implements LayoutManager {
                 rowHeight = Math.max(rowHeight, cells[i].getPreferredSize().height);
             }
             for (int i = start; i < Math.min(cells.length, start + columns); i++) {
-                cells[i].setBounds(insets.left + (i - start) * (width + gap), y, width,
-                        cells[i].getPreferredSize().height);
+                cells[i].setBounds(insets.left + (i - start) * (width + gap), y, width, rowHeight);
             }
             y += rowHeight + gap;
         }

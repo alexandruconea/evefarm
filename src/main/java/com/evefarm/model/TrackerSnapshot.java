@@ -25,14 +25,17 @@ public record TrackerSnapshot(
         boolean corporation
 ) {
 
+    public static final String WALLET = "Wallet Balance";
+    public static final String ASSETS = "Assets";
+    public static final String SELL_ORDERS = "Sell Orders";
     public static final Map<String, ToDoubleFunction<TrackerSnapshot>> VALUE_PARTS = valueParts();
 
     private static Map<String, ToDoubleFunction<TrackerSnapshot>> valueParts() {
         Map<String, ToDoubleFunction<TrackerSnapshot>> parts = new LinkedHashMap<>();
-        parts.put("Wallet Balance", TrackerSnapshot::walletBalance);
-        parts.put("Assets", TrackerSnapshot::assetsValue);
+        parts.put(WALLET, TrackerSnapshot::walletBalance);
+        parts.put(ASSETS, TrackerSnapshot::assetsValue);
         parts.put("Implants", TrackerSnapshot::implantsValue);
-        parts.put("Sell Orders", TrackerSnapshot::sellOrdersValue);
+        parts.put(SELL_ORDERS, TrackerSnapshot::sellOrdersValue);
         parts.put("Escrows", TrackerSnapshot::escrowValue);
         parts.put("Manufacturing", TrackerSnapshot::manufacturingValue);
         parts.put("Contract Collateral", TrackerSnapshot::contractCollateralValue);

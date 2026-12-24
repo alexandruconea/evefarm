@@ -71,7 +71,6 @@ public final class MissionReportPanel extends TabPanel {
     private static final int CARD_INSET = 15;
     private static final int CARD_PADDING = 6;
     private static final int CARD_GAP = 8;
-    private static final float HEADLINE_GROWTH = 8f;
     private static final int VALUE_GAP = 24;
     private static final int LOGO_GAP = 6;
     private static final int SCROLL_BAR_ROOM = 12;
@@ -458,7 +457,7 @@ public final class MissionReportPanel extends TabPanel {
         c.insets = new Insets(CARD_PADDING, 0, 0, 0);
         card.add(muted(overview.headline().label(), overview.headline().tip()), c);
         JLabel value = new JLabel(overview.headline().value());
-        value.setFont(value.getFont().deriveFont(Font.BOLD, value.getFont().getSize2D() + HEADLINE_GROWTH));
+        Titles.figure(value);
         value.setToolTipText(overview.headline().tip());
         c.insets = new Insets(0, 0, 0, 0);
         card.add(value, c);

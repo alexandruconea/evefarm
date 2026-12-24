@@ -6,11 +6,14 @@ import com.evefarm.model.EveCharacter;
 import com.evefarm.model.ValueSummary;
 import com.evefarm.service.CharacterService;
 import com.evefarm.service.CorporationService;
+import com.evefarm.service.ItemIconService;
+import com.evefarm.service.ItemIconService.EveImage;
 import com.evefarm.service.ValueSummaryService;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.Icon;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -32,47 +35,54 @@ public final class ValuesPanel extends TabPanel {
     private final SettingsDao settingsDao;
     private final AtomicInteger totalGeneration = new AtomicInteger();
     private final AtomicInteger characterGeneration = new AtomicInteger();
-    private final ValueColumnPanel grandTotalColumn = new ValueColumnPanel();
-    private final ValueColumnPanel characterColumn = new ValueColumnPanel();
-    private final ValueColumnPanel corporationColumn = new ValueColumnPanel();
+    private final ItemIconService icons;
+    private final ValueCard grandTotalCard;
+    private final ValueCard characterCard;
+    private final ValueCard corporationCard;
     private final JComboBox<String> corporationCombo = new JComboBox<>();
     private final JCheckBox corporationsInTotalBox = new JCheckBox("Add the corporations to the Grand Total");
     private final JPanel corporationControls = new JPanel();
     private List<CorporationService.Card> cards = List.of();
     private ValueSummary grandTotal;
+    private EveCharacter character;
+    private ValueSummary characterValues;
     private boolean fillingCorporations;
 
     public ValuesPanel(AppContext appContext) {
         this(appContext.characterService, appContext.corporationService, appContext.valueSummaryService,
-                appContext.settingsDao);
+                appContext.settingsDao, appContext.itemIconService);
     }
 
     ValuesPanel(CharacterService characterService, CorporationService corporationService,
-                ValueSummaryService valueSummaryService, SettingsDao settingsDao) {
+                ValueSummaryService valueSummaryService, SettingsDao settingsDao, ItemIconService icons) {
         this.characterService = characterService;
         this.corporationService = corporationService;
         this.valueSummaryService = valueSummaryService;
         this.settingsDao = settingsDao;
+        this.icons = icons;
+        grandTotalCard = new ValueCard(icons);
+        characterCard = new ValueCard(icons);
+        corporationCard = new ValueCard(icons);
         initComponents();
         postInit();
     }
 
     private void postInit() {
         setLayout(new BorderLayout());
-        columnsContainer.setOpaque(false);
-        columnsContainer.setLayout(new ResponsiveGrid(20));
-        columnsScrollPane.setBorder(BorderFactory.createEmptyBorder());
+        cardsContainer.setOpaque(false);
+        cardsContainer.setLayout(new ResponsiveGrid(20));
+        cardsScrollPane.setBorder(BorderFactory.createEmptyBorder());
         FillViewportPanel content = new FillViewportPanel();
         content.setBorder(BorderFactory.createEmptyBorder(2, 12, 12, 12));
-        content.add(columnsContainer, BorderLayout.NORTH);
-        columnsScrollPane.setViewportView(content);
+        content.add(cardsContainer, BorderLayout.NORTH);
+        cardsScrollPane.setViewportView(content);
 
         ComboSizing.names(corporationCombo);
         ComboFilter.install(corporationCombo);
         corporationCombo.setToolTipText("The corporation shown in the third card");
         corporationCombo.addActionListener(e -> {
             if (!fillingCorporations) {
-                refreshCorporationColumn();
+                showCards();
             }
         });
         corporationsInTotalBox.setToolTipText("Count the wallets, assets and sell orders of your corporations in "
@@ -82,7 +92,7 @@ public final class ValuesPanel extends TabPanel {
         corporationsInTotalBox.addActionListener(e -> {
             settingsDao.set(SettingsDao.CORPORATIONS_IN_GRAND_TOTAL,
                     String.valueOf(corporationsInTotalBox.isSelected()));
-            refreshGrandTotalColumn();
+            showCards();
         });
         corporationControls.setOpaque(false);
         corporationControls.setLayout(new BoxLayout(corporationControls, BoxLayout.X_AXIS));
@@ -98,13 +108,15 @@ public final class ValuesPanel extends TabPanel {
         controls.add(Box.createHorizontalStrut(20));
         controls.add(corporationControls);
         add(controls, BorderLayout.NORTH);
-        add(columnsScrollPane, BorderLayout.CENTER);
+        add(cardsScrollPane, BorderLayout.CENTER);
 
-        characterCombo.addActionListener(e -> refreshCharacterColumn());
+        characterCombo.addActionListener(e -> loadCharacter());
 
-        columnsContainer.add(grandTotalColumn);
-        columnsContainer.add(characterColumn);
+        cardsContainer.add(grandTotalCard.component());
+        cardsContainer.add(characterCard.component());
+        cardsContainer.add(corporationCard.component());
         corporationControls.setVisible(false);
+        showCards();
         reloadCharacters(true);
     }
 
@@ -123,17 +135,30 @@ public final class ValuesPanel extends TabPanel {
 
         BackgroundLoader.load(totalGeneration, () -> new Loaded(corporationService.cards(),
                 valueSummaryService.summarizeGrandTotal()), this::show, "the values");
-        refreshCharacterColumn();
+        loadCharacter();
+    }
+
+    private void loadCharacter() {
+        EveCharacter selected = characterCombo.selectedCharacter();
+        if (selected == null) {
+            characterGeneration.incrementAndGet();
+            show(null, null);
+            return;
+        }
+        BackgroundLoader.load(characterGeneration,
+                () -> valueSummaryService.summarizeCharacter(selected.characterId()),
+                values -> show(selected, values), "the character's values");
+    }
+
+    private void show(EveCharacter newCharacter, ValueSummary values) {
+        character = newCharacter;
+        characterValues = values;
+        showCards();
     }
 
     private void show(Loaded loaded) {
         cards = loaded.cards();
         grandTotal = loaded.grandTotal();
-        showCorporations();
-        refreshGrandTotalColumn();
-    }
-
-    private void showCorporations() {
         Object previous = corporationCombo.getSelectedItem();
         fillingCorporations = true;
         try {
@@ -145,50 +170,42 @@ public final class ValuesPanel extends TabPanel {
         } finally {
             fillingCorporations = false;
         }
-        boolean any = !cards.isEmpty();
-        corporationControls.setVisible(any);
-        columnsContainer.removeAll();
-        columnsContainer.add(grandTotalColumn);
-        columnsContainer.add(characterColumn);
-        if (any) {
-            columnsContainer.add(corporationColumn);
+        corporationControls.setVisible(!cards.isEmpty());
+        showCards();
+    }
+
+    private void showCards() {
+        Object chosen = corporationCombo.getSelectedItem();
+        CorporationService.Card corporation = cards.stream()
+                .filter(card -> card.corporation().label().equals(chosen)).findFirst().orElse(null);
+        boolean together = corporationsInTotalBox.isSelected() && corporation != null;
+        ValueSummary total = together && grandTotal != null ? withCorporations(grandTotal, cards) : grandTotal;
+        ValueSummary corporationValues = corporation == null ? null : corporation.summary();
+        List<String> parts = ValueCard.parts(total, characterValues, corporationValues);
+        grandTotalCard.show(new ValueCard.Owner(FontAwesome.icon("users", FontAwesome::neutral,
+                ItemIconService.RENDER_SIZE), "Grand Total",
+                together ? "Your characters and corporations" : "All your characters"), total, parts);
+        characterCard.show(new ValueCard.Owner(picture(character == null ? null
+                : EveImage.portrait(character.characterId())),
+                character == null ? "Character" : character.characterName(), null), characterValues, parts);
+        corporationCard.component().setVisible(corporation != null);
+        if (corporation != null) {
+            corporationCard.show(new ValueCard.Owner(picture(EveImage.logo(
+                    corporation.corporation().corporationId())), corporation.corporation().label(), null),
+                    corporationValues, parts);
         }
-        columnsContainer.revalidate();
-        columnsContainer.repaint();
-        refreshCorporationColumn();
     }
 
-    private void refreshCorporationColumn() {
-        Object selected = corporationCombo.getSelectedItem();
-        cards.stream().filter(card -> card.corporation().label().equals(selected)).findFirst()
-                .ifPresent(card -> corporationColumn.setSummary(card.corporation().label(), card.summary()));
-    }
-
-    private void refreshGrandTotalColumn() {
-        grandTotalColumn.setSummary("Grand Total", corporationsInTotalBox.isSelected() && grandTotal != null
-                ? withCorporations(grandTotal, cards) : grandTotal);
+    private Icon picture(EveImage image) {
+        return icons.liveImage(image, ItemIconService.RENDER_SIZE);
     }
 
     static ValueSummary withCorporations(ValueSummary personal, List<CorporationService.Card> cards) {
-        double wallets = cards.stream().mapToDouble(card -> card.summary().walletBalance()).sum();
-        double assets = cards.stream().mapToDouble(card -> card.summary().assetsValue()).sum();
-        double sellOrders = cards.stream().mapToDouble(card -> card.summary().sellOrdersValue()).sum();
-        return new ValueSummary(personal.total() + wallets + assets + sellOrders, personal.walletBalance() + wallets,
-                personal.assetsValue() + assets, personal.sellOrdersValue() + sellOrders, personal.today(),
-                personal.bestAssetName(), personal.bestAssetValue(), personal.bestShipName(), personal.bestShipValue(),
-                personal.bestModuleName(), personal.bestModuleValue());
-    }
-
-    private void refreshCharacterColumn() {
-        EveCharacter selected = characterCombo.selectedCharacter();
-        if (selected == null) {
-            characterGeneration.incrementAndGet();
-            characterColumn.setSummary("Character", null);
-            return;
+        ValueSummary total = personal;
+        for (CorporationService.Card card : cards) {
+            total = total.with(card.summary());
         }
-        BackgroundLoader.load(characterGeneration,
-                () -> valueSummaryService.summarizeCharacter(selected.characterId()),
-                summary -> characterColumn.setSummary(selected.characterName(), summary), "the character's values");
+        return total;
     }
 
     private static final class FillViewportPanel extends ScrolledPanel {
@@ -210,15 +227,15 @@ public final class ValuesPanel extends TabPanel {
 
     private JLabel characterLabel;
     private CharacterCombo characterCombo;
-    private JPanel columnsContainer;
-    private JScrollPane columnsScrollPane;
+    private JPanel cardsContainer;
+    private JScrollPane cardsScrollPane;
 
     private void initComponents() {
 
         characterLabel = new JLabel();
         characterCombo = new CharacterCombo(characterService);
-        columnsScrollPane = new JScrollPane();
-        columnsContainer = new JPanel();
+        cardsScrollPane = new JScrollPane();
+        cardsContainer = new JPanel();
 
         characterLabel.setText("Character:");
     }

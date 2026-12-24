@@ -11,16 +11,18 @@ import com.evefarm.model.EveCharacter;
 import com.evefarm.model.LpGain;
 import com.evefarm.model.TrackerSnapshot;
 import com.evefarm.model.ValueSummary;
+import com.evefarm.model.ValueSummary.Item;
 import com.evefarm.model.ValueSummary.Today;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.ToDoubleFunction;
 
 public final class ValueSummaryService {
 
@@ -50,31 +52,17 @@ public final class ValueSummaryService {
     }
 
     public ValueSummary summarizeCharacter(long characterId) {
-        Optional<TrackerSnapshot> latest = snapshotDao.findLatest(characterId);
-        return build(latest, today(characterId), findBest(Set.of(characterId)));
+        return summary(snapshotDao.findLatest(characterId).stream().toList(), today(characterId),
+                Set.of(characterId));
     }
 
     public ValueSummary summarizeGrandTotal() {
-        List<EveCharacter> characters = characterService.listCharacters();
-        double wallet = 0;
-        double assets = 0;
-        double sellOrders = 0;
-        double total = 0;
-        for (EveCharacter character : characters) {
-            Optional<TrackerSnapshot> latest = snapshotDao.findLatest(character.characterId());
-            if (latest.isEmpty()) {
-                continue;
-            }
-            TrackerSnapshot snapshot = latest.get();
-            wallet += snapshot.walletBalance();
-            assets += snapshot.assetsValue();
-            sellOrders += snapshot.sellOrdersValue();
-            total += snapshot.totalValue();
-        }
-        Best best = findBest(null);
-        return new ValueSummary(total, wallet, assets, sellOrders, today(null),
-                best.assetName(), best.assetValue(), best.shipName(), best.shipValue(),
-                best.moduleName(), best.moduleValue());
+        List<TrackerSnapshot> latest = characterService.listCharacters().stream()
+                .map(EveCharacter::characterId)
+                .map(snapshotDao::findLatest)
+                .flatMap(Optional::stream)
+                .toList();
+        return summary(latest, today(null), null);
     }
 
     private Today today(Long characterId) {
@@ -94,30 +82,19 @@ public final class ValueSummaryService {
                 SettingsDao.DEFAULT_LP_STORE_TARGET_ISK_PER_LP));
     }
 
-    private ValueSummary build(Optional<TrackerSnapshot> latest, Today today, Best best) {
-        TrackerSnapshot snapshot = latest.orElse(null);
-        return new ValueSummary(
-                snapshot == null ? 0 : snapshot.totalValue(),
-                snapshot == null ? 0 : snapshot.walletBalance(),
-                snapshot == null ? 0 : snapshot.assetsValue(),
-                snapshot == null ? 0 : snapshot.sellOrdersValue(),
-                today,
-                best.assetName(), best.assetValue(),
-                best.shipName(), best.shipValue(),
-                best.moduleName(), best.moduleValue());
+    private ValueSummary summary(List<TrackerSnapshot> snapshots, Today today, Set<Long> characterIds) {
+        Map<String, Double> parts = new LinkedHashMap<>();
+        TrackerSnapshot.VALUE_PARTS.forEach((name, value) ->
+                parts.put(name, snapshots.stream().mapToDouble(value).sum()));
+        return new ValueSummary(parts, today, best(characterIds, null), best(characterIds, CATEGORY_SHIP),
+                best(characterIds, CATEGORY_MODULE));
     }
 
-    private record Best(String assetName, double assetValue, String shipName, double shipValue,
-                         String moduleName, double moduleValue) {
+    private Item best(Set<Long> characterIds, String category) {
+        return assetDao.mostValuable(characterIds, category).map(ValueSummaryService::item).orElse(null);
     }
 
-    private Best findBest(Set<Long> characterIdFilter) {
-        Optional<AssetRow> asset = assetDao.mostValuable(characterIdFilter, null);
-        Optional<AssetRow> ship = assetDao.mostValuable(characterIdFilter, CATEGORY_SHIP);
-        Optional<AssetRow> module = assetDao.mostValuable(characterIdFilter, CATEGORY_MODULE);
-        ToDoubleFunction<Optional<AssetRow>> price = row -> row.map(AssetRow::unitPrice).orElse(0.0);
-        return new Best(asset.map(AssetRow::typeName).orElse(null), price.applyAsDouble(asset),
-                ship.map(AssetRow::typeName).orElse(null), price.applyAsDouble(ship),
-                module.map(AssetRow::typeName).orElse(null), price.applyAsDouble(module));
+    static Item item(AssetRow row) {
+        return new Item(row.typeId(), row.typeName(), row.unitPrice());
     }
 }
