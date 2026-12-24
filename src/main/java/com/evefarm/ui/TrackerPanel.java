@@ -52,9 +52,11 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.TimeZone;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -153,7 +155,8 @@ public final class TrackerPanel extends TabPanel {
 
     private void buildChart() {
         TrackerPlot plot = new TrackerPlot(
-                new DateAxis("Scroll to zoom, drag to move, double-click to show everything"), new IskAxis());
+                new DateAxis("Scroll to zoom, drag to move, double-click to show everything",
+                        TimeZone.getDefault(), Locale.US), new IskAxis());
         plot.setAxisOffset(AXIS_OFFSET);
         JFreeChart chart = new JFreeChart(null, JFreeChart.DEFAULT_TITLE_FONT, plot, true);
 

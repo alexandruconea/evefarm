@@ -4,13 +4,18 @@ import com.formdev.flatlaf.FlatLaf;
 import org.jfree.chart.JFreeChart;
 import org.jfree.chart.axis.ValueAxis;
 import org.jfree.chart.plot.XYPlot;
+import org.jfree.chart.ui.RectangleInsets;
 
 import javax.swing.UIManager;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Stroke;
+import java.awt.font.FontRenderContext;
+import java.text.DateFormatSymbols;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 record ChartStyle(boolean dark, Color background, Color gridline, Color secondaryInk, Color mutedInk,
                   Color baseline, Font uiFont, Font axisFont) {
@@ -39,6 +44,7 @@ record ChartStyle(boolean dark, Color background, Color gridline, Color secondar
         chart.setTextAntiAlias(true);
         plot.setBackgroundPaint(null);
         plot.setOutlineVisible(false);
+        plot.setInsets(new RectangleInsets(4, 8, 4, halfOfTheLongestDate()));
         plot.setDomainGridlinePaint(gridline);
         plot.setRangeGridlinePaint(gridline);
         plot.setDomainGridlineStroke(GRIDLINE_STROKE);
@@ -52,5 +58,13 @@ record ChartStyle(boolean dark, Color background, Color gridline, Color secondar
         }
         plot.getDomainAxis().setAxisLinePaint(baseline);
         plot.getRangeAxis().setAxisLineVisible(false);
+    }
+
+    private double halfOfTheLongestDate() {
+        FontRenderContext smooth = new FontRenderContext(null, true, true);
+        double longest = Arrays.stream(DateFormatSymbols.getInstance(Locale.US).getShortMonths())
+                .mapToDouble(month -> axisFont.getStringBounds("30-" + month + ", 00:00", smooth).getWidth())
+                .max().orElse(0);
+        return Math.ceil(longest / 2) + 1;
     }
 }
