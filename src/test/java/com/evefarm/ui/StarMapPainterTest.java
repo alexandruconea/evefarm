@@ -1,8 +1,10 @@
 package com.evefarm.ui;
 
+import com.evefarm.model.Shortcuts;
 import com.evefarm.model.StarMap;
 import com.evefarm.model.StarMapFixture;
 import com.evefarm.model.StarSystem;
+import com.evefarm.model.WormholeFixture;
 import com.evefarm.service.JumpPlanner.Way;
 import com.evefarm.service.StarMapLiveService.Live;
 import com.evefarm.service.StarMapService.MyData;
@@ -19,9 +21,12 @@ import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.LongStream;
 import java.util.stream.Stream;
 
 import static com.evefarm.model.StarMapFixture.system;
@@ -73,7 +78,7 @@ class StarMapPainterTest {
         camera.flyTo(0, 0, scale);
         camera.finish();
         return new StarMapPainter(new Scene(map, look, List.of(), jumps, jumps, List.of(), Way.NONE, Set.of(),
-                inRange, selected, -1, Set.of(), List.of(LEGEND)), camera, component);
+                Shortcuts.NONE, inRange, selected, -1, Set.of(), List.of(LEGEND)), camera, component);
     }
 
     @ParameterizedTest
@@ -182,8 +187,8 @@ class StarMapPainterTest {
         List<Integer> stops = List.of(0, 1);
         BufferedImage picture = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
 
-        new StarMapPainter(new Scene(two, security, List.of(), stops, stops, List.of(), Way.NONE, Set.of(), null,
-                -1, -1, Set.of(), List.of()), camera, component).paint(picture, 1);
+        new StarMapPainter(new Scene(two, security, List.of(), stops, stops, List.of(), Way.NONE, Set.of(),
+                Shortcuts.NONE, null, -1, -1, Set.of(), List.of()), camera, component).paint(picture, 1);
 
         double from = camera.screenX(two.x(0));
         double to = camera.screenX(two.x(1));
@@ -234,7 +239,7 @@ class StarMapPainterTest {
     private BufferedImage paint(StarMap painted, StarMapLook security, Way other, Way pointed) {
         BufferedImage picture = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
         new StarMapPainter(new Scene(painted, security, List.of(), List.of(), List.of(), List.of(other), pointed,
-                Set.of(), null, -1, -1, Set.of(), List.of()), camera, component).paint(picture, 1);
+                Set.of(), Shortcuts.NONE, null, -1, -1, Set.of(), List.of()), camera, component).paint(picture, 1);
         return picture;
     }
 
@@ -246,8 +251,8 @@ class StarMapPainterTest {
         camera.finish();
 
         List<List<String>> names = Stream.of(Way.NONE, other).map(pointed -> new StarMapPainter(new Scene(map, look,
-                List.of(), List.of(), List.of(), List.of(other), pointed, Set.of(), null, -1, -1, Set.of(),
-                List.of()), camera, component).texts().stream().map(Text::text)
+                List.of(), List.of(), List.of(), List.of(other), pointed, Set.of(), Shortcuts.NONE, null, -1,
+                -1, Set.of(), List.of()), camera, component).texts().stream().map(Text::text)
                 .filter(name -> name.startsWith("Long")).sorted().toList()).toList();
 
         assertEquals(List.of(List.of(), other.stops().stream().map(stop -> map.system(stop).name()).sorted()
@@ -285,7 +290,7 @@ class StarMapPainterTest {
 
     private Rectangle2D nameOf(int system, List<Integer> stops, List<Rectangle> reserved) {
         return new StarMapPainter(new Scene(map, look, List.of(), List.of(), stops, List.of(), Way.NONE, Set.of(),
-                null, -1, -1, Set.of(), reserved), camera, component).texts().stream()
+                Shortcuts.NONE, null, -1, -1, Set.of(), reserved), camera, component).texts().stream()
                 .filter(text -> text.text().equals(map.system(system).name())).map(Text::area).findFirst()
                 .orElse(null);
     }
@@ -302,7 +307,8 @@ class StarMapPainterTest {
         List<int[]> pictures = IntStream.of(-1, jita).mapToObj(hovered -> {
             BufferedImage picture = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
             new StarMapPainter(new Scene(newEden, security, List.of(), List.of(), List.of(), List.of(), Way.NONE,
-                    Set.of(), null, -1, hovered, Set.of(), List.of()), camera, component).paint(picture, 1);
+                    Set.of(), Shortcuts.NONE, null, -1, hovered, Set.of(), List.of()), camera, component)
+                    .paint(picture, 1);
             return picture.getRGB(0, 0, WIDTH, HEIGHT, null, 0, WIDTH);
         }).toList();
 
@@ -329,5 +335,113 @@ class StarMapPainterTest {
 
         assertEquals(300, StarMapPainter.nearest(map, camera, x + 5, y - 5, 14));
         assertEquals(-1, StarMapPainter.nearest(map, camera, x + 30, y + 30, 14));
+    }
+
+    private BufferedImage withWormhole(int selected, List<Integer> route, Shortcuts shortcuts) {
+        StarMap newEden = StarMapFixture.newEden();
+        StarMapLook security = StarMapLook.of(StarMapLayer.SECURITY, newEden, Live.NONE, MyData.NONE,
+                StarMapColors.ofTheme());
+        BufferedImage picture = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
+        new StarMapPainter(new Scene(newEden, security, route, List.of(), List.of(), List.of(), Way.NONE, Set.of(),
+                shortcuts, null, selected, -1, Set.of(), List.of()), camera, component).paint(picture, 1);
+        return picture;
+    }
+
+    private static int changed(BufferedImage before, BufferedImage after, double x, double y, int around) {
+        int count = 0;
+        for (int dx = -around; dx <= around; dx++) {
+            for (int dy = -around; dy <= around; dy++) {
+                count += before.getRGB((int) x + dx, (int) y + dy) == after.getRGB((int) x + dx, (int) y + dy) ? 0 : 1;
+            }
+        }
+        return count;
+    }
+
+    @Test
+    void wormholesHaveRingsAndTheirLinesShowOnlyForTheOpenSystemOrOnTheRoute() {
+        StarMap newEden = StarMapFixture.newEden();
+        Shortcuts shortcuts = Shortcuts.of(newEden, List.of(WormholeFixture.fromTurnur(StarMapFixture.NIYABAINEN,
+                StarMapFixture.PERIMETER)));
+        int hub = newEden.indexOf(StarMapFixture.NIYABAINEN);
+        int end = newEden.indexOf(StarMapFixture.PERIMETER);
+        camera.world(newEden.width(), newEden.height());
+        camera.flyTo((newEden.x(hub) + newEden.x(end)) / 2, (newEden.y(hub) + newEden.y(end)) / 2, 60);
+        camera.finish();
+        BufferedImage plain = withWormhole(-1, List.of(), Shortcuts.NONE);
+        BufferedImage rings = withWormhole(-1, List.of(), shortcuts);
+
+        for (int system : new int[] {hub, end}) {
+            assertTrue(changed(plain, rings, camera.screenX(newEden.x(system)), camera.screenY(newEden.y(system)),
+                    14) > 20);
+        }
+        assertEquals(0, changed(plain, rings, WIDTH / 2.0, HEIGHT / 2.0, 3));
+        assertTrue(changed(withWormhole(hub, List.of(), Shortcuts.NONE), withWormhole(hub, List.of(), shortcuts),
+                WIDTH / 2.0, HEIGHT / 2.0, 6) > 5);
+    }
+
+    private static List<Integer> alongTheLine(BufferedImage before, BufferedImage after, StarMapCamera camera,
+                                              StarMap map, int from, int to) {
+        return IntStream.rangeClosed(30, 70).map(part -> changed(before, after,
+                camera.screenX(map.x(from) + (map.x(to) - map.x(from)) * part / 100),
+                camera.screenY(map.y(from) + (map.y(to) - map.y(from)) * part / 100), 0)).boxed().toList();
+    }
+
+    @Test
+    void theRouteIsDashedWhereNoStargateLeadsAndTheEndsOfThatPartAreNamed() {
+        StarMap newEden = StarMapFixture.newEden();
+        int[] way = LongStream.of(StarMapFixture.JITA, StarMapFixture.PERIMETER, StarMapFixture.NIYABAINEN,
+                StarMapFixture.URLEN).mapToInt(newEden::indexOf).toArray();
+        camera.world(newEden.width(), newEden.height());
+        camera.flyTo(newEden.x(way[1]), newEden.y(way[1]), 90);
+        camera.finish();
+        BufferedImage plain = withWormhole(-1, List.of(), Shortcuts.NONE);
+        BufferedImage route = withWormhole(-1, IntStream.of(way).boxed().toList(), Shortcuts.NONE);
+
+        List<Integer> stargate = alongTheLine(plain, route, camera, newEden, way[0], way[1]);
+        List<Integer> hole = alongTheLine(plain, route, camera, newEden, way[1], way[2]);
+        assertEquals(Set.of(1), Set.copyOf(stargate));
+        int painted = Collections.frequency(hole, 1);
+        assertTrue(painted > hole.size() / 3 && painted < hole.size() * 5 / 6, painted + " of " + hole.size());
+    }
+
+    @Test
+    void theEndsOfAWormholeOnTheRouteAreNamedEvenWhenTheOthersAreTooSmallForNames() {
+        int start = SIDE * SIDE / 2 + SIDE / 2;
+        List<Integer> route = List.of(start, start + 1, start + 7, start + 8);
+        camera.flyTo(0, 0, 16);
+        camera.finish();
+
+        Set<String> names = new StarMapPainter(new Scene(map, look, route, List.of(), List.of(), List.of(), Way.NONE,
+                Set.of(), Shortcuts.NONE, null, -1, -1, Set.of(), List.of()), camera, component).texts().stream()
+                .map(Text::text).collect(Collectors.toSet());
+
+        assertTrue(names.containsAll(Stream.of(start + 1, start + 7).map(i -> map.system(i).name()).toList()),
+                names.toString());
+    }
+
+    private static boolean hasColor(BufferedImage picture, double x, double y, Color color) {
+        return IntStream.range(0, 31 * 31).anyMatch(i -> picture.getRGB((int) x + i % 31 - 15, (int) y + i / 31 - 15)
+                == color.getRGB());
+    }
+
+    @Test
+    void theraAndTurnurHaveTheirOwnColorsAndASystemConnectedToBothHasBoth() {
+        StarMap newEden = StarMapFixture.newEden();
+        StarMapColors colors = StarMapColors.ofTheme();
+        Shortcuts shortcuts = Shortcuts.of(newEden, List.of(
+                WormholeFixture.fromTurnur(StarMapFixture.NIYABAINEN, StarMapFixture.PERIMETER),
+                WormholeFixture.fromThera(StarMapFixture.PERIMETER, "A", "B"),
+                WormholeFixture.fromThera(StarMapFixture.JITA, "C", "D")));
+        int perimeter = newEden.indexOf(StarMapFixture.PERIMETER);
+        camera.world(newEden.width(), newEden.height());
+        camera.flyTo(newEden.x(perimeter), newEden.y(perimeter), 90);
+        camera.finish();
+        BufferedImage picture = withWormhole(-1, List.of(), shortcuts);
+
+        List<List<Boolean>> found = Stream.of(StarMapFixture.JITA, StarMapFixture.NIYABAINEN, StarMapFixture.PERIMETER)
+                .map(newEden::indexOf).map(i -> Stream.of(StarMapColors.VIOLET, StarMapColors.ORANGE)
+                        .map(hue -> hasColor(picture, camera.screenX(newEden.x(i)), camera.screenY(newEden.y(i)),
+                                colors.hue(hue))).toList()).toList();
+        assertEquals(List.of(List.of(true, false), List.of(false, true), List.of(true, true)), found);
     }
 }

@@ -4,6 +4,7 @@ import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.desktop.FrontWindow;
 import com.evefarm.desktop.GlobalKeys;
 import com.evefarm.model.EveCharacter;
+import com.evefarm.model.Shortcuts;
 import com.evefarm.model.StarMap;
 import com.evefarm.service.CharacterLocationService.Located;
 import com.evefarm.service.ItemIconService;
@@ -62,6 +63,8 @@ final class StarMapOverlay {
         Set<Integer> avoided();
 
         List<Integer> way(int from);
+
+        Shortcuts shortcuts();
 
         void forgetWay();
 
@@ -340,8 +343,8 @@ final class StarMapOverlay {
         if (closeUp == null || closeUp.map() != map) {
             closeUp = new StarMapCloseUp(map);
         }
-        return StarMapOverlayScene.of(closeUp, look(map), here, way, around.avoided(), new Crew(me, others),
-                around.live(), settings);
+        return StarMapOverlayScene.of(closeUp, look(map), here, way, around.shortcuts(), around.avoided(),
+                new Crew(me, others), around.live(), settings);
     }
 
     private static int system(StarMap map, Located place) {

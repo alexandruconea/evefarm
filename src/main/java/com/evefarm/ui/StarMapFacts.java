@@ -1,6 +1,7 @@
 package com.evefarm.ui;
 
 import com.evefarm.model.Incursion;
+import com.evefarm.model.Shortcuts;
 import com.evefarm.model.StarMap;
 import com.evefarm.model.SystemHolder;
 import com.evefarm.model.SystemKills;
@@ -10,9 +11,13 @@ import com.evefarm.service.StarMapService.MyData;
 import com.evefarm.util.DateUtil;
 import com.evefarm.util.Text;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 final class StarMapFacts {
 
@@ -47,6 +52,19 @@ final class StarMapFacts {
             facts.add(new Fact("Your NPC kills", StarMapLook.count(mine.npcKills().get(id))));
         }
         return facts;
+    }
+
+    static List<Fact> wormholes(StarMap map, int system, Shortcuts shortcuts, Instant now) {
+        long id = map.system(system).id();
+        return shortcuts.at(system).stream().map(hole -> new Fact(id == hole.hub()
+                ? map.system(map.indexOf(hole.system())).name() : hole.hubName(),
+                Stream.of(hole.signatureIn(id), hole.size().largestShips(),
+                        left(Duration.between(now, hole.closesAt())))
+                        .filter(part -> !part.isBlank()).collect(Collectors.joining("  ·  ")))).toList();
+    }
+
+    private static String left(Duration left) {
+        return left.toHours() < 1 ? "< 1 h" : left.toHours() + " h";
     }
 
     private static void addHolder(List<Fact> facts, Live live, SystemHolder holder) {

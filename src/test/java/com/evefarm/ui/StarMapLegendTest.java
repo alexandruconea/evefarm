@@ -48,4 +48,17 @@ class StarMapLegendTest {
                     10 + 5 + i * line + line / 2)));
         }
     }
+
+    @Test
+    void theRingsOfTheWormholesAreExplainedOnlyWhenThereAreAny() {
+        assertEquals(new Dimension(), StarMapLegend.ringsSize(List.of(), map));
+        List<StarMapLook.LegendEntry> rings = List.of(new StarMapLook.LegendEntry(Color.ORANGE, "Turnur"),
+                new StarMapLook.LegendEntry(Color.MAGENTA, "Thera"));
+        Dimension size = StarMapLegend.ringsSize(rings, map);
+        BufferedImage picture = new BufferedImage(size.width, size.height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = picture.createGraphics();
+        StarMapLegend.paintRings(g, StarMapColors.ofTheme(), rings, map, 0, 0);
+        g.dispose();
+        assertEquals(Color.ORANGE, new Color(picture.getRGB(8, size.height / 2)));
+    }
 }

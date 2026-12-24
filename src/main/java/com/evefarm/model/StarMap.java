@@ -176,6 +176,10 @@ public final class StarMap {
         return neighbors[index];
     }
 
+    public boolean hasGate(int from, int to) {
+        return IntStream.of(neighbors[from]).anyMatch(near -> near == to);
+    }
+
     public List<Link> links() {
         return links;
     }

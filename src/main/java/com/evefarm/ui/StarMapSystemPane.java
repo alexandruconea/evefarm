@@ -1,5 +1,6 @@
 package com.evefarm.ui;
 
+import com.evefarm.model.Shortcuts;
 import com.evefarm.model.StarMap;
 import com.evefarm.model.StarSystem;
 import com.evefarm.ui.StarMapFacts.Fact;
@@ -64,12 +65,15 @@ final class StarMapSystemPane extends JPanel {
     private final FactRows factRows = new FactRows();
     private final JLabel stationsTitle = Titles.section("Stations");
     private final StarMapList gates;
+    private final StarMapList wormholes;
+    private final JPanel wormholesPanel = new JPanel(new BorderLayout(0, 4));
     private final JScrollPane scroll;
     private int system = -1;
 
     StarMapSystemPane(Actions actions, StarMapStations stations) {
         setLayout(cards);
         gates = new StarMapList(actions::choose);
+        wormholes = new StarMapList(actions::choose);
         JButton destination = button("Set Destination", "bullseye",
                 pressed -> actions.setDestination(pressed, system));
         JButton waypoint = button("Add Waypoint", "plus", pressed -> actions.addWaypoint(pressed, system));
@@ -110,6 +114,10 @@ final class StarMapSystemPane extends JPanel {
         add(content, Titles.section("Jump range"), GAP);
         add(content, rangeCombo, 4);
         add(content, rangeLabel, 4);
+        wormholesPanel.setBorder(BorderFactory.createEmptyBorder(GAP, 0, 0, 0));
+        wormholesPanel.add(Titles.section("Wormholes"), BorderLayout.NORTH);
+        wormholesPanel.add(wormholes, BorderLayout.CENTER);
+        add(content, wormholesPanel, 0);
         add(content, Titles.section("Stargates"), GAP);
         add(content, gates, 4);
         add(content, stationsTitle, GAP);
@@ -158,7 +166,8 @@ final class StarMapSystemPane extends JPanel {
         rangeCombo.setSelectedItem(JumpRange.OFF);
     }
 
-    void show(StarMap map, int newSystem, StarMapColors colors, List<Fact> facts, boolean avoided, int inRange) {
+    void show(StarMap map, int newSystem, StarMapColors colors, List<Fact> facts, boolean avoided, int inRange,
+              Shortcuts shortcuts) {
         if (newSystem < 0) {
             system = -1;
             cards.show(this, HINT);
@@ -173,6 +182,13 @@ final class StarMapSystemPane extends JPanel {
         rangeLabel.setText(jumpRange() == JumpRange.OFF ? "See where capital ships can jump from here"
                 : StarMapLook.systems(inRange) + " in range");
         factRows.show(facts);
+        List<Shortcuts.Leg> legs = shortcuts.from(newSystem);
+        wormholesPanel.setVisible(!legs.isEmpty());
+        wormholes.show(legs.stream().map(leg -> {
+            StarSystem other = map.system(leg.to());
+            return new StarMapList.Entry(colors.security(other.security()), other.name(),
+                    leg.isThroughHub() ? "through " + leg.hub() : other.region(), other.securityText(), leg.to());
+        }).toList());
         gates.show(Arrays.stream(map.neighbors(newSystem)).mapToObj(neighbor -> {
             StarSystem other = map.system(neighbor);
             return new StarMapList.Entry(colors.security(other.security()), other.name(),

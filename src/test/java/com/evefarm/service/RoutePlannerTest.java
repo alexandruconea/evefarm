@@ -1,8 +1,11 @@
 package com.evefarm.service;
 
+import com.evefarm.model.Shortcuts;
 import com.evefarm.model.StarMap;
 import com.evefarm.model.StarMap.Gate;
 import com.evefarm.model.StarMapFixture;
+import com.evefarm.model.Wormhole;
+import com.evefarm.model.WormholeFixture;
 import com.evefarm.service.RoutePlanner.Preference;
 import org.junit.jupiter.api.Test;
 
@@ -22,7 +25,7 @@ class RoutePlannerTest {
     private static final StarMap NEW_EDEN = StarMapFixture.newEden();
 
     private static List<String> route(StarMap map, long from, long to, Preference preference, Long... avoided) {
-        return RoutePlanner.route(map, from, to, preference, Set.of(avoided)).stream()
+        return RoutePlanner.route(map, from, to, preference, Set.of(avoided), Shortcuts.NONE).stream()
                 .map(i -> map.system(i).name()).toList();
     }
 
@@ -32,6 +35,45 @@ class RoutePlannerTest {
                 route(NEW_EDEN, JITA, AMARR, Preference.SHORTER));
         assertEquals(List.of("Jita", "Niyabainen", "Urlen", "Ashab", "Amarr"),
                 route(NEW_EDEN, JITA, AMARR, Preference.SAFER));
+    }
+
+    private static List<String> withWormholes(Preference preference, Wormhole... holes) {
+        return RoutePlanner.route(NEW_EDEN, JITA, HOME_IN_DELVE, preference, Set.of(),
+                Shortcuts.of(NEW_EDEN, List.of(holes))).stream().map(i -> NEW_EDEN.system(i).name()).toList();
+    }
+
+    @Test
+    void wormholesLeadWhereNoStargateDoes() {
+        assertEquals(List.of("Jita", "Perimeter", "1DQ1-A"), withWormholes(Preference.SHORTER,
+                WormholeFixture.fromTurnur(StarMapFixture.PERIMETER, HOME_IN_DELVE)));
+        assertEquals(List.of("Jita", "Perimeter", "1DQ1-A"), withWormholes(Preference.SHORTER,
+                WormholeFixture.fromThera(StarMapFixture.PERIMETER, "A", "B"),
+                WormholeFixture.fromThera(HOME_IN_DELVE, "C", "D")));
+    }
+
+    private static List<String> toAmarr(Preference preference, Wormhole... holes) {
+        return RoutePlanner.route(NEW_EDEN, JITA, AMARR, preference, Set.of(), Shortcuts.of(NEW_EDEN,
+                List.of(holes))).stream().map(i -> NEW_EDEN.system(i).name()).toList();
+    }
+
+    @Test
+    void theWayThroughTheraCostsTwoJumps() {
+        Wormhole jita = WormholeFixture.fromThera(JITA, "A", "B");
+
+        assertEquals(List.of("Jita", "Amarr"), toAmarr(Preference.SHORTER, jita,
+                WormholeFixture.fromThera(AMARR, "C", "D")));
+        assertEquals(List.of("Jita", "Perimeter", "Ahbazon", "Amarr"), toAmarr(Preference.SHORTER, jita,
+                WormholeFixture.fromThera(StarMapFixture.ASHAB, "C", "D")));
+    }
+
+    @Test
+    void theSaferRouteAcceptsTheHubsYouChoseButNoOtherSystemWithLowSecurity() {
+        assertEquals(List.of("Jita", "Amarr"), toAmarr(Preference.SAFER, WormholeFixture.fromThera(JITA, "A", "B"),
+                WormholeFixture.fromThera(AMARR, "C", "D")));
+        assertEquals(List.of("Jita", "1DQ1-A", "Amarr"), toAmarr(Preference.SAFER,
+                WormholeFixture.fromTurnur(HOME_IN_DELVE, JITA), WormholeFixture.fromTurnur(HOME_IN_DELVE, AMARR)));
+        assertEquals(List.of("Jita", "Niyabainen", "Urlen", "Ashab", "Amarr"), toAmarr(Preference.SAFER,
+                WormholeFixture.fromThera(JITA, "A", "B"), WormholeFixture.fromThera(AHBAZON, "C", "D")));
     }
 
     @Test

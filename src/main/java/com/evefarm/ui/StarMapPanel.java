@@ -5,6 +5,7 @@ import com.evefarm.db.dao.AgentDao;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.AgentRow;
 import com.evefarm.model.EveCharacter;
+import com.evefarm.model.Shortcuts;
 import com.evefarm.model.StarMap;
 import com.evefarm.model.StarSystem;
 import com.evefarm.service.AgentImportService;
@@ -23,6 +24,7 @@ import com.evefarm.service.StarMapLiveService;
 import com.evefarm.service.StarMapLiveService.Live;
 import com.evefarm.service.StarMapService;
 import com.evefarm.service.StarMapService.MyData;
+import com.evefarm.service.WormholeService;
 import com.evefarm.ui.StarMapFacts.Fact;
 import com.evefarm.ui.StarMapHistory.Place;
 import com.evefarm.util.Browser;
@@ -53,6 +55,7 @@ import java.awt.datatransfer.StringSelection;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
@@ -77,6 +80,7 @@ public final class StarMapPanel extends TabPanel {
 
     private final StarMapService mapService;
     private final StarMapLiveService liveService;
+    private final WormholeService wormholeService;
     private final CharacterLocationService locationService;
     private final ItemIconService icons;
     private final AgentDao agentDao;
@@ -88,6 +92,7 @@ public final class StarMapPanel extends TabPanel {
     private final JTextField searchField = new JTextField(20);
     private final JComboBox<StarMapLayer> layerCombo = new JComboBox<>(StarMapLayer.values());
     private final JCheckBox charactersCheck = new JCheckBox("My characters");
+    private final JCheckBox wormholesCheck = new JCheckBox("Thera and Turnur");
     private final JButton avoidButton = new JButton("Avoid", FontAwesome.icon("ban", FontAwesome::neutral, 14));
     private final StarMapAvoidedPane avoidedPane = new StarMapAvoidedPane(new AvoidActions());
     private final Popover avoidMenu = new Popover(avoidButton, avoidedPane);
@@ -107,6 +112,7 @@ public final class StarMapPanel extends TabPanel {
     private final StarMapJumps jumps;
 
     private final AtomicInteger liveGeneration = new AtomicInteger();
+    private final AtomicInteger wormholesGeneration = new AtomicInteger();
     private final AtomicInteger mineGeneration = new AtomicInteger();
     private final AtomicInteger pilotsGeneration = new AtomicInteger();
     private final AtomicInteger agentGeneration = new AtomicInteger();
@@ -116,6 +122,8 @@ public final class StarMapPanel extends TabPanel {
     private final StarMapColors colors = StarMapColors.ofTheme();
     private StarMap map = NOTHING;
     private Live live = Live.NONE;
+    private WormholeService.Found wormholes = WormholeService.Found.NOTHING;
+    private Shortcuts shortcuts = Shortcuts.NONE;
     private MyData mine = MyData.NONE;
     private List<Located> located = List.of();
     private Located followed;
@@ -130,19 +138,20 @@ public final class StarMapPanel extends TabPanel {
     private boolean jumping;
 
     public StarMapPanel(AppContext appContext, LongConsumer showInAgents) {
-        this(appContext.starMapService, appContext.starMapLiveService, appContext.characterLocationService,
-                appContext.agentDao, appContext.agentImportService, appContext.jumpService,
-                appContext.autopilotService, appContext.characterService, appContext.itemIconService,
-                appContext.settingsDao, showInAgents);
+        this(appContext.starMapService, appContext.starMapLiveService, appContext.wormholeService,
+                appContext.characterLocationService, appContext.agentDao, appContext.agentImportService,
+                appContext.jumpService, appContext.autopilotService, appContext.characterService,
+                appContext.itemIconService, appContext.settingsDao, showInAgents);
     }
 
-    StarMapPanel(StarMapService mapService, StarMapLiveService liveService,
+    StarMapPanel(StarMapService mapService, StarMapLiveService liveService, WormholeService wormholeService,
                  CharacterLocationService locationService, AgentDao agentDao, AgentImportService agentImportService,
                  JumpService jumpService, AutopilotService autopilotService, CharacterService characterService,
                  ItemIconService icons, SettingsDao settingsDao, LongConsumer showInAgents) {
         super(new BorderLayout());
         this.mapService = mapService;
         this.liveService = liveService;
+        this.wormholeService = wormholeService;
         this.locationService = locationService;
         this.icons = icons;
         this.agentDao = agentDao;
@@ -172,6 +181,8 @@ public final class StarMapPanel extends TabPanel {
         layerCombo.setMaximumRowCount(StarMapLayer.values().length);
         charactersCheck.setToolTipText("Show where your characters are. Isolated Tech asks EVE once a minute, only "
                 + "while the map or its overlay is open.");
+        wormholesCheck.setToolTipText("Show the wormholes of Thera and Turnur on the map. While the map or "
+                + "its overlay is open, they are read from eve-scout.com every 5 minutes.");
         avoidButton.setToolTipText("See and change the systems your routes avoid");
         avoidButton.setFocusable(false);
         rangeButton.putClientProperty("JButton.buttonType", "roundRect");
@@ -183,6 +194,7 @@ public final class StarMapPanel extends TabPanel {
         toolbar.add(searchField);
         toolbar.add(WrapFlowLayout.group(new JLabel("Show:"), layerCombo));
         toolbar.add(charactersCheck);
+        toolbar.add(wormholesCheck);
         toolbar.add(follower.chooser());
         toolbar.add(overlay.control());
         toolbar.add(avoidButton);
@@ -225,8 +237,18 @@ public final class StarMapPanel extends TabPanel {
         settingsDao.getEnum(SettingsDao.STAR_MAP_LAYER, StarMapLayer.class).ifPresent(layerCombo::setSelectedItem);
         settingsDao.getEnum(SettingsDao.STAR_MAP_ROUTE, Preference.class).ifPresent(route::prefer);
         charactersCheck.setSelected("true".equals(settingsDao.getOrDefault(SettingsDao.STAR_MAP_CHARACTERS, "false")));
-        Arrays.stream(settingsDao.getOrDefault(SettingsDao.STAR_MAP_AVOIDED, "").split(","))
-                .filter(id -> id.matches("\\d{1,18}")).map(Long::valueOf).forEach(route::avoid);
+        wormholesCheck.setSelected("true".equals(settingsDao.getOrDefault(SettingsDao.STAR_MAP_WORMHOLES, "false")));
+        savedIds(SettingsDao.STAR_MAP_AVOIDED).forEach(route::avoid);
+        savedIds(SettingsDao.STAR_MAP_ROUTE_HUBS).forEach(hub -> route.use(hub, true));
+    }
+
+    private Stream<Long> savedIds(String key) {
+        return Arrays.stream(settingsDao.getOrDefault(key, "").split(",")).filter(id -> id.matches("\\d{1,18}"))
+                .map(Long::valueOf);
+    }
+
+    private void saveIds(String key, Set<Long> ids) {
+        settingsDao.set(key, ids.stream().map(String::valueOf).collect(Collectors.joining(",")));
     }
 
     private void listen() {
@@ -241,6 +263,13 @@ public final class StarMapPanel extends TabPanel {
         charactersCheck.addActionListener(e -> {
             settingsDao.set(SettingsDao.STAR_MAP_CHARACTERS, String.valueOf(charactersCheck.isSelected()));
             loadPilots();
+        });
+        wormholesCheck.addActionListener(e -> {
+            settingsDao.set(SettingsDao.STAR_MAP_WORMHOLES, String.valueOf(wormholesCheck.isSelected()));
+            showRoute();
+            showSystem();
+            loadWormholes(() -> {
+            });
         });
         avoidButton.addActionListener(e -> {
             avoidMenu.toggle();
@@ -386,6 +415,7 @@ public final class StarMapPanel extends TabPanel {
         pilots = Map.of();
         followed = null;
         map = newMap;
+        shortcuts = Shortcuts.of(map, wormholes.open());
         plan();
         showLayer();
         showRoute();
@@ -451,7 +481,37 @@ public final class StarMapPanel extends TabPanel {
                 showStatus();
             }, "what happens in New Eden");
         }
+        loadWormholes(() -> {
+        });
         loadPilots();
+    }
+
+    private void loadWormholes(Runnable next) {
+        if (wormholesCheck.isSelected() || !route.hubs().isEmpty()) {
+            BackgroundLoader.load(wormholesGeneration, wormholeService::read, found -> {
+                useWormholes(found);
+                next.run();
+            }, "the wormholes of Thera and Turnur");
+        } else {
+            wormholesGeneration.incrementAndGet();
+            useWormholes(WormholeService.Found.NOTHING);
+            next.run();
+        }
+    }
+
+    private void useWormholes(WormholeService.Found found) {
+        boolean changed = !found.open().equals(wormholes.open());
+        wormholes = found;
+        if (changed) {
+            shortcuts = Shortcuts.of(map, wormholes.open());
+            planRoute();
+            showSystem();
+        }
+        showStatus();
+    }
+
+    private Shortcuts knownShortcuts() {
+        return wormholesCheck.isSelected() ? shortcuts : route.shortcuts();
     }
 
     private void loadMyData() {
@@ -545,6 +605,9 @@ public final class StarMapPanel extends TabPanel {
         } else {
             parts.add("Kills and jumps of the hour until " + DateUtil.formatEveHour(live.countedAt()) + " EVE");
         }
+        if (wormholes.failed()) {
+            parts.add("Couldn't read the wormholes from EvE-Scout - trying again in a minute");
+        }
         if (!notAllowed.isEmpty()) {
             parts.add("To see " + String.join(", ", notAllowed) + " here, log in again from File > Characters");
         }
@@ -567,7 +630,7 @@ public final class StarMapPanel extends TabPanel {
         layerLabel.setText(look.rankingTitle());
         ranking.show(look.ranking());
         showSystem();
-        routePane.showSteps(map, route.systems(), live, colors);
+        routePane.showSteps(map, route, live, colors);
         if (isJumpTabOpen()) {
             jumpPane.show(live, colors);
         }
@@ -575,7 +638,8 @@ public final class StarMapPanel extends TabPanel {
     }
 
     private List<Fact> facts(int system) {
-        return StarMapFacts.of(map, system, live, mine, pilotsIn(system));
+        return Stream.concat(StarMapFacts.of(map, system, live, mine, pilotsIn(system)).stream(),
+                StarMapFacts.wormholes(map, system, knownShortcuts(), Instant.now()).stream()).toList();
     }
 
     private List<String> pilotsIn(int system) {
@@ -676,7 +740,7 @@ public final class StarMapPanel extends TabPanel {
         }
         systemPane.show(map, selected, colors, selected < 0 ? List.of() : facts(selected),
                 selected >= 0 && route.avoided().contains(map.system(selected).id()),
-                inRange == null ? 0 : inRange.cardinality());
+                inRange == null ? 0 : inRange.cardinality(), knownShortcuts());
         if (selected < 0) {
             stations.show("", List.of(), Map.of());
         } else {
@@ -686,7 +750,7 @@ public final class StarMapPanel extends TabPanel {
     }
 
     private void plan() {
-        route.plan(map);
+        route.plan(map, wormholes.open());
         jumps.surroundings(map, Set.copyOf(avoided()), live.incursions().stream()
                 .flatMap(incursion -> incursion.systemIds().stream()).map(map::indexOf).filter(i -> i >= 0)
                 .collect(Collectors.toSet()));
@@ -707,6 +771,7 @@ public final class StarMapPanel extends TabPanel {
         Way way = jumpsShown ? jumps.way() : Way.NONE;
         view.showRoute(jumpsShown ? way.gates() : route.systems(), way.stops(),
                 jumpsShown ? jumps.places() : List.of(), Set.copyOf(avoided));
+        view.showShortcuts(wormholesCheck.isSelected() ? shortcuts : Shortcuts.NONE);
         view.offer(isJumpTabOpen() ? jumps.others() : List.of());
         routePane.show(map, route, live, colors);
         jumpPane.show(live, colors);
@@ -723,11 +788,15 @@ public final class StarMapPanel extends TabPanel {
         change.run();
         goals.planned(route.to() == null ? null : route.to().id());
         planRoute();
+        flyToRoute();
+        tabs.setSelectedComponent(routePane);
+    }
+
+    private void flyToRoute() {
         if (!route.systems().isEmpty()) {
             view.flyTo(route.systems().stream().mapToInt(Integer::intValue).toArray());
             arrival = view.destination();
         }
-        tabs.setSelectedComponent(routePane);
     }
 
     private void newJumps(Runnable change) {
@@ -770,8 +839,7 @@ public final class StarMapPanel extends TabPanel {
     }
 
     private void avoidedChanged() {
-        settingsDao.set(SettingsDao.STAR_MAP_AVOIDED, route.avoided().stream().map(String::valueOf)
-                .collect(Collectors.joining(",")));
+        saveIds(SettingsDao.STAR_MAP_AVOIDED, route.avoided());
         planRoute();
         showSystem();
     }
@@ -832,10 +900,15 @@ public final class StarMapPanel extends TabPanel {
             List<Integer> way = new ArrayList<>(List.of(from));
             for (long goal : goals.of(follower.followed().characterId())) {
                 List<Integer> leg = RoutePlanner.route(map, map.system(way.getLast()).id(), goal,
-                        route.preference(), route.avoided());
+                        route.preference(), route.avoided(), route.shortcuts());
                 way.addAll(leg.subList(Math.min(1, leg.size()), leg.size()));
             }
             return way.size() > 1 ? way : List.of();
+        }
+
+        @Override
+        public Shortcuts shortcuts() {
+            return route.shortcuts();
         }
 
         @Override
@@ -1128,6 +1201,20 @@ public final class StarMapPanel extends TabPanel {
         public void preferred(Preference preference) {
             settingsDao.set(SettingsDao.STAR_MAP_ROUTE, preference.name());
             changeRoute(() -> route.prefer(preference));
+        }
+
+        @Override
+        public void use(long hub, boolean used) {
+            List<Integer> before = route.systems();
+            route.use(hub, used);
+            saveIds(SettingsDao.STAR_MAP_ROUTE_HUBS, route.hubs());
+            planRoute();
+            showSystem();
+            loadWormholes(() -> {
+                if (!before.equals(route.systems()) && tabs.getSelectedComponent() == routePane) {
+                    flyToRoute();
+                }
+            });
         }
 
         @Override

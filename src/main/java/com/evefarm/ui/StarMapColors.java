@@ -1,6 +1,7 @@
 package com.evefarm.ui;
 
 import com.evefarm.model.SolarSystem;
+import com.evefarm.model.Wormhole;
 import com.formdev.flatlaf.FlatLaf;
 
 import java.awt.Color;
@@ -47,6 +48,10 @@ record StarMapColors(boolean dark, Color background, Color foreground, Color mut
 
     Color hue(int slot) {
         return (dark ? DARK_HUES : LIGHT_HUES)[slot];
+    }
+
+    Color wormhole(long hub) {
+        return hue(hub == Wormhole.THERA ? VIOLET : ORANGE);
     }
 
     Color security(double security) {

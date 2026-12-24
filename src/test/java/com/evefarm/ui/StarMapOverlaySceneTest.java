@@ -1,6 +1,9 @@
 package com.evefarm.ui;
 
+import com.evefarm.model.Shortcuts;
+import com.evefarm.model.WormholeFixture;
 import com.evefarm.service.StarMapLiveService.Live;
+import com.evefarm.service.StarMapService.MyData;
 import com.evefarm.ui.StarMapOverlayScene.Crew;
 import com.evefarm.ui.StarMapOverlaySettings.Amount;
 import com.evefarm.ui.StarMapOverlaySettings.Part;
@@ -179,5 +182,26 @@ class StarMapOverlaySceneTest {
         assertEquals(before.places().get(at(JITA)).distance(before.places().get(at(AHBAZON))),
                 start.places().get(at(JITA)).distance(start.places().get(at(AHBAZON))), 0.001);
         after.places().forEach((system, place) -> assertEquals(0, place.distance(end.places().get(system)), 0.001));
+    }
+
+    private static String wayLine(Shortcuts shortcuts, long... way) {
+        StarMapLook look = StarMapLook.of(StarMapLayer.SECURITY, MAP, Live.NONE, MyData.NONE,
+                StarMapOverlayScene.COLORS);
+        List<Integer> systems = StarMapOverlayFixture.way(way);
+        return texts(StarMapOverlayScene.of(new StarMapCloseUp(MAP), look, systems.getFirst(), systems, shortcuts,
+                Set.of(), Crew.NOBODY, Live.NONE, StarMapOverlayFixture.settings())).getLast();
+    }
+
+    @Test
+    void theWayNamesTheWormholeToWarpToAndCountsThera() {
+        Shortcuts thera = Shortcuts.of(MAP, List.of(WormholeFixture.fromThera(PERIMETER, "THE-001", "PER-001"),
+                WormholeFixture.fromThera(HOME_IN_DELVE, "THE-002", "DEL-001")));
+
+        assertEquals("3 jumps to 1DQ1-A  ·  next Perimeter", wayLine(thera, JITA, PERIMETER, HOME_IN_DELVE));
+        assertEquals("2 jumps to 1DQ1-A  ·  next wormhole PER-001 to Thera",
+                wayLine(thera, PERIMETER, HOME_IN_DELVE));
+        assertEquals("1 jump to 1DQ1-A  ·  next wormhole TUR-001 to 1DQ1-A",
+                wayLine(Shortcuts.of(MAP, List.of(WormholeFixture.fromTurnur(JITA, HOME_IN_DELVE))), JITA,
+                        HOME_IN_DELVE));
     }
 }

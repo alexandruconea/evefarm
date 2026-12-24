@@ -57,6 +57,7 @@ Isolated Tech has no telemetry and sends nothing to its developer. It only conne
 - EVE's official login and API (`login.eveonline.com`, `esi.evetech.net`), for the characters you add and for what EVE shows to everyone, such as prices and who holds each system;
 - Fuzzwork (`www.fuzzwork.co.uk`, `market.fuzzwork.co.uk`), for market prices and EVE's static data;
 - Adam4EVE (`static.adam4eve.eu`), only when EVE doesn't say where one of your places is, for its public list of player structures. The whole list is downloaded, so Adam4EVE doesn't learn which places are yours;
+- EvE-Scout (`api.eve-scout.com`), only while **Thera and Turnur** is ticked in the **Map** tab, or **Thera** or **Turnur** for its routes, for the list of their wormholes. EvE-Scout doesn't learn where you are or where you are going;
 - Janice (`janice.e-351.com`), only if you choose it as your price provider;
 - `images.evetech.net`, for the pictures of the items, stations, characters, agents, corporations, alliances and factions you see in the app;
 - GitHub (`api.github.com`, `github.com`), to check for and download updates. You can turn the automatic check off in **Options → Settings...**.

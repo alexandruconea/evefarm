@@ -1,5 +1,6 @@
 package com.evefarm.ui;
 
+import com.evefarm.model.Shortcuts;
 import com.evefarm.model.StarMap;
 import com.evefarm.model.StarSystem;
 import com.evefarm.model.SystemKills;
@@ -67,7 +68,8 @@ record StarMapOverlayScene(StarMapCloseUp closeUp, StarMapLook look, int here, M
     }
 
     static StarMapOverlayScene of(StarMapCloseUp closeUp, StarMapLook look, int here, List<Integer> way,
-                                  Set<Integer> avoided, Crew crew, Live live, StarMapOverlaySettings settings) {
+                                  Shortcuts shortcuts, Set<Integer> avoided, Crew crew, Live live,
+                                  StarMapOverlaySettings settings) {
         StarMap map = closeUp.map();
         Map<Integer, Integer> jumps = around(map, here, settings.get(Amount.JUMPS));
         List<Integer> shownWay = settings.shows(Part.WAY) ? List.copyOf(way) : List.of();
@@ -83,7 +85,7 @@ record StarMapOverlayScene(StarMapCloseUp closeUp, StarMapLook look, int here, M
                 closeUp.places(here, jumps.keySet(), shownWay), shownWay, lost,
                 settings.shows(Part.AVOIDED) ? avoided : Set.of(),
                 settings.shows(Part.OTHERS) ? crew : new Crew(crew.me(), Map.of()),
-                lines(map, here, way, live, settings), null);
+                lines(map, here, way, shortcuts, live, settings), null);
     }
 
     static Map<Integer, Integer> around(StarMap map, int here, int most) {
@@ -105,8 +107,8 @@ record StarMapOverlayScene(StarMapCloseUp closeUp, StarMapLook look, int here, M
         return live.kills().getOrDefault(map.system(system).id(), SystemKills.NONE).ships();
     }
 
-    private static List<Line> lines(StarMap map, int here, List<Integer> way, Live live,
-                                    StarMapOverlaySettings settings) {
+    private static List<Line> lines(StarMap map, int here, List<Integer> way, Shortcuts shortcuts,
+                                    Live live, StarMapOverlaySettings settings) {
         List<Line> lines = new ArrayList<>();
         StarSystem system = map.system(here);
         if (settings.shows(Part.SYSTEM)) {
@@ -117,9 +119,9 @@ record StarMapOverlayScene(StarMapCloseUp closeUp, StarMapLook look, int here, M
             lines.add(Line.of(system.constellation() + "  ·  " + system.region(), QUIET));
         }
         if (settings.shows(Part.WAY) && way.size() > 1) {
-            int left = way.size() - 1;
+            int left = shortcuts.jumps(way);
             lines.add(Line.of(jumps(left) + " to " + map.system(way.getLast()).name()
-                    + (left == 1 ? "" : "  ·  next " + map.system(way.get(1)).name()), ACCENT));
+                    + next(map, way, shortcuts, left), ACCENT));
         }
         if (settings.shows(Part.DANGER_AHEAD)) {
             int least = settings.get(Amount.DANGER);
@@ -131,12 +133,20 @@ record StarMapOverlayScene(StarMapCloseUp closeUp, StarMapLook look, int here, M
                 int lost = lost(map, live, way.get(ahead));
                 if (lost >= least) {
                     lines.add(Line.of(ships(lost) + " lost in " + map.system(way.get(ahead)).name() + ", "
-                            + jumps(ahead) + " ahead", DANGER));
+                            + jumps(shortcuts.jumps(way.subList(0, ahead + 1))) + " ahead", DANGER));
                     break;
                 }
             }
         }
         return lines;
+    }
+
+    private static String next(StarMap map, List<Integer> way, Shortcuts shortcuts, int left) {
+        String next = map.system(way.get(1)).name();
+        return shortcuts.leg(way.get(0), way.get(1)).map(leg -> "  ·  next wormhole "
+                        + leg.holes().getFirst().signatureIn(map.system(way.get(0)).id()) + " to "
+                        + (leg.isThroughHub() ? leg.hub() : next))
+                .orElse(left == 1 ? "" : "  ·  next " + next);
     }
 
     static String jumps(int count) {

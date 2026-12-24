@@ -1,6 +1,7 @@
 package com.evefarm.ui;
 
 import com.evefarm.model.EveCharacter;
+import com.evefarm.model.Shortcuts;
 import com.evefarm.model.StarMap;
 import com.evefarm.service.CharacterLocationService.Located;
 import com.evefarm.service.StarMapLiveService.Live;
@@ -80,6 +81,11 @@ class StarMapOverlayTest {
     private StarMapOverlay overlay;
 
     private final class Around implements StarMapOverlay.Surroundings {
+
+        @Override
+        public Shortcuts shortcuts() {
+            return Shortcuts.NONE;
+        }
 
         private StarMap map = MAP;
         private StarMapLayer layer = StarMapLayer.SECURITY;

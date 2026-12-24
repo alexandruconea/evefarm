@@ -1,5 +1,6 @@
 package com.evefarm.ui;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -78,6 +79,33 @@ final class StarMapLegend {
         }
         g.setColor(look.colors().muted());
         g.drawString(look.legendScale().to(), x + GAP, baseline);
+    }
+
+    static Dimension ringsSize(List<StarMapLook.LegendEntry> rings, Component component) {
+        FontMetrics metrics = component.getFontMetrics(component.getFont());
+        return rings.isEmpty() ? new Dimension() : new Dimension(rings.stream()
+                .mapToInt(ring -> width(ring, metrics)).sum() - ENTRY_GAP + 2 * PADDING, metrics.getHeight() + 10);
+    }
+
+    static void paintRings(Graphics2D g, StarMapColors colors, List<StarMapLook.LegendEntry> rings,
+                           Component component, int left, int top) {
+        if (rings.isEmpty()) {
+            return;
+        }
+        Dimension size = ringsSize(rings, component);
+        FontMetrics metrics = component.getFontMetrics(component.getFont());
+        int x = left + PADDING;
+        g.setFont(component.getFont());
+        g.setColor(colors.card());
+        g.fill(Shapes.box(left, top, size.width, size.height, 10));
+        g.setStroke(new BasicStroke(2));
+        for (StarMapLook.LegendEntry ring : rings) {
+            g.setColor(ring.color());
+            g.draw(new Ellipse2D.Double(x + 1, top + (size.height - DOT) / 2.0 + 1, DOT - 2, DOT - 2));
+            g.setColor(colors.foreground());
+            g.drawString(ring.text(), x + DOT + GAP, top + 5 + metrics.getAscent());
+            x += width(ring, metrics);
+        }
     }
 
     private StarMapLegend() {

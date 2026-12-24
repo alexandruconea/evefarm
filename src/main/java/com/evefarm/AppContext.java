@@ -57,6 +57,7 @@ import com.evefarm.esi.JaniceApi;
 import com.evefarm.esi.LocationApi;
 import com.evefarm.esi.LoyaltyApi;
 import com.evefarm.esi.MarketsApi;
+import com.evefarm.esi.ScoutApi;
 import com.evefarm.esi.SkillCatalogApi;
 import com.evefarm.esi.SkillsApi;
 import com.evefarm.esi.StandingsApi;
@@ -125,6 +126,7 @@ import com.evefarm.service.TransactionService;
 import com.evefarm.service.TypeNameCacheService;
 import com.evefarm.service.ValueSummaryService;
 import com.evefarm.service.VoiceService;
+import com.evefarm.service.WormholeService;
 import com.evefarm.update.UpdateInstaller;
 import com.evefarm.update.UpdateService;
 import com.evefarm.util.AppPaths;
@@ -198,6 +200,7 @@ public final class AppContext {
     public final ItemIconService itemIconService;
     public final StarMapService starMapService;
     public final StarMapLiveService starMapLiveService;
+    public final WormholeService wormholeService;
     public final JumpService jumpService;
     public final CharacterLocationService characterLocationService;
     public final AutopilotService autopilotService;
@@ -292,6 +295,7 @@ public final class AppContext {
         this.itemIconService = new ItemIconService(AppPaths.iconCacheDir());
         this.starMapService = new StarMapService(fuzzworkApi, new StarMapDao(database), settingsDao);
         this.starMapLiveService = new StarMapLiveService(new StarMapApi(esiHttpClient), entityNameCacheService);
+        this.wormholeService = new WormholeService(new ScoutApi());
         CharacterSkillDao characterSkillDao = new CharacterSkillDao(database);
         this.jumpService = new JumpService(skillCatalogApi, new JumpShipDao(database), settingsDao, characterService,
                 characterSkillDao, priceService);

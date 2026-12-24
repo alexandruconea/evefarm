@@ -3,6 +3,7 @@ package com.evefarm.ui;
 import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.SettingsDao;
+import com.evefarm.model.Shortcuts;
 import com.evefarm.model.StarMap;
 import com.evefarm.model.StarMapFixture;
 import com.evefarm.model.SystemKills;
@@ -50,7 +51,8 @@ final class StarMapOverlayFixture {
     static StarMapOverlayScene scene(StarMap map, int here, List<Integer> way, Live live, Crew crew,
                                      Set<Integer> avoided, StarMapOverlaySettings settings) {
         StarMapLook look = StarMapLook.of(StarMapLayer.SECURITY, map, live, MyData.NONE, StarMapOverlayScene.COLORS);
-        return StarMapOverlayScene.of(new StarMapCloseUp(map), look, here, way, avoided, crew, live, settings);
+        return StarMapOverlayScene.of(new StarMapCloseUp(map), look, here, way, Shortcuts.NONE, avoided, crew, live,
+                settings);
     }
 
     static List<String> texts(StarMapOverlayScene scene) {

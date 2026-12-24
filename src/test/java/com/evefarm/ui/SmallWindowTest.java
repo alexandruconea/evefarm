@@ -140,13 +140,13 @@ class SmallWindowTest {
 
     @Test
     void map() throws Exception {
-        everythingIsInSight(SmallWindowTest::map, "My characters", "Avoid",
+        everythingIsInSight(SmallWindowTest::map, "My characters", "Thera and Turnur", "Avoid",
                 "JComboBox The security status of each system");
         everythingIsInSight(context -> {
             StarMapPanel map = map(context);
             sideTabs(map).setSelectedIndex(2);
             return map;
-        }, "Clear", "JComboBox The fewest jumps");
+        }, "Clear", "Thera", "Turnur", "JComboBox The fewest jumps");
     }
 
     private static StarMapPanel map(AppContext context) {

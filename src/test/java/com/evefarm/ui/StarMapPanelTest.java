@@ -12,6 +12,7 @@ import com.evefarm.model.JumpShip;
 import com.evefarm.model.StarMap;
 import com.evefarm.model.StarMapFixture;
 import com.evefarm.model.SystemKills;
+import com.evefarm.model.WormholeFixture;
 import com.evefarm.service.AgentImportService;
 import com.evefarm.service.AutopilotService;
 import com.evefarm.service.CharacterLocationService;
@@ -25,9 +26,12 @@ import com.evefarm.service.StarMapLiveService;
 import com.evefarm.service.StarMapLiveService.Live;
 import com.evefarm.service.StarMapService;
 import com.evefarm.service.StarMapService.MyData;
+import com.evefarm.service.WormholeService;
 import com.evefarm.ui.StarMapCamera.Spot;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
@@ -81,6 +85,7 @@ import static com.evefarm.model.StarMapFixture.AHBAZON;
 import static com.evefarm.model.StarMapFixture.AMARR;
 import static com.evefarm.model.StarMapFixture.AMARR_STATION;
 import static com.evefarm.model.StarMapFixture.ASHAB;
+import static com.evefarm.model.StarMapFixture.HOME_IN_DELVE;
 import static com.evefarm.model.StarMapFixture.JITA;
 import static com.evefarm.model.StarMapFixture.JITA_WAREHOUSE;
 import static com.evefarm.model.StarMapFixture.NIYABAINEN;
@@ -99,6 +104,7 @@ import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
@@ -114,6 +120,7 @@ class StarMapPanelTest {
 
     private final StarMapService mapService = mock(StarMapService.class);
     private final StarMapLiveService liveService = mock(StarMapLiveService.class);
+    private final WormholeService wormholeService = mock(WormholeService.class);
     private final CharacterLocationService locationService = mock(CharacterLocationService.class);
     private final ItemIconService icons = mock(ItemIconService.class);
     private final AgentImportService agentImport = mock(AgentImportService.class);
@@ -157,8 +164,9 @@ class StarMapPanelTest {
 
     private StarMapPanel page() throws Exception {
         StarMapPanel[] page = new StarMapPanel[1];
-        SwingUtilities.invokeAndWait(() -> page[0] = new StarMapPanel(mapService, liveService, locationService,
-                agents, agentImport, jumpService, autopilotService, characterService, icons, settings, agent -> {
+        SwingUtilities.invokeAndWait(() -> page[0] = new StarMapPanel(mapService, liveService, wormholeService,
+                locationService, agents, agentImport, jumpService, autopilotService, characterService, icons, settings,
+                agent -> {
                 }));
         return page[0];
     }
@@ -1027,6 +1035,154 @@ class StarMapPanelTest {
 
         assertTrue(shows(page, "Scout"));
         assertFalse(shows(page, "Trader"));
+    }
+
+    private static List<String> firstList(StarMapPanel page, Class<? extends Container> pane) {
+        ListModel<StarMapList.Entry> steps = all(all(page, pane).getFirst(), StarMapList.class).getFirst().getModel();
+        return IntStream.range(0, steps.getSize()).mapToObj(steps::getElementAt)
+                .map(step -> step.name() + "|" + step.detail() + "|" + step.value()).toList();
+    }
+
+    private static JCheckBox box(StarMapPanel page, String name) {
+        return all(page, JCheckBox.class).stream().filter(box -> box.getText().equals(name)).findFirst().orElseThrow();
+    }
+
+    private static void tick(StarMapPanel page, String name) throws Exception {
+        SwingUtilities.invokeAndWait(() -> box(page, name).doClick());
+    }
+
+    private static boolean hasRings(StarMapPanel page) {
+        int violet = StarMapColors.ofTheme().hue(StarMapColors.VIOLET).getRGB();
+        return IntStream.of(paint(page)).anyMatch(pixel -> pixel == violet);
+    }
+
+    private void openTheraBetweenJitaAndDelve() {
+        when(wormholeService.read()).thenReturn(new WormholeService.Found(List.of(
+                WormholeFixture.fromThera(JITA, "THE-001", "JIT-001"),
+                WormholeFixture.fromThera(HOME_IN_DELVE, "THE-002", "DEL-001")), false));
+    }
+
+    private static void routeToDelve(StarMapPanel page) throws Exception {
+        resize(page, 1_400);
+        SwingUtilities.invokeAndWait(() -> {
+            entry(page.menu(MAP.indexOf(JITA)), "Route From Here").doClick();
+            entry(page.menu(MAP.indexOf(HOME_IN_DELVE)), "Route To Here").doClick();
+        });
+        until(() -> shows(page, "There is no way there through stargates."));
+    }
+
+    @Test
+    void theWormholesOnTheMapLeaveTheRouteAsItIs() throws Exception {
+        openTheraBetweenJitaAndDelve();
+        StarMapPanel page = openPage();
+        routeToDelve(page);
+        until(() -> !hasRings(page));
+        verify(wormholeService, never()).read();
+
+        tick(page, "Thera and Turnur");
+        until(() -> hasRings(page));
+        assertTrue(shows(page, "There is no way there through stargates."));
+        assertEquals("true", settings.getOrDefault(SettingsDao.STAR_MAP_WORMHOLES, ""));
+        SwingUtilities.invokeAndWait(() -> find(page, "Jita"));
+        until(() -> shows(page, "JIT-001  ·  battleships  ·  "));
+        assertEquals(List.of("1DQ1-A|through Thera|-0.4"), firstList(page, StarMapSystemPane.class));
+
+        tick(page, "Thera and Turnur");
+        until(() -> !hasRings(page));
+        assertFalse(shows(page, "JIT-001"));
+        assertEquals("false", settings.getOrDefault(SettingsDao.STAR_MAP_WORMHOLES, ""));
+    }
+
+    @Test
+    void theRouteGoesThroughTheWormholesYouTickWithoutRingsOnTheMap() throws Exception {
+        openTheraBetweenJitaAndDelve();
+        StarMapPanel page = openPage();
+        routeToDelve(page);
+
+        tick(page, "Turnur");
+        until(() -> !mockingDetails(wormholeService).getInvocations().isEmpty());
+        until(() -> shows(page, "There is no way there through stargates."));
+        tick(page, "Thera");
+        until(() -> shows(page, "2 jumps via Thera") && shows(page, "No way there through stargates only"));
+        assertEquals(List.of("Jita|JIT-001  ·  battleships|0.9", "Thera|THE-002  ·  battleships|",
+                "1DQ1-A|Delve|-0.4"), firstList(page, StarMapRoutePane.class));
+        SwingUtilities.invokeAndWait(() -> assertFalse(hasRings(page)));
+        assertEquals("30002086,31000005", settings.getOrDefault(SettingsDao.STAR_MAP_ROUTE_HUBS, ""));
+
+        tick(page, "Thera and Turnur");
+        until(() -> hasRings(page));
+        tick(page, "Thera and Turnur");
+        until(() -> !hasRings(page));
+        assertTrue(shows(page, "2 jumps via Thera"));
+
+        tick(page, "Thera");
+        until(() -> shows(page, "There is no way there through stargates."));
+        assertFalse(shows(page, "through stargates only"));
+        assertEquals("30002086", settings.getOrDefault(SettingsDao.STAR_MAP_ROUTE_HUBS, ""));
+    }
+
+    @Test
+    void theOverlayGoesThroughTheWormholesYourRouteUses() throws Exception {
+        openTheraBetweenJitaAndDelve();
+        StarMapPanel page = following(pilot(2, "Scout"), JITA);
+        until(() -> isInTheMiddle(page, JITA));
+        SwingUtilities.invokeAndWait(() -> {
+            entry(page.menu(MAP.indexOf(HOME_IN_DELVE)), "Route To Here").doClick();
+            assertEquals(List.of(), wayFrom(page, JITA));
+        });
+
+        tick(page, "Thera and Turnur");
+        until(() -> hasRings(page));
+        SwingUtilities.invokeAndWait(() -> assertEquals(List.of(), wayFrom(page, JITA)));
+        tick(page, "Thera");
+        until(() -> wayFrom(page, JITA).equals(systems(JITA, HOME_IN_DELVE)));
+        assertEquals(2, page.surroundings().shortcuts().jumps(systems(JITA, HOME_IN_DELVE)));
+    }
+
+    @Test
+    void theSystemsOnARouteThroughAWormholeSayWhichSignatureToWarpTo() throws Exception {
+        openTheraBetweenJitaAndDelve();
+        settings.set(SettingsDao.STAR_MAP_ROUTE_HUBS, "31000005");
+        StarMapPanel page = openPage();
+        SwingUtilities.invokeAndWait(() -> find(page, "Jita"));
+
+        until(() -> shows(page, "JIT-001  ·  battleships  ·  "));
+        assertTrue(box(page, "Thera").isSelected());
+        assertFalse(box(page, "Turnur").isSelected() || box(page, "Thera and Turnur").isSelected());
+    }
+
+    @Test
+    void theMapFliesToTheRouteOnlyWhenTheTickChangesIt() throws Exception {
+        openTheraBetweenJitaAndDelve();
+        StarMapPanel page = openPage();
+        resize(page, 1_400);
+        SwingUtilities.invokeAndWait(() -> {
+            entry(page.menu(MAP.indexOf(JITA)), "Route From Here").doClick();
+            entry(page.menu(MAP.indexOf(AMARR)), "Route To Here").doClick();
+            all(page, StarMapView.class).getFirst().flyTo(closeUp(NIYABAINEN));
+        });
+
+        tick(page, "Thera");
+        until(() -> shows(page, "No wormhole makes this way better"));
+        SwingUtilities.invokeAndWait(() -> assertEquals(closeUp(NIYABAINEN), spot(page)));
+
+        when(wormholeService.read()).thenReturn(new WormholeService.Found(List.of(
+                WormholeFixture.fromThera(JITA, "THE-001", "JIT-001"),
+                WormholeFixture.fromThera(AMARR, "THE-002", "AMA-001")), false));
+        tick(page, "Thera");
+        tick(page, "Thera");
+        until(() -> shows(page, "2 jumps via Thera") && !closeUp(NIYABAINEN).equals(spot(page)));
+    }
+
+    @ParameterizedTest
+    @CsvSource({SettingsDao.STAR_MAP_WORMHOLES + ",true", SettingsDao.STAR_MAP_ROUTE_HUBS + ",31000005"})
+    void aFailureToReadTheWormholesIsTold(String key, String saved) throws Exception {
+        settings.set(key, saved);
+        when(wormholeService.read()).thenReturn(new WormholeService.Found(List.of(), true));
+
+        StarMapPanel page = openPage();
+
+        until(() -> shows(page, "Couldn't read the wormholes from EvE-Scout"));
     }
 
     private static List<Integer> wayFrom(StarMapPanel page, long system) {

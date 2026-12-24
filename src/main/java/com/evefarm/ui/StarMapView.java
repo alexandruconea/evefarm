@@ -1,5 +1,6 @@
 package com.evefarm.ui;
 
+import com.evefarm.model.Shortcuts;
 import com.evefarm.model.StarMap;
 import com.evefarm.model.StarSystem;
 import com.evefarm.service.JumpPlanner.Way;
@@ -91,6 +92,7 @@ final class StarMapView extends JComponent {
     private List<Way> others = List.of();
     private Way pointed = Way.NONE;
     private Set<Integer> avoided = Set.of();
+    private Shortcuts shortcuts = Shortcuts.NONE;
     private BitSet inRange;
     private Map<Integer, List<Pilot>> pilots = Map.of();
     private int selected = -1;
@@ -188,6 +190,7 @@ final class StarMapView extends JComponent {
             stops = List.of();
             offer(List.of());
             avoided = Set.of();
+            shortcuts = Shortcuts.NONE;
             inRange = null;
             pilots = Map.of();
             camera.world(map.width(), map.height());
@@ -215,6 +218,11 @@ final class StarMapView extends JComponent {
         jumps = newJumps;
         stops = newStops;
         avoided = newAvoided;
+        refresh();
+    }
+
+    void showShortcuts(Shortcuts newShortcuts) {
+        shortcuts = newShortcuts;
         refresh();
     }
 
@@ -370,6 +378,8 @@ final class StarMapView extends JComponent {
             pilots.forEach((system, here) -> paintPilots(g, system, here));
             Rectangle legend = legendArea();
             StarMapLegend.paint(g, look, this, legend.x, legend.y);
+            Rectangle rings = ringsArea();
+            StarMapLegend.paintRings(g, look.colors(), rings(), this, rings.x, rings.y);
             paintCard(g);
         } finally {
             g.dispose();
@@ -395,6 +405,17 @@ final class StarMapView extends JComponent {
         return new Rectangle(EDGE, getHeight() - size.height - EDGE, size.width, size.height);
     }
 
+    private List<StarMapLook.LegendEntry> rings() {
+        return shortcuts.hubs().entrySet().stream().map(hub -> new StarMapLook.LegendEntry(
+                look.colors().wormhole(hub.getKey()), hub.getValue())).toList();
+    }
+
+    private Rectangle ringsArea() {
+        Dimension size = StarMapLegend.ringsSize(rings(), this);
+        Rectangle legend = legendArea();
+        return new Rectangle(EDGE, legend.y - size.height - (legend.height == 0 ? 0 : 6), size.width, size.height);
+    }
+
     private void paintPicture(Graphics2D g) {
         AffineTransform transform = g.getTransform();
         double pixels = Math.max(0.1, transform.getScaleX());
@@ -410,8 +431,8 @@ final class StarMapView extends JComponent {
         if (stale) {
             camera.resize(getWidth(), getHeight());
             StarMapPainter.Scene scene = new StarMapPainter.Scene(map, look, route, jumps, stops, others, pointed,
-                    avoided, inRange, selected, hovered, pilots.keySet(),
-                    List.of(legendArea(), zoomButtons.getBounds()));
+                    avoided, shortcuts, inRange, selected, hovered, pilots.keySet(),
+                    List.of(legendArea(), ringsArea(), zoomButtons.getBounds()));
             new StarMapPainter(scene, camera, this).paint(picture, pixels);
             stale = false;
         }

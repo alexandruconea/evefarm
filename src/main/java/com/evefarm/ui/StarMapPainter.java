@@ -1,5 +1,6 @@
 package com.evefarm.ui;
 
+import com.evefarm.model.Shortcuts;
 import com.evefarm.model.StarMap;
 import com.evefarm.service.JumpPlanner.Way;
 
@@ -26,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.IntToDoubleFunction;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 final class StarMapPainter {
@@ -43,14 +45,16 @@ final class StarMapPainter {
     private static final double TERRITORY = 1.3;
     private static final double SAME_AREA = 2.2;
     private static final double EDGE = 8;
+    private static final double HOLE_RING = 3;
+    private static final double SMALLEST_HOLE_RING = 5;
     private static final double GLOWS_FROM = 0.55;
     private static final int BANDS = 8;
     private static final Set<Long> TRADE_HUBS = Set.of(30_000_142L, 30_002_187L, 30_002_659L, 30_002_510L,
             30_002_053L);
 
     record Scene(StarMap map, StarMapLook look, List<Integer> route, List<Integer> jumps, List<Integer> stops,
-                 List<Way> others, Way pointed, Set<Integer> avoided, BitSet inRange, int selected, int hovered,
-                 Set<Integer> marked, List<Rectangle> reserved) {
+                 List<Way> others, Way pointed, Set<Integer> avoided, Shortcuts shortcuts, BitSet inRange,
+                 int selected, int hovered, Set<Integer> marked, List<Rectangle> reserved) {
     }
 
     record Text(String text, Font font, Color color, Rectangle2D area, double baseline, boolean pinned) {
@@ -71,6 +75,7 @@ final class StarMapPainter {
     private final double[] xs;
     private final double[] ys;
     private final int[] visible;
+    private final Set<Integer> endsOfHoles;
     private final List<Rectangle2D> reserved = new ArrayList<>();
     private final List<Text> texts = new ArrayList<>();
 
@@ -91,6 +96,7 @@ final class StarMapPainter {
         double margin = Math.max(40, scale);
         visible = IntStream.range(0, xs.length).filter(i -> xs[i] > -margin && ys[i] > -margin
                 && xs[i] < width + margin && ys[i] < height + margin).toArray();
+        endsOfHoles = endsOfHoles(map, scene.route());
         reserved.addAll(scene.reserved());
         scene.marked().forEach(i -> reserved.add(new Rectangle2D.Double(xs[i] - StarMapView.PORTRAIT / 2.0,
                 ys[i] - radius(i) - StarMapView.PORTRAIT - PORTRAIT_GAP, StarMapView.PORTRAIT,
@@ -131,11 +137,13 @@ final class StarMapPainter {
         paintTerritories(g, systems);
         paintLinks(g, top, bottom);
         paintHoveredLinks(g);
+        paintShortcuts(g);
         paintOthers(g);
         paintRoute(g);
         paintJumps(g);
         paintRange(g, systems);
         paintSystems(g, systems);
+        paintWormholes(g);
         paintStops(g);
         paintAvoided(g);
         texts.stream().filter(text -> text.area().getMaxY() > top - 4 && text.area().getMinY() < bottom + 4)
@@ -215,18 +223,58 @@ final class StarMapPainter {
         }
     }
 
+    private void paintShortcuts(Graphics2D g) {
+        g.setStroke(dashed(1.4f));
+        IntStream.of(scene.selected(), scene.hovered()).distinct().forEach(from -> scene.shortcuts().from(from)
+                .forEach(leg -> {
+                    g.setColor(colors.wormhole(leg.hubId()));
+                    g.draw(new Line2D.Double(xs[from], ys[from], xs[leg.to()], ys[leg.to()]));
+                }));
+    }
+
+    private static BasicStroke dashed(float thick) {
+        return new BasicStroke(thick, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1, new float[] {7, 5}, 0);
+    }
+
+    private double holeRadius(int system, int ring) {
+        return Math.max(SMALLEST_HOLE_RING, radius(system) + HOLE_RING) + ring * HOLE_RING;
+    }
+
+    private void paintWormholes(Graphics2D g) {
+        g.setStroke(new BasicStroke(2));
+        for (int i : scene.shortcuts().systems()) {
+            List<Long> hubs = scene.shortcuts().hubsAt(i);
+            for (int ring = 0; ring < hubs.size(); ring++) {
+                double radius = holeRadius(i, ring);
+                g.setColor(colors.wormhole(hubs.get(ring)));
+                g.draw(new Ellipse2D.Double(xs[i] - radius, ys[i] - radius, 2 * radius, 2 * radius));
+            }
+        }
+    }
+
     private void paintRoute(Graphics2D g) {
         if (scene.route().size() < 2) {
             return;
         }
         Path2D line = new Path2D.Double();
+        Path2D holes = new Path2D.Double();
+        int last = -1;
         for (int i : scene.route()) {
-            if (line.getCurrentPoint() == null) {
+            boolean hole = last >= 0 && !map.hasGate(last, i);
+            if (hole) {
+                holes.moveTo(xs[last], ys[last]);
+                holes.lineTo(xs[i], ys[i]);
+            }
+            if (last < 0 || hole) {
                 line.moveTo(xs[i], ys[i]);
             } else {
                 line.lineTo(xs[i], ys[i]);
             }
+            last = i;
         }
+        g.setColor(colors.accent());
+        g.setStroke(dashed(3));
+        g.draw(holes);
         g.setColor(colors.faded(colors.accent(), 0.4));
         g.setStroke(new BasicStroke(8, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         g.draw(line);
@@ -451,7 +499,14 @@ final class StarMapPainter {
     private double ring(int system) {
         return system == scene.selected() ? SELECTED_RING : scene.stops().contains(system)
                 || scene.others().stream().anyMatch(way -> way.stops().contains(system)) ? STOP_RING
+                : scene.shortcuts().systems().contains(system)
+                ? holeRadius(system, scene.shortcuts().hubsAt(system).size() - 1) - radius(system)
                 : inRange(system) ? rangeGap() : 0;
+    }
+
+    private static Set<Integer> endsOfHoles(StarMap map, List<Integer> route) {
+        return IntStream.range(1, route.size()).filter(i -> !map.hasGate(route.get(i - 1), route.get(i)))
+                .flatMap(i -> IntStream.of(route.get(i - 1), route.get(i))).boxed().collect(Collectors.toSet());
     }
 
     private int priority(int system) {
@@ -461,10 +516,11 @@ final class StarMapPainter {
         List<Integer> route = scene.route();
         if (!route.isEmpty() && (route.getFirst() == system || route.getLast() == system)
                 || scene.stops().contains(system) || scene.marked().contains(system)
-                || scene.pointed().stops().contains(system)) {
+                || scene.pointed().stops().contains(system) || endsOfHoles.contains(system)) {
             return 1;
         }
-        return scale >= HUBS_FROM && TRADE_HUBS.contains(map.system(system).id()) ? 2 : 3;
+        return scale >= HUBS_FROM && (TRADE_HUBS.contains(map.system(system).id())
+                || scene.shortcuts().systems().contains(system)) ? 2 : 3;
     }
 
     private boolean place(String text, Font font, FontMetrics metrics, Color color, double centerX, double top,

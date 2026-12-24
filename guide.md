@@ -392,7 +392,7 @@ All of New Eden on one map: who holds each system, where ships are being lost, w
 - Point at a system to see what Isolated Tech knows about it and where its stargates lead. Click it, and the map zooms in on it and opens it in the **System** tab on the right. A click on an empty place closes it.
 - Right-click a system to make it your destination in the game, to plan a route or jumps from it or to it, to avoid it on routes, to copy its name, or to open it on zKillboard or Dotlan.
 
-Wormhole systems aren't on the map, because no stargate leads to them.
+Wormhole systems aren't on the map, because no stargate leads to them. **Thera and Turnur**, below, shows the shortcuts through two well-known ones.
 
 **Show:** chooses what the colors mean:
 
@@ -409,6 +409,12 @@ The line under the name of a region is its total, or who holds most of it. The *
 To make the tabs on the right wider, drag the edge between them and the map. Isolated Tech remembers how wide you leave them.
 
 **My characters** puts the portraits of your characters on the map. While it is ticked and the map or its overlay is open, Isolated Tech asks EVE once a minute where they are. It is off until you tick it.
+
+**Thera and Turnur** shows on the map the wormholes that lead out of these two systems, which players use as shortcuts through New Eden. It is off until you tick it. To plan a way through them, tick **Thera** or **Turnur** in the **Route** tab.
+
+- A ring marks every system with such a wormhole: violet for Thera, orange for Turnur, and both when it is connected to both. Click the system, or point at it, and dashed lines in the same colors show where you can get from there. The **System** tab says which signature to warp to, the largest kind of ship that fits through and about how many hours the wormhole still stays open, and lists the systems at the other end.
+- A wormhole can close early, when many ships have gone through it.
+- The wormholes come from the players of EvE-Scout. Isolated Tech reads them every 5 minutes, only while this box or one of the two in the **Route** tab is ticked and the map or its overlay is open. **Jump** doesn't use them.
 
 **Follow:** makes the map move along with one character. Choose who, and the map flies to them and shows their portrait; when they go through a stargate, jump or are moved in any other way, the map goes there too. If the system they were in is open in the **System** tab, the new one opens in its place.
 
@@ -455,12 +461,14 @@ Point at a station to read its full name, and right-click a station or an agent 
 - To go to a station, open it and click **Set Destination to This Station**, or right-click it.
 - A character added before version 1.3.0 must be added again (**File > Characters... > Add Character...**) so Isolated Tech may set its destination.
 
-**Route** finds the way between two systems through the stargates:
+**Route** finds the way between two systems through the stargates, and through the wormholes of Thera and Turnur if you want:
 
 - Type **From:** and **To:**, or click **Route From** and **Route To** on a system. **Shorter**, **Safer** and **Less secure** choose the way like the autopilot in EVE does.
 - Each step shows the security of the system or, in red, how many ships were lost there in the last hour. Click a step to fly there.
+- **Also use:** lets the way go through the wormholes of **Thera**, of **Turnur** or of both, wherever they make it better. Under the number of jumps you see how many it would take through stargates only, or that no wormhole helps. Both are off until you tick them, and the way on the overlay follows them too.
+- A part of the way through a wormhole is dashed on the map. The steps name the signature to warp to and the largest kind of ship that fits: check it before you leave, because a route doesn't know what you fly. Thera has no stargates and isn't on the map, so it only appears among the steps, and it counts as a jump. **Safer** accepts Thera and Turnur once you tick them, but still stays in high security space everywhere else it can.
 - **Avoid on Routes**, on a system or in its right-click menu, keeps it out of every route. The **Avoid** button above the map shows how many systems you avoid and opens their list: type a system to add it, click one to fly there, click its **×** to allow it again, or **Avoid Nothing** to allow them all.
-- **Set in Game** sends the route to the autopilot in EVE system by system, for the character you pick, so it flies exactly the way you see here.
+- **Set in Game** sends the route to the autopilot in EVE system by system, for the character you pick, so it flies exactly the way you see here. It doesn't fly through wormholes: go through them yourself.
 - A route can start or end in Zarzakh but never goes through it, because EVE doesn't let you leave through another stargate right after you arrive.
 
 **Jump** plans the way of a ship with a jump drive, from one cynosural field to the next:
@@ -764,6 +772,7 @@ Isolated Tech has no telemetry and sends nothing to its developer. It only conne
 - EVE's official login and API, for the characters you add and for what EVE shows to everyone, such as prices and who holds each system;
 - Fuzzwork, for market prices and EVE's static data (items, NPCs, agents, the map);
 - Adam4EVE, only when EVE doesn't say where one of your places is, for its public list of player structures. The whole list is downloaded, so Adam4EVE doesn't learn which places are yours;
+- EvE-Scout, only while **Thera and Turnur** is ticked in the **Map** tab, or **Thera** or **Turnur** for its routes, for the list of their wormholes. EvE-Scout doesn't learn where you are or where you are going;
 - Janice, only if you choose it as your price provider;
 - EVE's image server, for the pictures of the items, stations, characters, agents, corporations, alliances and factions you see in the app;
 - GitHub, to check for and download updates;
