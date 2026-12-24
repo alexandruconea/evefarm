@@ -13,6 +13,7 @@ import com.evefarm.service.JumpPlanner.Wish;
 import com.evefarm.ui.StarMapFacts.Fact;
 
 import java.util.BitSet;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -33,6 +34,8 @@ final class StarMapJumps {
     private JumpDrive drive;
     private Stops stops = Stops.PREFER_STATIONS;
     private int fatigue;
+    private List<Way> ways = List.of();
+    private List<StarSystem> picked = List.of();
     private Way way = Way.NONE;
     private JumpTrip trip = JumpTrip.NONE;
     private int opened = NOTHING;
@@ -48,6 +51,7 @@ final class StarMapJumps {
             to = known(to);
             entry = known(entry);
             through = through.stream().map(this::known).filter(Objects::nonNull).toList();
+            picked = picked.stream().map(this::known).filter(Objects::nonNull).toList();
         }
         avoided = newAvoided;
         incursions = newIncursions;
@@ -80,6 +84,7 @@ final class StarMapJumps {
         from = start;
         entry = null;
         through = through.reversed();
+        picked = picked.reversed();
         plan();
     }
 
@@ -93,13 +98,25 @@ final class StarMapJumps {
     private void forgetStops() {
         entry = null;
         through = List.of();
+        picked = List.of();
         open(NOTHING);
+    }
+
+    void take(Way other) {
+        picked = other.equals(ways.getFirst()) ? List.of() : between(other);
+        follow(other);
+    }
+
+    List<StarSystem> between(Way other) {
+        return systems(other.stops().size() > 1 ? other.stops() : other.gates()).stream()
+                .filter(system -> !system.equals(from) && !system.equals(to)).toList();
     }
 
     void goThrough(StarSystem system) {
         if (canGoThrough(system)) {
             through = systems(JumpPlanner.throughAlso(map, wish(), map.indexOf(system.id())));
             plan();
+            picked = picked.isEmpty() ? picked : between(way);
         }
     }
 
@@ -119,9 +136,14 @@ final class StarMapJumps {
     }
 
     void leaveOut(StarSystem system) {
-        through = through.stream().filter(stop -> !stop.equals(system)).toList();
+        through = without(system, through);
+        picked = without(system, picked);
         entry = system.equals(entry) ? null : entry;
         plan();
+    }
+
+    private static List<StarSystem> without(StarSystem system, List<StarSystem> stops) {
+        return stops.stream().filter(stop -> !stop.equals(system)).toList();
     }
 
     void toggle(int stop) {
@@ -156,6 +178,8 @@ final class StarMapJumps {
         through = IntStream.range(1, planned.size())
                 .filter(i -> i == opened ? !isEntry : before.contains(map.system(planned.get(i))))
                 .mapToObj(i -> map.system(i == opened ? system : planned.get(i))).toList();
+        picked = picked.isEmpty() ? picked : between(way).stream()
+                .map(stop -> stop.equals(openedSystem) ? map.system(system) : stop).toList();
         entry = isEntry ? map.system(system) : entry;
         plan();
         open(way.stops().indexOf(system));
@@ -197,23 +221,41 @@ final class StarMapJumps {
     int[] focus() {
         BitSet inRange = inRange();
         IntStream places = inRange != null ? IntStream.concat(IntStream.of(map.indexOf(from.id())), inRange.stream())
-                : opened == NOTHING ? Stream.of(way.stops(), way.gates()).flatMap(List::stream)
-                .mapToInt(Integer::intValue).distinct()
+                : opened == NOTHING ? ways.stream().flatMap(each -> Stream.concat(each.stops().stream(),
+                each.gates().stream())).mapToInt(Integer::intValue).distinct()
                 : IntStream.rangeClosed(Math.max(0, opened - 1), Math.min(way.stops().size() - 1, opened + 1))
                 .map(way.stops()::get);
         return places.toArray();
     }
 
     private void plan() {
-        way = isComplete() && obstacle() == null ? JumpPlanner.plan(map, wish()) : Way.NONE;
-        List<Integer> planned = way.stops();
-        trip = way.isEmpty() ? JumpTrip.NONE : JumpTrip.of(drive, IntStream.range(1, planned.size())
-                .mapToObj(i -> map.system(planned.get(i - 1)).lightYearsTo(map.system(planned.get(i)))).toList(),
-                fatigue);
+        ways = !isComplete() || obstacle() != null ? List.of()
+                : JumpPlanner.ways(map, wish(), picked.stream().map(stop -> map.indexOf(stop.id())).toList());
+        follow((picked.isEmpty() ? ways.stream().findFirst()
+                : ways.stream().min(Comparator.comparingDouble(this::awayFromPicked))).orElse(Way.NONE));
+    }
+
+    private double awayFromPicked(Way other) {
+        return between(other).stream()
+                .mapToDouble(stop -> picked.stream().mapToDouble(stop::lightYearsTo).min().orElseThrow()).average()
+                .orElse(Double.POSITIVE_INFINITY);
+    }
+
+    private void follow(Way newWay) {
+        way = newWay;
+        trip = trip(way);
         if (openedSystem != null) {
+            List<Integer> planned = way.stops();
             int system = map.indexOf(openedSystem.id());
             open(opened < planned.size() && planned.get(opened) == system ? opened : planned.indexOf(system));
         }
+    }
+
+    JumpTrip trip(Way other) {
+        List<Integer> planned = other.stops();
+        return other.isEmpty() ? JumpTrip.NONE : JumpTrip.of(drive, IntStream.range(1, planned.size())
+                .mapToObj(i -> map.system(planned.get(i - 1)).lightYearsTo(map.system(planned.get(i)))).toList(),
+                fatigue);
     }
 
     private Wish wish() {
@@ -278,6 +320,14 @@ final class StarMapJumps {
 
     JumpShip ship() {
         return drive == null ? null : drive.ship();
+    }
+
+    List<Way> ways() {
+        return ways;
+    }
+
+    List<Way> others() {
+        return opened != NOTHING ? List.of() : ways.stream().filter(other -> !other.equals(way)).toList();
     }
 
     Way way() {

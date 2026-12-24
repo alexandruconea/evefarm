@@ -3,6 +3,7 @@ package com.evefarm.ui;
 import com.evefarm.model.StarMap;
 import com.evefarm.model.StarMapFixture;
 import com.evefarm.model.StarSystem;
+import com.evefarm.service.JumpPlanner.Way;
 import com.evefarm.service.StarMapLiveService.Live;
 import com.evefarm.service.StarMapService.MyData;
 import com.evefarm.ui.StarMapPainter.Scene;
@@ -21,6 +22,7 @@ import java.util.BitSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static com.evefarm.model.StarMapFixture.system;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -70,8 +72,8 @@ class StarMapPainterTest {
     private StarMapPainter painter(double scale, List<Integer> jumps, int selected, BitSet inRange) {
         camera.flyTo(0, 0, scale);
         camera.finish();
-        return new StarMapPainter(new Scene(map, look, List.of(), jumps, jumps, Set.of(), inRange, selected, -1,
-                Set.of(), List.of(LEGEND)), camera, component);
+        return new StarMapPainter(new Scene(map, look, List.of(), jumps, jumps, List.of(), Way.NONE, Set.of(),
+                inRange, selected, -1, Set.of(), List.of(LEGEND)), camera, component);
     }
 
     @ParameterizedTest
@@ -159,10 +161,13 @@ class StarMapPainterTest {
     }
 
     private static boolean isAccent(BufferedImage picture, double x, double y) {
+        return isColor(picture, x, y, StarMapColors.ofTheme().accent());
+    }
+
+    private static boolean isColor(BufferedImage picture, double x, double y, Color wanted) {
         Color color = new Color(picture.getRGB((int) Math.round(x), (int) Math.round(y)));
-        Color accent = StarMapColors.ofTheme().accent();
-        return Math.abs(color.getRed() - accent.getRed()) + Math.abs(color.getGreen() - accent.getGreen())
-                + Math.abs(color.getBlue() - accent.getBlue()) < 60;
+        return Math.abs(color.getRed() - wanted.getRed()) + Math.abs(color.getGreen() - wanted.getGreen())
+                + Math.abs(color.getBlue() - wanted.getBlue()) < 60;
     }
 
     @Test
@@ -177,8 +182,8 @@ class StarMapPainterTest {
         List<Integer> stops = List.of(0, 1);
         BufferedImage picture = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
 
-        new StarMapPainter(new Scene(two, security, List.of(), stops, stops, Set.of(), null, -1, -1, Set.of(),
-                List.of()), camera, component).paint(picture, 1);
+        new StarMapPainter(new Scene(two, security, List.of(), stops, stops, List.of(), Way.NONE, Set.of(), null,
+                -1, -1, Set.of(), List.of()), camera, component).paint(picture, 1);
 
         double from = camera.screenX(two.x(0));
         double to = camera.screenX(two.x(1));
@@ -192,6 +197,61 @@ class StarMapPainterTest {
             double ring = StarMapPainter.radius(security, 60, stop) + StarMapPainter.STOP_RING;
             assertTrue(isAccent(picture, Math.floor(x - ring), height));
         }
+    }
+
+    @Test
+    void theOtherWaysAreFaintUntilYouPointAtThem() {
+        StarMap three = new StarMap(List.of(system(1, "A", 0.4, "West", "West", 0, 0),
+                system(2, "B", -0.2, "East", "East", 3, 0), system(3, "C", -0.2, "East", "East", 0, 2)),
+                List.of(), List.of());
+        StarMapLook security = StarMapLook.of(StarMapLayer.SECURITY, three, Live.NONE, MyData.NONE,
+                StarMapColors.ofTheme());
+        camera.world(three.width(), three.height());
+        camera.flyTo(three.x(0), three.y(0), 60);
+        camera.finish();
+        Way other = new Way(List.of(0, 1), List.of(1, 2));
+        double from = camera.screenX(three.x(0));
+        double to = camera.screenX(three.x(1));
+        double height = camera.screenY(three.y(0));
+        double top = height - StarMapPainter.ARCH * (to - from) / 2;
+        double middle = (from + to) / 2;
+        double ring = to + StarMapPainter.radius(security, 60, 1) + StarMapPainter.STOP_RING;
+        Color faint = StarMapColors.ofTheme().faded(StarMapColors.ofTheme().accent(), 0.5);
+
+        BufferedImage resting = paint(three, security, other, Way.NONE);
+        assertTrue(isColor(resting, middle, top, faint) || isColor(resting, middle, top - 1, faint));
+        assertTrue(isColor(resting, Math.floor(ring), height, faint));
+        assertTrue(isColor(resting, middle, (height + camera.screenY(three.y(2))) / 2, faint));
+
+        BufferedImage pointed = paint(three, security, other, other);
+        assertTrue(isAccent(pointed, middle, top) || isAccent(pointed, middle, top - 1));
+        assertTrue(isAccent(pointed, Math.floor(ring), height));
+        for (BufferedImage picture : List.of(resting, pointed)) {
+            assertEquals(security.fill(1), new Color(picture.getRGB((int) to, (int) height)));
+        }
+    }
+
+    private BufferedImage paint(StarMap painted, StarMapLook security, Way other, Way pointed) {
+        BufferedImage picture = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
+        new StarMapPainter(new Scene(painted, security, List.of(), List.of(), List.of(), List.of(other), pointed,
+                Set.of(), null, -1, -1, Set.of(), List.of()), camera, component).paint(picture, 1);
+        return picture;
+    }
+
+    @Test
+    void theStopsOfAnotherWayAreNamedOnlyWhileYouPointAtIt() {
+        int middle = SIDE * SIDE / 2 + SIDE / 2;
+        Way other = new Way(List.of(middle, middle + 7), List.of(middle + 7));
+        camera.flyTo(0, 0, 16);
+        camera.finish();
+
+        List<List<String>> names = Stream.of(Way.NONE, other).map(pointed -> new StarMapPainter(new Scene(map, look,
+                List.of(), List.of(), List.of(), List.of(other), pointed, Set.of(), null, -1, -1, Set.of(),
+                List.of()), camera, component).texts().stream().map(Text::text)
+                .filter(name -> name.startsWith("Long")).sorted().toList()).toList();
+
+        assertEquals(List.of(List.of(), other.stops().stream().map(stop -> map.system(stop).name()).sorted()
+                .toList()), names);
     }
 
     @Test
@@ -224,8 +284,8 @@ class StarMapPainterTest {
     }
 
     private Rectangle2D nameOf(int system, List<Integer> stops, List<Rectangle> reserved) {
-        return new StarMapPainter(new Scene(map, look, List.of(), List.of(), stops, Set.of(), null, -1, -1, Set.of(),
-                reserved), camera, component).texts().stream()
+        return new StarMapPainter(new Scene(map, look, List.of(), List.of(), stops, List.of(), Way.NONE, Set.of(),
+                null, -1, -1, Set.of(), reserved), camera, component).texts().stream()
                 .filter(text -> text.text().equals(map.system(system).name())).map(Text::area).findFirst()
                 .orElse(null);
     }
@@ -241,8 +301,8 @@ class StarMapPainterTest {
                 StarMapColors.ofTheme());
         List<int[]> pictures = IntStream.of(-1, jita).mapToObj(hovered -> {
             BufferedImage picture = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
-            new StarMapPainter(new Scene(newEden, security, List.of(), List.of(), List.of(), Set.of(), null, -1,
-                    hovered, Set.of(), List.of()), camera, component).paint(picture, 1);
+            new StarMapPainter(new Scene(newEden, security, List.of(), List.of(), List.of(), List.of(), Way.NONE,
+                    Set.of(), null, -1, hovered, Set.of(), List.of()), camera, component).paint(picture, 1);
             return picture.getRGB(0, 0, WIDTH, HEIGHT, null, 0, WIDTH);
         }).toList();
 

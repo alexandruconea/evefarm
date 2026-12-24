@@ -16,6 +16,7 @@ import com.evefarm.service.AgentImportService;
 import com.evefarm.service.CharacterLocationService;
 import com.evefarm.service.CharacterLocationService.Located;
 import com.evefarm.service.ItemIconService;
+import com.evefarm.service.JumpPlanner.Way;
 import com.evefarm.service.JumpService;
 import com.evefarm.service.RoutePlanner.Preference;
 import com.evefarm.service.StarMapLiveService;
@@ -95,6 +96,7 @@ import static org.mockito.Mockito.when;
 class StarMapPanelTest {
 
     private static final StarMap MAP = StarMapFixture.newEden();
+    private static final StarMap ROADS = StarMapFixture.twoRoads();
     private static final StarMap NOTHING = new StarMap(List.of(), List.of(), List.of());
     private static final long SCOUT = 3_008_416L;
     private static final long HERMIT = 3_014_399L;
@@ -517,10 +519,14 @@ class StarMapPanelTest {
     }
 
     private static Point at(StarMapPanel page, long system) {
+        return at(page, MAP, system);
+    }
+
+    private static Point at(StarMapPanel page, StarMap map, long system) {
         StarMapCamera camera = all(page, StarMapView.class).getFirst().camera();
-        int index = MAP.indexOf(system);
-        return new Point((int) Math.round(camera.screenX(MAP.x(index))),
-                (int) Math.round(camera.screenY(MAP.y(index))));
+        int index = map.indexOf(system);
+        return new Point((int) Math.round(camera.screenX(map.x(index))),
+                (int) Math.round(camera.screenY(map.y(index))));
     }
 
     private static void clickOnTheMap(StarMapPanel page, Point at) {
@@ -984,6 +990,60 @@ class StarMapPanelTest {
             click(page, "Avoid on Routes");
             assertEquals("There is no way there in jumps of up to 10 ly around the systems you avoid.",
                     saidAboutTheJumps(page));
+        });
+    }
+
+    private StarMapPanel jumpBetweenTheRoads() throws Exception {
+        when(mapService.saved()).thenReturn(ROADS);
+        StarMapPanel page = openJumps(RHEA);
+        SwingUtilities.invokeAndWait(() -> {
+            jump(page, "start", "end");
+            assertTrue(shows(page, "2 ways"));
+            all(page, StarMapView.class).getFirst().camera().finish();
+        });
+        return page;
+    }
+
+    private static StarMapJumps jumps(StarMapPanel page) {
+        return all(page, StarMapJumpPane.class).getFirst().jumps();
+    }
+
+    @Test
+    void anotherWayIsTakenOnTheMapWhichStaysWhereItIs() throws Exception {
+        StarMapPanel page = jumpBetweenTheRoads();
+        SwingUtilities.invokeAndWait(() -> {
+            Spot before = spot(page);
+            Way other = jumps(page).others().getFirst();
+            StarMapCamera camera = all(page, StarMapView.class).getFirst().camera();
+
+            clickOnTheMap(page, StarMapViewTest.onTheFirstArc(other, ROADS, camera));
+            assertEquals(other, jumps(page).way());
+            assertEquals("Jump", openTab(page));
+            assertEquals(before, spot(page));
+
+            clickOnTheMap(page, at(page, ROADS, ROADS.system(3).id()));
+            assertEquals("North 2", ROADS.system(jumps(page).way().stops().get(2)).name());
+            assertEquals(before, spot(page));
+        });
+    }
+
+    @Test
+    void theOtherWaysAreOnTheMapOnlyWhileYouPlanJumps() throws Exception {
+        StarMapPanel page = jumpBetweenTheRoads();
+        SwingUtilities.invokeAndWait(() -> {
+            int[] all = paint(page);
+            RadioTile other = all(page, RadioTile.class).stream()
+                    .filter(row -> SwingUtilities.getAncestorOfClass(StarMapJumpWays.class, row) != null)
+                    .toList().getLast();
+            other.dispatchEvent(new MouseEvent(other, MouseEvent.MOUSE_ENTERED, 0, 0, 5, 5, 0, false));
+            assertFalse(Arrays.equals(all, paint(page)));
+            Mouse.leave(other);
+            assertArrayEquals(all, paint(page));
+
+            openTab(page, "Ranking");
+            assertFalse(Arrays.equals(all, paint(page)));
+            openTab(page, "Jump");
+            assertArrayEquals(all, paint(page));
         });
     }
 

@@ -4,6 +4,7 @@ import com.evefarm.db.Database;
 import com.evefarm.db.MigrationRunner;
 import com.evefarm.db.dao.SettingsDao;
 import com.evefarm.model.Economizers;
+import com.evefarm.model.Economizers.Kind;
 import com.evefarm.model.JumpPilot;
 import com.evefarm.model.JumpSkills;
 import com.evefarm.service.ItemIconService;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JRadioButton;
 import javax.swing.JSpinner;
 import javax.swing.SwingUtilities;
@@ -169,16 +171,96 @@ class StarMapJumpSettingsTest {
         StarMapJumpSettings settings = settings(HAULER);
         click(settings, "Options");
         assertTrue(texts(settings).containsAll(List.of("Jump Freighters", "Economizers:")));
-        assertEquals(4, levels(settings).size());
+        assertEquals(3, levels(settings).size());
+        assertEquals(2, all(settings, JComboBox.class).size());
 
         settings.shipCombo().setSelectedItem(RORQUAL);
         assertFalse(texts(settings).contains("Jump Freighters"));
         assertTrue(texts(settings).contains("Economizers:"));
-        assertEquals(3, levels(settings).size());
+        assertEquals(2, levels(settings).size());
 
+        kinds(settings).setSelectedItem(Kind.LIMITED);
+        assertEquals(3, levels(settings).size());
         settings.shipCombo().setSelectedItem(ARCHON);
         assertFalse(texts(settings).contains("Economizers:"));
         assertEquals(2, levels(settings).size());
+        assertEquals(1, all(settings, JComboBox.class).size());
+        assertTrue(texts(settings).contains("Stations if possible"));
+    }
+
+    private static JComboBox<?> kinds(StarMapJumpSettings settings) {
+        return all(settings, JComboBox.class).get(1);
+    }
+
+    private static void press(LevelPicker squares, String key) {
+        squares.getActionMap().get(key).actionPerformed(null);
+    }
+
+    @Test
+    void thereAreNoEconomizersUntilYouChooseWhichOnes() {
+        StarMapJumpSettings settings = settings(HAULER);
+        click(settings, "Options");
+        assertEquals(Kind.NONE, kinds(settings).getSelectedItem());
+        assertEquals(Economizers.NONE, settings.economizers());
+        assertTrue(texts(settings).contains("Stations if possible"));
+
+        kinds(settings).setSelectedItem(Kind.EXPERIMENTAL);
+        assertEquals(new Economizers(1, Kind.EXPERIMENTAL), settings.economizers());
+        assertTrue(texts(settings).contains("Stations if possible  ·  −7% fuel"));
+        press(levels(settings).getLast(), "RIGHT");
+        assertEquals(new Economizers(2, Kind.EXPERIMENTAL), settings.economizers());
+        assertTrue(texts(settings).contains("Stations if possible  ·  −13% fuel"));
+
+        kinds(settings).setSelectedItem(Kind.NONE);
+        assertEquals(Economizers.NONE, settings.economizers());
+        assertEquals(3, levels(settings).size());
+        assertEquals(3, changes.size());
+    }
+
+    @Test
+    void takingTheLastEconomizerOffMeansNone() {
+        StarMapJumpSettings settings = settings(HAULER);
+        click(settings, "Options");
+        kinds(settings).setSelectedItem(Kind.LIMITED);
+        press(levels(settings).getLast(), "LEFT");
+
+        assertEquals(Kind.NONE, kinds(settings).getSelectedItem());
+        assertEquals(Economizers.NONE, settings.economizers());
+        assertEquals(3, levels(settings).size());
+        assertEquals(Economizers.NONE, settings(HAULER).economizers());
+
+        kinds(settings).setSelectedItem(Kind.PROTOTYPE);
+        assertEquals(new Economizers(1, Kind.PROTOTYPE), settings.economizers());
+    }
+
+    @Test
+    void theListOfEconomizersSaysWhatEachOfThemSaves() {
+        StarMapJumpSettings settings = settings(HAULER);
+        click(settings, "Options");
+        kinds(settings).setSelectedItem(Kind.LIMITED);
+
+        assertEquals(List.of("None", "Limited  ·  −4% fuel", "Experimental  ·  −7% fuel",
+                "Prototype  ·  −10% fuel"), IntStream.range(0, 4).mapToObj(i -> shown(kinds(settings), i)).toList());
+        assertEquals("Limited", shown(kinds(settings), -1));
+        assertTrue(kinds(settings).getToolTipText().contains("Only jump freighters and the Rorqual can fit them."));
+    }
+
+    private static <T> String shown(JComboBox<T> combo, int row) {
+        T value = row < 0 ? combo.getItemAt(combo.getSelectedIndex()) : combo.getItemAt(row);
+        return ((JLabel) combo.getRenderer().getListCellRendererComponent(new JList<>(combo.getModel()), value, row,
+                false, false)).getText();
+    }
+
+    @Test
+    void theEconomizersSavedByTheFirstVersionAreStillThere() {
+        saved.set(SettingsDao.JUMP_ECONOMIZERS, "2,LIMITED");
+        assertEquals(new Economizers(2, Kind.LIMITED), settings(HAULER).economizers());
+
+        saved.set(SettingsDao.JUMP_ECONOMIZERS, "0,PROTOTYPE");
+        StarMapJumpSettings settings = settings(HAULER);
+        click(settings, "Options");
+        assertEquals(Economizers.NONE, settings.economizers());
+        assertEquals(Kind.NONE, kinds(settings).getSelectedItem());
     }
 
     @Test
@@ -186,16 +268,15 @@ class StarMapJumpSettingsTest {
         StarMapJumpSettings settings = settings(HAULER);
         click(settings, "Options");
         all(settings, JComboBox.class).getFirst().setSelectedItem(Stops.ONLY_STATIONS);
-        LevelPicker economizers = levels(settings).getLast();
-        economizers.getActionMap().get("RIGHT").actionPerformed(null);
-        economizers.getActionMap().get("RIGHT").actionPerformed(null);
+        kinds(settings).setSelectedItem(Kind.PROTOTYPE);
+        press(levels(settings).getLast(), "RIGHT");
         all(settings, JSpinner.class).getFirst().setValue(90);
 
-        assertTrue(texts(settings).contains("Only stations  ·  2 Prototype economizers  ·  1 h 30 min of fatigue"));
+        assertTrue(texts(settings).contains("Only stations  ·  −18% fuel  ·  1 h 30 min of fatigue"));
         assertEquals(90, settings.fatigue());
         StarMapJumpSettings later = settings(HAULER);
         assertEquals(Stops.ONLY_STATIONS, later.stops());
-        assertEquals(new Economizers(2, Economizers.Kind.PROTOTYPE), later.economizers());
+        assertEquals(new Economizers(2, Kind.PROTOTYPE), later.economizers());
         assertEquals(0, later.fatigue());
     }
 

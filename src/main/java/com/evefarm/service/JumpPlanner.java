@@ -20,6 +20,9 @@ public final class JumpPlanner {
     private static final int GATES_WORTH_A_JUMP = 4;
     private static final double GATE = 1_000_000;
     private static final double NO_STATION = 1_000;
+    private static final int MOST_WAYS = 3;
+    private static final double[] ELSEWHERE = {0.4, 0.25};
+    private static final double ROUNDING = 1.000001;
 
     public enum Stops {
         ANYWHERE("Any system"),
@@ -52,6 +55,10 @@ public final class JumpPlanner {
 
         public boolean endsThroughGates() {
             return gates.size() > 1;
+        }
+
+        private int gatesWorth() {
+            return (stops.size() - 1) * GATES_WORTH_A_JUMP + gates.size() - 1;
         }
     }
 
@@ -88,8 +95,8 @@ public final class JumpPlanner {
         }
     }
 
-    public static Way plan(StarMap map, Wish wish) {
-        return new JumpPlanner(map, wish).plan();
+    public static List<Way> ways(StarMap map, Wish wish, List<Integer> preferred) {
+        return new JumpPlanner(map, wish).ways(preferred);
     }
 
     public static List<Integer> throughAlso(StarMap map, Wish wish, int stop) {
@@ -122,10 +129,14 @@ public final class JumpPlanner {
     }
 
     private double lightYears(int from, int to) {
+        return Math.sqrt(squared(from, to));
+    }
+
+    private double squared(int from, int to) {
         double x = xs[from] - xs[to];
         double y = ys[from] - ys[to];
         double z = zs[from] - zs[to];
-        return Math.sqrt(x * x + y * y + z * z);
+        return x * x + y * y + z * z;
     }
 
     private int[] nowhere() {
@@ -149,9 +160,57 @@ public final class JumpPlanner {
         }
     }
 
-    private Way plan() {
+    private List<Way> ways(List<Integer> preferred) {
+        Way best = plan(wish.through());
+        if (best.isEmpty()) {
+            return List.of();
+        }
+        List<Way> ways = new ArrayList<>(List.of(best));
+        if (!preferred.isEmpty()
+                && preferred.stream().filter(wish.through()::contains).toList().equals(wish.through())) {
+            add(ways, plan(preferred.stream().filter(stop -> open[stop] || wish.through().contains(stop)).toList()));
+        }
+        for (double share : ELSEWHERE) {
+            boolean found = true;
+            while (found && ways.size() < MOST_WAYS) {
+                found = add(ways, planAwayFrom(ways, share * wish.range()));
+            }
+        }
+        ways.subList(1, ways.size()).sort(Comparator.comparingInt(Way::gatesWorth)
+                .thenComparingDouble(this::lightYears));
+        return List.copyOf(ways);
+    }
+
+    private static boolean add(List<Way> ways, Way other) {
+        return !other.isEmpty() && other.gatesWorth() <= ways.getFirst().gatesWorth() + GATES_WORTH_A_JUMP
+                && !ways.contains(other) && ways.add(other);
+    }
+
+    private Way planAwayFrom(List<Way> ways, double lightYears) {
+        boolean[] before = open.clone();
+        for (Way way : ways) {
+            way.stops().stream().skip(1).filter(stop -> stop != wish.to() && stop != wish.entry()
+                    && !wish.through().contains(stop)).forEach(stop -> closeAround(stop, lightYears));
+        }
+        Way other = plan(wish.through());
+        System.arraycopy(before, 0, open, 0, open.length);
+        return other;
+    }
+
+    private void closeAround(int stop, double lightYears) {
+        for (int system = 0; system < open.length; system++) {
+            open[system] &= lightYears(stop, system) > lightYears;
+        }
+    }
+
+    private double lightYears(Way way) {
+        return IntStream.range(1, way.stops().size())
+                .mapToDouble(i -> lightYears(way.stops().get(i - 1), way.stops().get(i))).sum();
+    }
+
+    private Way plan(List<Integer> through) {
         List<Integer> stops = new ArrayList<>(List.of(wish.from()));
-        if (jump(wish.through(), stops) == Double.POSITIVE_INFINITY) {
+        if (jump(through, stops) == Double.POSITIVE_INFINITY) {
             return Way.NONE;
         }
         List<Integer> gates = new ArrayList<>();
@@ -190,10 +249,10 @@ public final class JumpPlanner {
         Arrays.fill(costs, Double.POSITIVE_INFINITY);
         costs[stops.getLast()] = 0;
         int[] previous = nowhere();
-        List<Integer> last = List.of(stops.getLast());
+        int[] last = {stops.getLast()};
         int end = NONE;
         double best = Double.POSITIVE_INFINITY;
-        for (int jumps = 0; !last.isEmpty() && jumps * GATES_WORTH_A_JUMP * GATE < best; jumps++) {
+        for (int jumps = 0; last.length > 0 && jumps * GATES_WORTH_A_JUMP * GATE < best; jumps++) {
             if (jumps > 0) {
                 last = reachedFrom(last, target, costs, previous);
             }
@@ -215,26 +274,28 @@ public final class JumpPlanner {
         return best;
     }
 
-    private List<Integer> reachedFrom(List<Integer> last, int target, double[] costs, int[] previous) {
-        List<Integer> reached = new ArrayList<>();
-        for (int system = 0; system < costs.length; system++) {
-            if (costs[system] < Double.POSITIVE_INFINITY
-                    || !open[system] && (system != target || !takesCyno(map.system(system)))) {
+    private int[] reachedFrom(int[] last, int target, double[] costs, int[] previous) {
+        if (target != NONE && takesCyno(map.system(target)) && isReached(target, last, costs, previous)) {
+            return new int[] {target};
+        }
+        return IntStream.range(0, costs.length).filter(system -> open[system]
+                && costs[system] == Double.POSITIVE_INFINITY && isReached(system, last, costs, previous)).toArray();
+    }
+
+    private boolean isReached(int system, int[] last, double[] costs, int[] previous) {
+        double extra = stations[system] || wish.stops() == Stops.ANYWHERE ? 0 : NO_STATION;
+        double farthest = wish.range() * wish.range() * ROUNDING;
+        for (int from : last) {
+            if (squared(from, system) > farthest) {
                 continue;
             }
-            double extra = stations[system] || wish.stops() == Stops.ANYWHERE ? 0 : NO_STATION;
-            for (int from : last) {
-                double distance = lightYears(from, system);
-                if (distance <= wish.range() && costs[from] + distance + extra < costs[system]) {
-                    costs[system] = costs[from] + distance + extra;
-                    previous[system] = from;
-                }
-            }
-            if (previous[system] != NONE) {
-                reached.add(system);
+            double distance = lightYears(from, system);
+            if (distance <= wish.range() && costs[from] + distance + extra < costs[system]) {
+                costs[system] = costs[from] + distance + extra;
+                previous[system] = from;
             }
         }
-        return reached;
+        return previous[system] != NONE;
     }
 
     private List<Choice> choices(int before, int after) {

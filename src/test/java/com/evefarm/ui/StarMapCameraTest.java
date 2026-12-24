@@ -125,6 +125,23 @@ class StarMapCameraTest {
     }
 
     @Test
+    void whatIsAtTheEndsOfAnAreaStaysAwayFromTheEdges() {
+        camera.flyToArea(-40, -20, 40, 20, 52);
+        camera.finish();
+        assertEquals(56, camera.screenX(-40), 1e-9);
+        assertEquals(1_000 - 56, camera.screenX(40), 1e-9);
+
+        camera.flyToArea(-10, -60, 10, 60, 52);
+        camera.finish();
+        assertEquals(56, camera.screenY(-60), 1e-9);
+
+        camera.resize(1_000, 160);
+        camera.flyToArea(-10, -20, 10, 20, 52);
+        camera.finish();
+        assertEquals(40, camera.screenY(-20), 1e-9);
+    }
+
+    @Test
     void theMapCanNotBeDraggedOutOfSight() {
         camera.pan(100_000, -100_000);
 

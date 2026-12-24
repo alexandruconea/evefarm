@@ -11,9 +11,11 @@ import com.evefarm.service.JumpPlanner.Wish;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static com.evefarm.model.StarMapFixture.system;
 import static com.evefarm.service.JumpPlanner.NONE;
@@ -56,8 +58,12 @@ class JumpPlannerTest {
                 jammed);
     }
 
+    private static Way plan(StarMap map, Wish wish) {
+        return JumpPlanner.ways(map, wish, List.of()).stream().findFirst().orElse(Way.NONE);
+    }
+
     private static List<Integer> stops(Wish wish) {
-        return JumpPlanner.plan(MAP, wish).stops();
+        return plan(MAP, wish).stops();
     }
 
     private static List<Integer> systems(List<Choice> choices) {
@@ -113,27 +119,27 @@ class JumpPlannerTest {
 
     @Test
     void theCapitalInHighSecurityIsReachedThroughTheStargatesOfItsNearestNeighbor() {
-        Way way = JumpPlanner.plan(MAP, wish(START, CAPITAL));
+        Way way = plan(MAP, wish(START, CAPITAL));
 
         assertEquals(List.of(START, MIDDLE, END, HARBOR, GATEWAY), way.stops());
         assertEquals(List.of(GATEWAY, SUBURB, CAPITAL), way.gates());
         assertTrue(way.endsThroughGates());
-        assertFalse(JumpPlanner.plan(MAP, wish(START, END)).endsThroughGates());
+        assertFalse(plan(MAP, wish(START, END)).endsThroughGates());
     }
 
     @Test
     void aWayIntoHighSecurityThatWasChosenIsKept() {
         StarMap map = twoWaysIn(5);
-        assertEquals(List.of(0, 1), JumpPlanner.plan(map, wish(0, 3)).stops());
+        assertEquals(List.of(0, 1), plan(map, wish(0, 3)).stops());
         Wish chosen = new Wish(0, List.of(), 3, 2, 7, Stops.ANYWHERE, Set.of(), Set.of());
-        assertEquals(List.of(0, 2), JumpPlanner.plan(map, chosen).stops());
-        assertEquals(List.of(2, 4, 5, 3), JumpPlanner.plan(map, chosen).gates());
+        assertEquals(List.of(0, 2), plan(map, chosen).stops());
+        assertEquals(List.of(2, 4, 5, 3), plan(map, chosen).gates());
     }
 
     @Test
     void oneMoreJumpIsWorthItOnlyWhenItSavesMoreThanFourStargates() {
-        assertEquals(List.of(0, 1), JumpPlanner.plan(farGates(4), wish(0, 2)).stops());
-        assertEquals(List.of(0, 1, 3), JumpPlanner.plan(farGates(5), wish(0, 2)).stops());
+        assertEquals(List.of(0, 1), plan(farGates(4), wish(0, 2)).stops());
+        assertEquals(List.of(0, 1, 3), plan(farGates(5), wish(0, 2)).stops());
     }
 
     @Test
@@ -169,7 +175,7 @@ class JumpPlannerTest {
 
     @Test
     void whoIsAlreadyInHighSecurityNeedsNoJumpToGetThere() {
-        Way way = JumpPlanner.plan(MAP, wish(SUBURB, CAPITAL));
+        Way way = plan(MAP, wish(SUBURB, CAPITAL));
         assertEquals(List.of(SUBURB), way.stops());
         assertEquals(List.of(SUBURB, CAPITAL), way.gates());
         assertEquals(List.of(SUBURB, GATEWAY), stops(wish(SUBURB, GATEWAY)));
@@ -184,9 +190,9 @@ class JumpPlannerTest {
                 system(ZARZAKH, "Zarzakh", -1, "Yasna Zakh", "Yasna Zakh", 1, 1)), List.of(), List.of());
 
         assertEquals(List.of(1, 3), JumpPlanner.inRange(map, 0, 7).stream().boxed().toList());
-        assertEquals(Way.NONE, JumpPlanner.plan(map, wish(0, 5)));
-        assertEquals(Way.NONE, JumpPlanner.plan(map, wish(0, 6)));
-        assertEquals(List.of(5, 1), JumpPlanner.plan(map, wish(5, 1)).stops());
+        assertEquals(List.of(), JumpPlanner.ways(map, wish(0, 5), List.of()));
+        assertEquals(List.of(), JumpPlanner.ways(map, wish(0, 6), List.of()));
+        assertEquals(List.of(5, 1), plan(map, wish(5, 1)).stops());
     }
 
     @Test
@@ -209,12 +215,141 @@ class JumpPlannerTest {
         assertEquals(List.of(1, 2), systems(JumpPlanner.choices(twoWaysIn(5), wish(0, 3), 0, NONE)));
     }
 
+    private static StarMap middles(double... rows) {
+        return new StarMap(Stream.concat(Stream.of(system(1, "Start", -0.3, "A", "A", 0, 0),
+                system(2, "End", -0.3, "A", "A", 12, 0), system(3, "Beyond", -0.3, "A", "A", 18, 0)),
+                IntStream.range(0, rows.length).mapToObj(i -> system(4 + i, "Middle " + i, -0.3, "A", "A", 6, rows[i])))
+                .toList(), List.of(), List.of());
+    }
+
+    private static List<List<Integer>> ways(StarMap map, Wish wish, Integer... preferred) {
+        return JumpPlanner.ways(map, wish, List.of(preferred)).stream().map(Way::stops).toList();
+    }
+
+    @Test
+    void theOtherWaysStopSomewhereElseAndNotRightNextToTheFirst() {
+        assertEquals(List.of(List.of(0, 3, 1), List.of(0, 5, 1), List.of(0, 6, 1)),
+                ways(middles(0, 1, 3, -3.2), wish(0, 1)));
+        assertEquals(List.of(List.of(0, 3, 1), List.of(0, 4, 1)), ways(middles(0, 2), wish(0, 1)));
+        assertEquals(List.of(List.of(0, 3, 1)), ways(middles(0, 1.7), wish(0, 1)));
+    }
+
+    @Test
+    void noMoreThanThreeWaysAreOffered() {
+        Wish wish = new Wish(0, List.of(), 1, NONE, 10, Stops.ANYWHERE, Set.of(), Set.of());
+
+        assertEquals(List.of(List.of(0, 3, 1), List.of(0, 4, 1), List.of(0, 5, 1)),
+                ways(middles(0, 4.1, -4.2, 8, -8), wish));
+    }
+
+    @Test
+    void anotherWayNeedsAtMostOneMoreJump() {
+        List<StarSystem> direct = List.of(system(1, "Start", -0.3, "A", "A", 0, 0),
+                system(2, "End", -0.3, "A", "A", 12, 0), system(3, "Middle", -0.3, "A", "A", 6, 0));
+        List<StarSystem> oneMore = List.of(system(4, "First", -0.3, "A", "A", 4, 3),
+                system(5, "Second", -0.3, "A", "A", 8, 3));
+        List<StarSystem> twoMore = List.of(system(4, "First", -0.3, "A", "A", 0, 6),
+                system(5, "Second", -0.3, "A", "A", 6, 6), system(6, "Third", -0.3, "A", "A", 12, 6));
+
+        assertEquals(List.of(List.of(0, 2, 1), List.of(0, 3, 4, 1)), ways(mapOf(direct, oneMore), wish(0, 1)));
+        assertEquals(List.of(List.of(0, 2, 1)), ways(mapOf(direct, twoMore), wish(0, 1)));
+        assertEquals(List.of(List.of(0, 3, 4, 5, 1)),
+                ways(mapOf(direct, twoMore), without(wish(0, 1), Set.of(2), Set.of())));
+    }
+
+    private static StarMap mapOf(List<StarSystem> some, List<StarSystem> more) {
+        return new StarMap(Stream.concat(some.stream(), more.stream()).toList(), List.of(), List.of());
+    }
+
+    @Test
+    void anotherWayIntoHighSecurityNeedsAtMostFourMoreStargates() {
+        assertEquals(List.of(List.of(0, 1), List.of(0, 3)), ways(otherGates(5), wish(0, 2)));
+        assertEquals(List.of(5, 1), JumpPlanner.ways(otherGates(5), wish(0, 2), List.of()).stream()
+                .map(way -> way.gates().size() - 1).sorted(Comparator.reverseOrder()).toList());
+        assertEquals(List.of(List.of(0, 1)), ways(otherGates(6), wish(0, 2)));
+    }
+
+    private static StarMap otherGates(int count) {
+        List<StarSystem> systems = new ArrayList<>(List.of(system(1, "Start", -0.3, "A", "A", 0, 0),
+                system(2, "One Gate", 0.4, "A", "A", 6, 0), system(3, "Capital", 0.9, "A", "A", 7, 0),
+                system(4, "Far", 0.4, "A", "A", 0, 6)));
+        List<Gate> gates = new ArrayList<>(List.of(new Gate(2, 3)));
+        long before = 4;
+        for (int i = 1; i < count; i++) {
+            systems.add(system(10 + i, "High " + i, 0.7, "A", "A", i, 6));
+            gates.add(new Gate(before, 10 + i));
+            before = 10 + i;
+        }
+        gates.add(new Gate(before, 3));
+        return new StarMap(systems, gates, List.of());
+    }
+
+    @Test
+    void thereIsOnlyOneWayWhenNothingBetweenTheEndsCanChange() {
+        assertEquals(List.of(List.of(START, NEAR)), ways(MAP, wish(START, NEAR)));
+        assertEquals(List.of(List.of(SUBURB)), ways(MAP, wish(SUBURB, CAPITAL)));
+        assertEquals(List.of(List.of(0, 5, 1)), ways(middles(0, 1, 3, -3.2), through(wish(0, 1), 5)));
+    }
+
+    @Test
+    void everyWayKeepsTheStopsThatWereChosen() {
+        assertEquals(List.of(List.of(0, 3, 1, 2), List.of(0, 4, 1, 2)),
+                ways(middles(0, 3), through(wish(0, 2), 1)));
+        Wish chosen = new Wish(0, List.of(), 3, 2, 7, Stops.ANYWHERE, Set.of(), Set.of());
+        assertEquals(List.of(List.of(0, 2)), ways(twoWaysIn(6.5), chosen));
+        assertEquals(List.of(List.of(0, 1), List.of(0, 2)), ways(twoWaysIn(6.5), wish(0, 3)));
+    }
+
+    @Test
+    void theWayYouPreferredStaysAmongThemInItsPlace() {
+        assertEquals(List.of(List.of(0, 3, 1), List.of(0, 4, 1), List.of(0, 6, 1)),
+                ways(middles(0, 1, 3, -3.2), wish(0, 1), 4));
+        assertEquals(List.of(List.of(0, 3, 1), List.of(0, 5, 1), List.of(0, 6, 1)),
+                ways(middles(0, 1, 3, -3.2), wish(0, 1), 6));
+        assertEquals(List.of(List.of(0, 3, 1), List.of(0, 5, 1), List.of(0, 6, 1)),
+                ways(middles(0, 1, 3, -3.2), wish(0, 1), 3));
+    }
+
+    @Test
+    void aPreferredWayThatIsNoLongerPossibleIsRepairedOrLeftOut() {
+        StarMap map = middles(0, 1);
+        assertEquals(List.of(List.of(0, 3, 1)), ways(map, without(wish(0, 1), Set.of(4), Set.of()), 4));
+        assertEquals(List.of(List.of(0, 3, 1, 2), List.of(0, 4, 1, 2)),
+                ways(map, through(wish(0, 2), 1), 4, 1));
+        assertEquals(List.of(List.of(0, 3, 1, 2)), ways(map, through(wish(0, 2), 1), 4));
+        assertEquals(List.of(List.of(0, 3, 1)), ways(middles(0, 9), wish(0, 1), 4));
+    }
+
+    @Test
+    void theOtherWaysAreSortedByJumpsAndThenByDistance() {
+        assertEquals(List.of(List.of(0, 3, 1), List.of(0, 5, 1), List.of(0, 4, 1)),
+                ways(middles(0, -3.3, 3), wish(0, 1), 4));
+
+        List<StarSystem> shortButOneMore = List.of(system(10, "First", -0.3, "A", "A", 3.2, -0.5),
+                system(11, "Second", -0.3, "A", "A", 8.8, -0.5));
+        assertEquals(List.of(List.of(0, 3, 1), List.of(0, 4, 1), List.of(0, 5, 6, 1)),
+                ways(mapOf(middles(0, 3.5).systems(), shortButOneMore), wish(0, 1)));
+    }
+
+    @Test
+    void anotherWayMayStopNearAPlaceWhereEveryWayGoes() {
+        StarMap map = new StarMap(List.of(system(1, "Start", -0.3, "A", "A", 0, 0),
+                system(2, "Fixed", 0.4, "A", "A", 8, 0), system(3, "Middle", -0.3, "A", "A", 4, 0),
+                system(4, "Near Fixed", -0.3, "A", "A", 6.8, 1.2), system(5, "Beyond", -0.3, "A", "A", 14, 0),
+                system(6, "Capital", 0.9, "A", "A", 9, 0)), List.of(new Gate(2, 6)), List.of());
+
+        assertEquals(List.of(List.of(0, 2, 1), List.of(0, 3, 1)), ways(map, wish(0, 1)));
+        assertEquals(List.of(List.of(0, 2, 1, 4), List.of(0, 3, 1, 4)), ways(map, through(wish(0, 4), 1)));
+        assertEquals(List.of(List.of(0, 2, 1), List.of(0, 3, 1)),
+                ways(map, new Wish(0, List.of(), 5, 1, 7, Stops.ANYWHERE, Set.of(), Set.of())));
+    }
+
     @Test
     void aLongWayPastThousandsOfSystemsHasTheFewestJumps() {
         List<StarSystem> systems = IntStream.range(0, 5_000).mapToObj(i -> system(i + 1, "S" + i, -0.5, "A", "A",
                 i % 100, i / 100 * 0.9)).toList();
         StarMap map = new StarMap(systems, List.of(), List.of());
 
-        assertEquals(16, JumpPlanner.plan(map, wish(0, 4_999)).stops().size() - 1);
+        assertEquals(16, plan(map, wish(0, 4_999)).stops().size() - 1);
     }
 }

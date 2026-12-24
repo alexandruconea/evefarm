@@ -8,6 +8,7 @@ import com.evefarm.model.StarMapFixture;
 import com.evefarm.model.StarSystem;
 import com.evefarm.model.SystemKills;
 import com.evefarm.service.ItemIconService;
+import com.evefarm.service.JumpPlanner.Way;
 import com.evefarm.service.JumpService;
 import com.evefarm.service.StarMapLiveService.Live;
 import com.evefarm.ui.StarMapFacts.Fact;
@@ -50,6 +51,7 @@ import static org.mockito.Mockito.when;
 class StarMapJumpPaneTest {
 
     private static final StarMap MAP = StarMapFixture.jumpLane();
+    private static final StarMap ROADS = StarMapFixture.twoRoads();
 
     private final JumpService service = mock(JumpService.class);
     private final ItemIconService icons = mock(ItemIconService.class);
@@ -76,12 +78,12 @@ class StarMapJumpPaneTest {
 
         @Override
         public List<StarMap.Place> suggest(String text) {
-            return MAP.suggestSystems(text, 5);
+            return map().suggestSystems(text, 5);
         }
 
         @Override
         public Optional<StarSystem> find(String name) {
-            return MAP.find(name);
+            return map().find(name);
         }
 
         @Override
@@ -111,8 +113,17 @@ class StarMapJumpPaneTest {
 
         @Override
         public void choose(int system) {
-            asked.add("show " + MAP.system(system).name());
+            asked.add("show " + map().system(system).name());
         }
+
+        @Override
+        public void point(Way way) {
+            asked.add("point at " + way.stops().stream().map(stop -> map().system(stop).name()).toList());
+        }
+    }
+
+    private StarMap map() {
+        return pane.jumps().map();
     }
 
     private void refresh() {
@@ -163,11 +174,11 @@ class StarMapJumpPaneTest {
     }
 
     private List<String> stops() {
-        return pane.jumps().way().stops().stream().map(stop -> MAP.system(stop).name()).toList();
+        return pane.jumps().way().stops().stream().map(stop -> map().system(stop).name()).toList();
     }
 
-    private static int system(String name) {
-        return MAP.indexOf(MAP.find(name).orElseThrow().id());
+    private int system(String name) {
+        return map().indexOf(map().find(name).orElseThrow().id());
     }
 
     private void toggle(String stop) {
@@ -242,7 +253,7 @@ class StarMapJumpPaneTest {
         onScreen(() -> {
             pane.jumps().surroundings(new StarMap(MAP.systems().stream().filter(system -> system.id() != 6
                     && system.id() != 7 && system.id() != 10).toList(), List.of(), List.of()), Set.of(), Set.of());
-            pane.jumps().travel(pane.jumps().map().find("Capital").orElseThrow(), null);
+            pane.jumps().travel(map().find("Capital").orElseThrow(), null);
             refresh();
             assertEquals("No system is in range of Capital.", message());
         });
@@ -364,6 +375,69 @@ class StarMapJumpPaneTest {
             assertEquals(List.of("Suburb 0.6", "Capital 3 ships lost"),
                     rows(all(steps(), StarMapList.class).getFirst()));
             assertTrue(shows("1 ship lost"));
+        });
+    }
+
+    private void openTheRoads() {
+        pane.jumps().surroundings(ROADS, Set.of(), Set.of());
+        type("Start system", "start");
+        type("Destination", "end");
+    }
+
+    private void clickWay(int number) {
+        RadioTile row = (RadioTile) all(pane, StarMapJumpWays.class).getFirst().getComponent(number);
+        row.setSize(280, 40);
+        Mouse.click(row, Mouse.at(100, 10), 1);
+    }
+
+    @Test
+    void anotherWayIsChosenFromTheList() throws Exception {
+        onScreen(() -> {
+            openTheRoads();
+            assertTrue(shows("2 ways"));
+            assertTrue(shows("via North") && shows("via South, Far South"));
+            assertTrue(shows("Distance") && shows("33.89 ly"));
+            assertEquals(List.of("Start", "North 1", "North 2", "North 3", "End"), stops());
+            asked.clear();
+
+            clickWay(1);
+
+            assertEquals(List.of("Start", "South 1", "South 2", "South 3", "End"), stops());
+            assertTrue(shows("9.43 ly  ·  23,585 isotopes"));
+            assertEquals(List.of(), asked);
+            assertTrue(pane.asText().startsWith("Start > South 1 (9.43 ly) > South 2 (8.00 ly)"), pane.asText());
+        });
+        until(() -> shows("50.8M ISK") && shows("52.3M ISK"));
+    }
+
+    @Test
+    void anotherWayIsChosenOnTheMapByOneOfItsStops() throws Exception {
+        onScreen(() -> {
+            openTheRoads();
+            assertTrue(pane.clicked(system("South 2")));
+            assertEquals("South 2", stops().get(2));
+            assertEquals(-1, pane.jumps().opened());
+
+            assertTrue(pane.clicked(system("South 2")));
+            assertEquals(2, pane.jumps().opened());
+            assertFalse(pane.clicked(system("North 2")));
+            assertEquals("South 2", stops().get(2));
+
+            clickWay(0);
+            assertEquals("North 2", stops().get(2));
+            assertEquals(-1, pane.jumps().opened());
+        });
+    }
+
+    @Test
+    void theCardOfAnotherWaySaysWhatItCosts() throws Exception {
+        onScreen(() -> {
+            openTheRoads();
+            StarMapCard card = pane.card(pane.jumps().ways().getLast());
+            assertEquals("4 jumps", card.title());
+            assertEquals("via South, Far South", card.detail());
+            assertEquals(new Fact("Distance", "34.87 ly"), card.facts().getFirst());
+            assertEquals(new Fact("Fuel", "87,170 Nitrogen Isotopes"), card.facts().get(1));
         });
     }
 

@@ -91,7 +91,7 @@ final class StarMapJumpSteps extends JPanel {
         Shown before = shown;
         shown = new Shown(jumps.map(), way, jumps.trip(),
                 IntStream.range(0, stops.size()).mapToObj(stop -> stop(stop, stops.get(stop), live)).toList(),
-                way.gates().stream().map(gate -> losses(gate, live)).toList(), opened,
+                way.gates().stream().map(gate -> losses(jumps.map().system(gate), live)).toList(), opened,
                 opened < 0 ? List.of() : facts.apply(stops.get(opened)), jumps.choices());
         if (!shown.equals(before)) {
             rebuild();
@@ -110,11 +110,11 @@ final class StarMapJumpSteps extends JPanel {
                         stations(system), String.join(", ", here))
                 .filter(part -> !part.isEmpty()).collect(Collectors.joining("  ·  "));
         StarSystem place = jumps.map().system(system);
-        return new Stop(place, detail, losses(system, live), jumps.chosen().contains(place));
+        return new Stop(place, detail, losses(place, live), jumps.chosen().contains(place));
     }
 
-    private int losses(int system, Live live) {
-        return live.kills().getOrDefault(jumps.map().system(system).id(), SystemKills.NONE).ships();
+    static int losses(StarSystem system, Live live) {
+        return live.kills().getOrDefault(system.id(), SystemKills.NONE).ships();
     }
 
     private String stations(int system) {
@@ -159,7 +159,11 @@ final class StarMapJumpSteps extends JPanel {
     }
 
     private static String value(StarSystem system, int losses) {
-        return losses == 0 ? system.securityText() : losses == 1 ? "1 ship lost" : losses + " ships lost";
+        return losses == 0 ? system.securityText() : lost(losses);
+    }
+
+    static String lost(int ships) {
+        return ships == 1 ? "1 ship lost" : Text.count(ships) + " ships lost";
     }
 
     private static JComponent jumpLine(JumpTrip.Jump jump) {

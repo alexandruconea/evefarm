@@ -59,6 +59,8 @@ final class StarMapJumpPane extends JPanel {
         void avoid(int system);
 
         void choose(int system);
+
+        void point(Way way);
     }
 
     private record Fleet(List<JumpShip> ships, List<JumpPilot> pilots) {
@@ -76,6 +78,7 @@ final class StarMapJumpPane extends JPanel {
     private final StarMapList chosen;
     private final JButton copyButton = new JButton("Copy", Icons.CLIPBOARD);
     private final JLabel headline = Titles.headline(new JLabel(" "));
+    private final StarMapJumpWays ways;
     private final FactRows factRows = new FactRows();
     private final JTextArea message = new JTextArea();
     private final StarMapJumpSteps steps;
@@ -95,6 +98,7 @@ final class StarMapJumpPane extends JPanel {
         this.service = service;
         this.actions = actions;
         settings = new StarMapJumpSettings(icons, settingsDao, () -> actions.change(this::useSettings));
+        ways = new StarMapJumpWays(this::take, actions::point);
         steps = new StarMapJumpSteps(facts, pilotsIn, new StepActions());
         chosen = new StarMapList(systems -> actions.choose(systems[0]), systems -> actions.change(
                 () -> jumps.leaveOut(jumps.map().system(systems[0]))));
@@ -144,6 +148,7 @@ final class StarMapJumpPane extends JPanel {
         StarMapSystemPane.add(content, ButtonSizing.row(6, swapButton, clearButton, copyButton), GAP);
         StarMapSystemPane.add(content, settings, GAP);
         StarMapSystemPane.add(content, headline, GAP);
+        StarMapSystemPane.add(content, ways, 2);
         StarMapSystemPane.add(content, factRows, 6);
         StarMapSystemPane.add(content, message, 6);
         StarMapSystemPane.add(content, steps, GAP);
@@ -253,8 +258,9 @@ final class StarMapJumpPane extends JPanel {
                 system.name(), "", system.securityText(), jumps.map().indexOf(system.id()))).toList());
         chosen.setVisible(!jumps.chosen().isEmpty());
         copyButton.setEnabled(!way.isEmpty());
-        headline.setText(way.isEmpty() ? " " : headline(way, jumps.trip()));
+        headline.setText(way.isEmpty() ? " " : jumps.ways().size() > 1 ? jumps.ways().size() + " ways" : headline(way));
         headline.setVisible(!way.isEmpty());
+        ways.show(jumps, this::price, live);
         factRows.show(way.isEmpty() ? List.of() : facts(jumps.trip()));
         factRows.setVisible(!way.isEmpty());
         String text = message();
@@ -288,8 +294,8 @@ final class StarMapJumpPane extends JPanel {
                 : "Choose the start, or right-click it on the map.";
     }
 
-    private static String headline(Way way, JumpTrip trip) {
-        int jumps = trip.jumps().size();
+    static String headline(Way way) {
+        int jumps = way.stops().size() - 1;
         int gates = way.gates().size() - 1;
         return Stream.of(jumps == 0 ? "" : jumps == 1 ? "1 jump" : jumps + " jumps", gates == 0 ? ""
                 : StarMapJumpSteps.gates(gates)).filter(part -> !part.isEmpty()).collect(Collectors.joining(", "));
@@ -300,17 +306,27 @@ final class StarMapJumpPane extends JPanel {
             return List.of();
         }
         JumpShip.Fuel fuel = jumps.ship().fuel();
+        String price = price(trip);
         List<Fact> facts = new ArrayList<>();
         facts.add(new Fact("Distance", JumpText.distance(trip.lightYears())));
         facts.add(new Fact("Fuel", Text.count(trip.fuel()) + " " + fuel.name()));
-        Double price = prices.get(fuel.typeId());
         facts.add(new Fact("", Text.count(Math.round(trip.fuel() * fuel.volume())) + " m³"
-                + (price == null ? "" : "  ·  " + StarMapLook.isk(trip.fuel() * price))));
+                + (price.isEmpty() ? "" : "  ·  " + price)));
         if (trip.jumps().size() > 1) {
             facts.add(new Fact("Waiting", JumpText.minutes(trip.waiting()) + " between the jumps"));
         }
         facts.add(new Fact("Fatigue", JumpText.minutes(trip.fatigue()) + " at the end"));
         return facts;
+    }
+
+    private String price(JumpTrip trip) {
+        Double price = prices.get(jumps.ship().fuel().typeId());
+        return price == null ? "" : StarMapLook.isk(trip.fuel() * price);
+    }
+
+    StarMapCard card(Way way) {
+        return new StarMapCard(headline(way), "", colors.foreground(), StarMapJumpWays.through(jumps, way),
+                facts(jumps.trip(way)));
     }
 
     String asText() {
@@ -335,9 +351,15 @@ final class StarMapJumpPane extends JPanel {
                 actions.change(() -> jumps.use(system));
             }
         } else {
-            return false;
+            Optional<Way> other = jumps.others().stream().filter(way -> way.stops().contains(system)).findFirst();
+            other.ifPresent(this::take);
+            return other.isPresent();
         }
         return true;
+    }
+
+    void take(Way way) {
+        actions.change(() -> jumps.take(way));
     }
 
     private final class StepActions implements StarMapJumpSteps.Actions {

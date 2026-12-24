@@ -1,6 +1,7 @@
 package com.evefarm.ui;
 
 import com.evefarm.model.StarMap;
+import com.evefarm.service.JumpPlanner.Way;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -14,6 +15,7 @@ import java.awt.font.TextAttribute;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
+import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
@@ -24,6 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.IntToDoubleFunction;
 import java.util.stream.IntStream;
 
 final class StarMapPainter {
@@ -47,8 +50,8 @@ final class StarMapPainter {
             30_002_053L);
 
     record Scene(StarMap map, StarMapLook look, List<Integer> route, List<Integer> jumps, List<Integer> stops,
-                 Set<Integer> avoided, BitSet inRange, int selected, int hovered, Set<Integer> marked,
-                 List<Rectangle> reserved) {
+                 List<Way> others, Way pointed, Set<Integer> avoided, BitSet inRange, int selected, int hovered,
+                 Set<Integer> marked, List<Rectangle> reserved) {
     }
 
     record Text(String text, Font font, Color color, Rectangle2D area, double baseline, boolean pinned) {
@@ -129,6 +132,7 @@ final class StarMapPainter {
         paintTerritories(g, systems);
         paintLinks(g, top, bottom);
         paintHoveredLinks(g);
+        paintOthers(g);
         paintRoute(g);
         paintJumps(g);
         paintRange(g, systems);
@@ -232,23 +236,55 @@ final class StarMapPainter {
         g.draw(line);
     }
 
+    private void paintOthers(Graphics2D g) {
+        for (Way way : scene.others()) {
+            g.setColor(colorOf(way));
+            g.setStroke(new BasicStroke(2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.draw(line(way, i -> xs[i], i -> ys[i]));
+        }
+    }
+
+    private Color colorOf(Way other) {
+        return other.equals(scene.pointed()) ? colors.accent() : colors.faded(colors.accent(), 0.5);
+    }
+
+    static Path2D line(Way way, IntToDoubleFunction x, IntToDoubleFunction y) {
+        Path2D line = new Path2D.Double();
+        List<Integer> stops = way.stops();
+        for (int i = 1; i < stops.size(); i++) {
+            Point2D from = new Point2D.Double(x.applyAsDouble(stops.get(i - 1)), y.applyAsDouble(stops.get(i - 1)));
+            Point2D to = new Point2D.Double(x.applyAsDouble(stops.get(i)), y.applyAsDouble(stops.get(i)));
+            Point2D bend = bend(from, to);
+            line.moveTo(from.getX(), from.getY());
+            line.quadTo(bend.getX(), bend.getY(), to.getX(), to.getY());
+        }
+        List<Integer> gates = way.gates();
+        for (int i = 1; i < gates.size(); i++) {
+            line.moveTo(x.applyAsDouble(gates.get(i - 1)), y.applyAsDouble(gates.get(i - 1)));
+            line.lineTo(x.applyAsDouble(gates.get(i)), y.applyAsDouble(gates.get(i)));
+        }
+        return line;
+    }
+
+    private static Point2D bend(Point2D from, Point2D to) {
+        double x = to.getX() - from.getX();
+        double y = to.getY() - from.getY();
+        double side = x < 0 ? -ARCH : ARCH;
+        return new Point2D.Double(from.getX() + x / 2 + side * y, from.getY() + y / 2 - side * x);
+    }
+
     private void paintJumps(Graphics2D g) {
         List<Integer> jumps = scene.jumps();
-        Path2D arcs = new Path2D.Double();
+        Path2D arcs = line(new Way(jumps, List.of()), i -> xs[i], i -> ys[i]);
         Path2D arrows = new Path2D.Double();
         for (int i = 1; i < jumps.size(); i++) {
-            double x1 = xs[jumps.get(i - 1)];
-            double y1 = ys[jumps.get(i - 1)];
-            double x2 = xs[jumps.get(i)];
-            double y2 = ys[jumps.get(i)];
-            double side = x2 < x1 ? -ARCH : ARCH;
-            double bendX = (x1 + x2) / 2 + side * (y2 - y1);
-            double bendY = (y1 + y2) / 2 - side * (x2 - x1);
-            arcs.moveTo(x1, y1);
-            arcs.quadTo(bendX, bendY, x2, y2);
-            if (Math.hypot(x2 - x1, y2 - y1) >= ARROWS_FROM) {
-                addArrow(arrows, (x1 + 2 * bendX + x2) / 4, (y1 + 2 * bendY + y2) / 4,
-                        Math.atan2(y2 - y1, x2 - x1));
+            Point2D from = new Point2D.Double(xs[jumps.get(i - 1)], ys[jumps.get(i - 1)]);
+            Point2D to = new Point2D.Double(xs[jumps.get(i)], ys[jumps.get(i)]);
+            if (from.distance(to) >= ARROWS_FROM) {
+                Point2D bend = bend(from, to);
+                addArrow(arrows, (from.getX() + 2 * bend.getX() + to.getX()) / 4,
+                        (from.getY() + 2 * bend.getY() + to.getY()) / 4,
+                        Math.atan2(to.getY() - from.getY(), to.getX() - from.getX()));
             }
         }
         g.setColor(colors.faded(colors.accent(), 0.35));
@@ -268,16 +304,19 @@ final class StarMapPainter {
     }
 
     private void paintStops(Graphics2D g) {
+        scene.others().forEach(way -> way.stops().forEach(stop -> paintStop(g, stop, colorOf(way))));
+        scene.stops().forEach(stop -> paintStop(g, stop, colors.accent()));
+    }
+
+    private void paintStop(Graphics2D g, int system, Color color) {
+        double radius = radius(system) + STOP_RING;
+        Ellipse2D ring = new Ellipse2D.Double(xs[system] - radius, ys[system] - radius, 2 * radius, 2 * radius);
+        g.setColor(colors.background());
+        g.fill(ring);
+        paintDot(g, system, radius(system), look.fill(system));
+        g.setColor(color);
         g.setStroke(new BasicStroke(2));
-        for (int i : scene.stops()) {
-            double radius = radius(i) + STOP_RING;
-            Ellipse2D ring = new Ellipse2D.Double(xs[i] - radius, ys[i] - radius, 2 * radius, 2 * radius);
-            g.setColor(colors.background());
-            g.fill(ring);
-            paintDot(g, i, radius(i), look.fill(i));
-            g.setColor(colors.accent());
-            g.draw(ring);
-        }
+        g.draw(ring);
     }
 
     private void paintRange(Graphics2D g, int[] systems) {
@@ -411,7 +450,8 @@ final class StarMapPainter {
     }
 
     private double ring(int system) {
-        return system == scene.selected() ? SELECTED_RING : scene.stops().contains(system) ? STOP_RING
+        return system == scene.selected() ? SELECTED_RING : scene.stops().contains(system)
+                || scene.others().stream().anyMatch(way -> way.stops().contains(system)) ? STOP_RING
                 : inRange(system) ? rangeGap() : 0;
     }
 
@@ -421,7 +461,8 @@ final class StarMapPainter {
         }
         List<Integer> route = scene.route();
         if (!route.isEmpty() && (route.getFirst() == system || route.getLast() == system)
-                || scene.stops().contains(system) || scene.marked().contains(system)) {
+                || scene.stops().contains(system) || scene.marked().contains(system)
+                || scene.pointed().stops().contains(system)) {
             return 1;
         }
         return scale >= HUBS_FROM && TRADE_HUBS.contains(map.system(system).id()) ? 2 : 3;

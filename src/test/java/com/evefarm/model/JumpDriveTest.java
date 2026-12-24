@@ -51,6 +51,12 @@ class JumpDriveTest {
     }
 
     @Test
+    void noEconomizersSaveNothingWhateverTheirNumber() {
+        assertEquals(Economizers.NONE, new Economizers(2, Kind.NONE));
+        assertEquals(25_000, fuelForTenLightYears(RHEA, new Economizers(2, Kind.NONE)));
+    }
+
+    @Test
     void onlyJumpFreightersAndRorqualsTakeEconomizersAndNoMoreThanTheirLowSlots() {
         assertEquals(3, RHEA.economizerSlots());
         assertEquals(0, ARCHON.economizerSlots());

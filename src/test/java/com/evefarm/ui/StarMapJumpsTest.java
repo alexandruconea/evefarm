@@ -5,6 +5,7 @@ import com.evefarm.model.JumpDrive;
 import com.evefarm.model.JumpShip;
 import com.evefarm.model.JumpSkills;
 import com.evefarm.model.StarMap;
+import com.evefarm.model.StarMap.Gate;
 import com.evefarm.model.StarMapFixture;
 import com.evefarm.model.StarSystem;
 import com.evefarm.service.JumpPlanner.Choice;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -27,6 +29,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class StarMapJumpsTest {
 
     private static final StarMap MAP = StarMapFixture.jumpLane();
+    private static final StarMap ROADS = StarMapFixture.twoRoads();
+    private static final List<String> NORTH = List.of("North 1", "North 2", "North 3");
+    private static final List<String> SOUTH = List.of("South 1", "South 2", "South 3");
 
     private final StarMapJumps jumps = new StarMapJumps();
 
@@ -301,6 +306,166 @@ class StarMapJumpsTest {
         assertEquals(List.of("Start", "End", "Harbor"), names(jumps.places().stream()));
         fly(RHEA, 2);
         assertEquals(stops(), names(jumps.places().stream()));
+    }
+
+    private void travelOnTheRoads() {
+        jumps.surroundings(ROADS, Set.of(), Set.of());
+        fly(RHEA, 5);
+        jumps.travel(onTheRoads("Start"), onTheRoads("End"));
+    }
+
+    private static StarSystem onTheRoads(String name) {
+        return ROADS.find(name).orElseThrow();
+    }
+
+    private void avoidOnTheRoads(String... names) {
+        jumps.surroundings(ROADS, Stream.of(names).map(name -> ROADS.indexOf(onTheRoads(name).id()))
+                .collect(Collectors.toSet()), Set.of());
+    }
+
+    private void takeTheSouth() {
+        jumps.take(jumps.ways().getLast());
+        assertEquals(SOUTH, between());
+    }
+
+    private List<String> between() {
+        return jumps.between(jumps.way()).stream().map(StarSystem::name).toList();
+    }
+
+    @Test
+    void theWayYouTakeStaysUntilYouTravelElsewhere() {
+        travelOnTheRoads();
+        assertEquals(NORTH, between());
+        assertEquals(33.89, jumps.trip().lightYears(), 0.01);
+
+        takeTheSouth();
+        assertEquals(34.87, jumps.trip().lightYears(), 0.01);
+        assertEquals(NORTH, jumps.between(jumps.ways().getFirst()).stream().map(StarSystem::name).toList());
+        fly(RHEA, 5, Stops.ANYWHERE, 60);
+        assertEquals(SOUTH, between());
+        jumps.swap();
+        assertEquals(SOUTH.reversed(), between());
+
+        jumps.travel(onTheRoads("Start"), onTheRoads("End"));
+        assertEquals(NORTH, between());
+        takeTheSouth();
+        jumps.clear();
+        jumps.travel(onTheRoads("Start"), onTheRoads("End"));
+        assertEquals(NORTH, between());
+    }
+
+    @Test
+    void takingTheFirstWayFollowsTheBestOneAgain() {
+        travelOnTheRoads();
+        takeTheSouth();
+        jumps.take(jumps.ways().getFirst());
+        assertEquals(NORTH, between());
+
+        avoidOnTheRoads("North 2");
+        assertEquals(SOUTH, between());
+        jumps.take(jumps.ways().getFirst());
+        avoidOnTheRoads();
+        assertEquals(NORTH, between());
+    }
+
+    @Test
+    void theWayYouTookGoesAroundWhatYouAvoidAndComesBackWhenItCan() {
+        travelOnTheRoads();
+        takeTheSouth();
+
+        avoidOnTheRoads("South 2");
+        assertEquals(List.of("South 1", "Detour", "South 3"), between());
+        avoidOnTheRoads("South 1");
+        assertEquals(List.of("North 1", "North 2", "South 2", "South 3"), between());
+        avoidOnTheRoads("South 2", "Detour");
+        assertEquals(NORTH, between());
+        avoidOnTheRoads();
+        assertEquals(SOUTH, between());
+    }
+
+    @Test
+    void theWayYouTookStaysThoughABetterOneOpensNextToIt() {
+        travelOnTheRoads();
+        avoidOnTheRoads("South 2");
+        jumps.take(jumps.ways().getLast());
+        avoidOnTheRoads();
+        assertEquals(List.of("South 1", "Detour", "South 3"), between());
+
+        jumps.swap();
+        assertEquals(List.of("South 3", "Detour", "South 1"), between());
+        jumps.toggle(1);
+        jumps.use(ROADS.indexOf(onTheRoads("Side Road").id()));
+        assertEquals(List.of("Side Road", "Detour", "South 1"), between());
+
+        jumps.surroundings(new StarMap(ROADS.systems().stream().filter(system -> !system.name().equals("Detour"))
+                .toList(), List.of(), List.of()), Set.of(), Set.of());
+        assertEquals(List.of("Side Road", "South 2", "South 1"), between());
+    }
+
+    @Test
+    void theStopsYouChangeStayOnTheWayYouTook() {
+        travelOnTheRoads();
+        takeTheSouth();
+        jumps.toggle(2);
+        jumps.use(ROADS.indexOf(onTheRoads("Detour").id()));
+        assertEquals(List.of("South 1", "Detour", "South 3"), between());
+        assertEquals(List.of("Detour"), chosen());
+
+        jumps.leaveOut(onTheRoads("Detour"));
+        assertEquals(List.of(), chosen());
+        assertEquals(SOUTH, between());
+
+        jumps.goThrough(onTheRoads("North 2"));
+        assertEquals(NORTH, between());
+        jumps.leaveOut(onTheRoads("North 2"));
+        assertEquals(NORTH, between());
+    }
+
+    @Test
+    void theOtherWaysAreLeftOutWhileAStopIsOpened() {
+        travelOnTheRoads();
+        assertEquals(List.of(jumps.ways().getLast()), jumps.others());
+        takeTheSouth();
+        assertEquals(List.of(jumps.ways().getFirst()), jumps.others());
+
+        jumps.toggle(1);
+        assertEquals(List.of(), jumps.others());
+        assertEquals(2, jumps.ways().size());
+        jumps.toggle(1);
+        assertEquals(1, jumps.others().size());
+    }
+
+    @Test
+    void allTheWaysStayInViewWhicheverYouTake() {
+        travelOnTheRoads();
+        List<String> seen = names(IntStream.of(jumps.focus()).boxed()).stream().sorted().toList();
+
+        assertEquals(Stream.of(NORTH, SOUTH, List.of("Start", "End")).flatMap(List::stream).sorted().toList(), seen);
+        takeTheSouth();
+        assertEquals(seen, names(IntStream.of(jumps.focus()).boxed()).stream().sorted().toList());
+    }
+
+    @Test
+    void aWayWithJumpsStaysWhenStargatesAloneWouldDo() {
+        StarMap map = new StarMap(List.of(StarMapFixture.system(1, "Home", 0.9, "A", "A", 0, 0),
+                StarMapFixture.system(2, "Between", 0.9, "A", "A", 1, 0),
+                StarMapFixture.system(3, "Hub", 0.9, "A", "A", 2, 0),
+                StarMapFixture.system(4, "Above", 0.3, "A", "A", 4, 4),
+                StarMapFixture.system(5, "Below", 0.3, "A", "A", 4, -4.5)),
+                List.of(new Gate(1, 2), new Gate(2, 3), new Gate(4, 3), new Gate(5, 3)), List.of());
+        fly(RHEA, 5);
+        jumps.surroundings(map, Set.of(1), Set.of());
+        jumps.travel(map.system(0), map.system(2));
+        assertEquals(List.of("Above"), between());
+        jumps.take(jumps.ways().getLast());
+        assertEquals(List.of("Below"), between());
+
+        jumps.surroundings(map, Set.of(), Set.of());
+
+        assertEquals(List.of("Below"), between());
+        jumps.take(jumps.ways().getFirst());
+        assertEquals(List.of("Between"), between());
+        assertEquals(List.of("Home"), stops());
     }
 
     @Test

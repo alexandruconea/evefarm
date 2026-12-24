@@ -86,7 +86,7 @@ public final class StarMapPanel extends TabPanel {
     private final Popover avoidMenu = new Popover(avoidButton, avoidedPane);
     private final JButton rangeButton = new JButton(FontAwesome.icon("xmark", FontAwesome::neutral, 12));
     private final JLabel statusLabel = UiColors.mutedLabel(" ");
-    private final StarMapView view = new StarMapView(this::factsUnderPointer, new ViewActions());
+    private final StarMapView view = new StarMapView(this::factsUnderPointer, this::cardOf, new ViewActions());
     private final JTabbedPane tabs = new JTabbedPane();
     private final JLabel layerLabel = new JLabel(" ");
     private final StarMapList ranking = new StarMapList(this::choose);
@@ -485,6 +485,10 @@ public final class StarMapPanel extends TabPanel {
                 facts(system).stream()).toList();
     }
 
+    private StarMapCard cardOf(Way way) {
+        return jumpPane.card(way);
+    }
+
     private void choose(int[] systems) {
         go(() -> {
             if (systems.length == 1) {
@@ -601,6 +605,7 @@ public final class StarMapPanel extends TabPanel {
         Way way = jumpsShown ? jumps.way() : Way.NONE;
         view.showRoute(jumpsShown ? way.gates() : route.systems(), way.stops(),
                 jumpsShown ? jumps.places() : List.of(), Set.copyOf(avoided));
+        view.offer(isJumpTabOpen() ? jumps.others() : List.of());
         routePane.show(map, route, live, colors);
         jumpPane.show(live, colors);
         avoidedPane.show(map, avoided, colors);
@@ -694,6 +699,11 @@ public final class StarMapPanel extends TabPanel {
             } else if (!isJumpTabOpen() || !jumpPane.clicked(system)) {
                 choose(new int[] {system});
             }
+        }
+
+        @Override
+        public void wayTaken(Way way) {
+            jumpPane.take(way);
         }
 
         @Override
@@ -870,6 +880,11 @@ public final class StarMapPanel extends TabPanel {
         @Override
         public void choose(int system) {
             StarMapPanel.this.choose(new int[] {system});
+        }
+
+        @Override
+        public void point(Way way) {
+            view.point(way);
         }
     }
 

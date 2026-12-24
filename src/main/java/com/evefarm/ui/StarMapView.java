@@ -2,6 +2,7 @@ package com.evefarm.ui;
 
 import com.evefarm.model.StarMap;
 import com.evefarm.model.StarSystem;
+import com.evefarm.service.JumpPlanner.Way;
 import com.evefarm.ui.StarMapFacts.Fact;
 import com.evefarm.util.Platform;
 import com.formdev.flatlaf.ui.FlatUIUtils;
@@ -37,6 +38,7 @@ import java.util.BitSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.stream.IntStream;
 
@@ -45,6 +47,8 @@ final class StarMapView extends JComponent {
     interface Listener {
 
         void selected(int system);
+
+        void wayTaken(Way way);
 
         void menuWanted(int system, int x, int y);
 
@@ -67,11 +71,13 @@ final class StarMapView extends JComponent {
     private static final int KEY_PAN = 120;
     private static final int DRAG_THRESHOLD = 4;
     private static final double REACH = 14;
+    private static final double LINE_REACH = 6;
     private static final int EDGE = 10;
     private static final int BACK_BUTTON = Platform.isLinux() ? 6 : 4;
 
     private final StarMapCamera camera = new StarMapCamera();
     private final IntFunction<List<Fact>> facts;
+    private final Function<Way, StarMapCard> wayCard;
     private final Listener listener;
     private final Timer animation = new Timer(FRAME_MILLIS, e -> animate());
     private final JPanel zoomButtons = new JPanel(new GridLayout(3, 1));
@@ -81,6 +87,8 @@ final class StarMapView extends JComponent {
     private List<Integer> route = List.of();
     private List<Integer> jumps = List.of();
     private List<Integer> stops = List.of();
+    private List<Way> others = List.of();
+    private Way pointed = Way.NONE;
     private Set<Integer> avoided = Set.of();
     private BitSet inRange;
     private Map<Integer, List<Pilot>> pilots = Map.of();
@@ -95,8 +103,9 @@ final class StarMapView extends JComponent {
     private BufferedImage picture;
     private boolean stale = true;
 
-    StarMapView(IntFunction<List<Fact>> facts, Listener listener) {
+    StarMapView(IntFunction<List<Fact>> facts, Function<Way, StarMapCard> wayCard, Listener listener) {
         this.facts = facts;
+        this.wayCard = wayCard;
         this.listener = listener;
         setFocusable(true);
         setOpaque(true);
@@ -168,6 +177,7 @@ final class StarMapView extends JComponent {
             route = List.of();
             jumps = List.of();
             stops = List.of();
+            offer(List.of());
             avoided = Set.of();
             inRange = null;
             pilots = Map.of();
@@ -196,6 +206,17 @@ final class StarMapView extends JComponent {
         jumps = newJumps;
         stops = newStops;
         avoided = newAvoided;
+        refresh();
+    }
+
+    void offer(List<Way> newOthers) {
+        others = newOthers;
+        point(pointed);
+    }
+
+    void point(Way way) {
+        pointed = others.contains(way) ? way : Way.NONE;
+        showHand();
         refresh();
     }
 
@@ -232,8 +253,7 @@ final class StarMapView extends JComponent {
     }
 
     private void startFlying() {
-        pointer = null;
-        hover(-1);
+        moveTo(null);
         startMoving();
     }
 
@@ -268,24 +288,53 @@ final class StarMapView extends JComponent {
         if (!camera.isMoving()) {
             animation.stop();
         }
-        hover(pointedAt());
+        moveTo(pointer);
         refresh();
     }
 
-    private int pointedAt() {
-        return dragged == null && !camera.isFlying() ? systemAt(pointer) : -1;
+    private void moveTo(Point point) {
+        if (point == null && pointer == null) {
+            return;
+        }
+        pointer = point;
+        Point resting = dragged == null && !camera.isFlying() ? point : null;
+        Way way = wayAt(resting);
+        int system = way.isEmpty() ? systemAt(resting) : -1;
+        if (!way.isEmpty()) {
+            repaint();
+        }
+        if (system != hovered || !way.equals(pointed)) {
+            hovered = system;
+            pointed = way;
+            showHand();
+            refresh();
+        }
     }
 
-    private void hover(int system) {
-        if (system != hovered) {
-            hovered = system;
-            setCursor(system < 0 ? null : Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+    private void showHand() {
+        if (dragged == null) {
+            setCursor(hovered < 0 && pointed.isEmpty() ? null : Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         }
     }
 
     private void refresh() {
         stale = true;
         repaint();
+    }
+
+    private Way wayAt(Point point) {
+        if (point == null || others.isEmpty()) {
+            return Way.NONE;
+        }
+        int near = systemAt(point);
+        boolean onDot = near >= 0 && point.distance(x(near), y(near)) <= radius(near) + 1;
+        return onDot || touches(new Way(jumps, route), point) ? Way.NONE
+                : others.stream().filter(way -> touches(way, point)).findFirst().orElse(Way.NONE);
+    }
+
+    private boolean touches(Way way, Point point) {
+        return new BasicStroke((float) (2 * LINE_REACH)).createStrokedShape(StarMapPainter.line(way, this::x, this::y))
+                .contains(point);
     }
 
     int systemAt(Point point) {
@@ -351,8 +400,9 @@ final class StarMapView extends JComponent {
         }
         if (stale) {
             camera.resize(getWidth(), getHeight());
-            StarMapPainter.Scene scene = new StarMapPainter.Scene(map, look, route, jumps, stops, avoided,
-                    inRange, selected, hovered, pilots.keySet(), List.of(legendArea(), zoomButtons.getBounds()));
+            StarMapPainter.Scene scene = new StarMapPainter.Scene(map, look, route, jumps, stops, others, pointed,
+                    avoided, inRange, selected, hovered, pilots.keySet(),
+                    List.of(legendArea(), zoomButtons.getBounds()));
             new StarMapPainter(scene, camera, this).paint(picture, pixels);
             stale = false;
         }
@@ -404,6 +454,10 @@ final class StarMapView extends JComponent {
     }
 
     private void paintCard(Graphics2D g) {
+        if (!pointed.isEmpty() && pointer != null) {
+            wayCard.apply(pointed).paint(g, this, look.colors(), zoomButtons.getBounds(), pointer.x, pointer.y,
+                    REACH);
+        }
         if (hovered < 0 || dragged != null) {
             return;
         }
@@ -442,9 +496,14 @@ final class StarMapView extends JComponent {
             maybeMenu(e);
             moveTo(contains(e.getPoint()) ? e.getPoint() : null);
             if (click && clicks == 1) {
+                Way way = wayAt(e.getPoint());
                 int system = systemAt(e.getPoint());
-                emptyClicked = system < 0;
-                listener.selected(system);
+                emptyClicked = way.isEmpty() && system < 0;
+                if (way.isEmpty()) {
+                    listener.selected(system);
+                } else {
+                    listener.wayTaken(way);
+                }
             } else if (click && clicks == 2 && emptyClicked) {
                 zoomAt(e.getX(), e.getY(), BUTTON_ZOOM);
             }
@@ -467,6 +526,7 @@ final class StarMapView extends JComponent {
             Point from = dragged == null ? pressed : dragged;
             dragged = e.getPoint();
             hovered = -1;
+            pointed = Way.NONE;
             setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
             pan(e.getX() - from.x, e.getY() - from.y);
         }
@@ -481,15 +541,6 @@ final class StarMapView extends JComponent {
             emptyClicked = false;
             if (dragged == null) {
                 moveTo(null);
-            }
-        }
-
-        private void moveTo(Point point) {
-            pointer = point;
-            int system = pointedAt();
-            if (system != hovered) {
-                hover(system);
-                refresh();
             }
         }
 

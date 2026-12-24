@@ -2,10 +2,11 @@ package com.evefarm.model;
 
 public record Economizers(int count, Kind kind) {
 
-    public static final Economizers NONE = new Economizers(0, Kind.PROTOTYPE);
+    public static final Economizers NONE = new Economizers(0, Kind.NONE);
     private static final double STACKING = 2.67;
 
     public enum Kind {
+        NONE("None", 0),
         LIMITED("Limited", 0.04),
         EXPERIMENTAL("Experimental", 0.07),
         PROTOTYPE("Prototype", 0.10);
@@ -22,6 +23,10 @@ public record Economizers(int count, Kind kind) {
         public String toString() {
             return label;
         }
+    }
+
+    public Economizers {
+        count = kind == Kind.NONE ? 0 : count;
     }
 
     public Economizers atMost(int slots) {

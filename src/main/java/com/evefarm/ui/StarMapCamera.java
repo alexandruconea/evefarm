@@ -4,6 +4,7 @@ final class StarMapCamera {
 
     private static final double MAX_SCALE = 150;
     private static final double FIT_MARGIN = 0.94;
+    private static final double AREA_EDGE = 56;
     private static final double IN_SIGHT = 0.8;
     private static final double FLIGHT_MILLIS = 380;
     private static final double LONG_FLIGHT_MILLIS = 700;
@@ -107,9 +108,12 @@ final class StarMapCamera {
     }
 
     void flyToArea(double minX, double minY, double maxX, double maxY, double closest) {
-        double room = 3;
         fly((minX + maxX) / 2, (minY + maxY) / 2, clampScale(Math.min(closest,
-                fitting(maxX - minX + room, maxY - minY + room))));
+                Math.min(inside(width) / Math.max(1, maxX - minX), inside(height) / Math.max(1, maxY - minY)))));
+    }
+
+    private static double inside(double length) {
+        return Math.max(length / 2, length - 2 * AREA_EDGE);
     }
 
     private void fly(double toX, double toY, double toScale) {

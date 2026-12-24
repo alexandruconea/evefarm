@@ -74,6 +74,19 @@ public final class StarMapFixture {
                         .toList());
     }
 
+    public static StarMap twoRoads() {
+        return new StarMap(List.of(
+                system(1, "Start", -0.3, "Home", "Home", 0, 0), system(2, "End", -0.3, "Goal", "Goal", 32, 0),
+                system(3, "North 1", -0.3, "North", "North", 8, 4),
+                system(4, "North 2", -0.3, "North", "North", 16, 4),
+                system(5, "North 3", -0.3, "Goal", "Goal", 24, 4),
+                system(6, "South 1", -0.3, "South", "South", 8, -5),
+                system(7, "South 2", -0.3, "Far South", "Far South", 16, -5),
+                system(8, "South 3", -0.3, "Far South", "Far South", 24, -5),
+                system(9, "Detour", -0.3, "Far South", "Far South", 16, -7),
+                system(10, "Side Road", -0.3, "Far South", "Far South", 25, -6)), List.of(), List.of());
+    }
+
     private static StarMap.Station station(long id, long system, String name, StarMap.Owner owner) {
         return new StarMap.Station(id, system, name, 1_529L, owner,
                 Set.of(StationService.REPAIR, StationService.MARKET, StationService.LP_STORE));

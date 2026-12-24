@@ -21,7 +21,6 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
-import javax.swing.JRadioButton;
 import javax.swing.JSpinner;
 import javax.swing.SpinnerNumberModel;
 import java.awt.BorderLayout;
@@ -42,6 +41,8 @@ final class StarMapJumpSettings extends JPanel {
     private static final int GLYPH = 15;
     private static final int FEW = 3;
     private static final int MOST_FATIGUE = 300;
+    private static final String ABOUT_ECONOMIZERS = "Jump Drive Economizers are modules for the low slots that save "
+            + "isotopes. Only jump freighters and the Rorqual can fit them.";
     private static final String BY_HAND = "by_hand";
 
     private final ItemIconService icons;
@@ -58,8 +59,8 @@ final class StarMapJumpSettings extends JPanel {
     private final FoldCard optionsCard;
     private final JPanel optionsDetails = FoldCard.plain(new GridBagLayout());
     private final JComboBox<Stops> stopsCombo = new JComboBox<>(Stops.values());
-    private final LevelPicker economizerPicker = new LevelPicker(0, count -> optionChanged());
-    private final JComboBox<Economizers.Kind> kindCombo = new JComboBox<>(Economizers.Kind.values());
+    private final LevelPicker economizerPicker = new LevelPicker(0, this::fitted);
+    private final JComboBox<Object> kindCombo = new JComboBox<>(Economizers.Kind.values());
     private final JPanel economizerRow = FoldCard.plain(new BorderLayout(GAP, 0));
     private final JLabel economizerLabel = new JLabel("Economizers:");
     private final JSpinner fatigueSpinner = Inputs.whole(new SpinnerNumberModel(0, 0, MOST_FATIGUE, 10));
@@ -94,9 +95,13 @@ final class StarMapJumpSettings extends JPanel {
         skillsDetails.setBorder(BorderFactory.createEmptyBorder(0, 0, GAP, 0));
 
         economizerRow.setBorder(BorderFactory.createEmptyBorder());
-        economizerRow.add(economizerPicker, BorderLayout.WEST);
         economizerRow.add(kindCombo, BorderLayout.CENTER);
-        economizerPicker.setToolTipText("How many Jump Drive Economizers are fitted");
+        economizerRow.add(economizerPicker, BorderLayout.EAST);
+        kindCombo.setRenderer(new KindRenderer());
+        kindCombo.setPrototypeDisplayValue(line(Economizers.Kind.PROTOTYPE));
+        kindCombo.setToolTipText(ABOUT_ECONOMIZERS);
+        economizerLabel.setToolTipText(ABOUT_ECONOMIZERS);
+        economizerPicker.setToolTipText("How many of them are fitted");
         JPanel fatigue = FoldCard.plain(new BorderLayout(GAP, 0));
         fatigue.setBorder(BorderFactory.createEmptyBorder());
         fatigue.add(fatigueSpinner, BorderLayout.CENTER);
@@ -165,10 +170,10 @@ final class StarMapJumpSettings extends JPanel {
         String[] economizers = settingsDao.getOrDefault(SettingsDao.JUMP_ECONOMIZERS, "").split(",");
         Economizers saved = Stream.of(Economizers.Kind.values())
                 .filter(kind -> economizers.length == 2 && economizers[1].equals(kind.name())
-                        && economizers[0].matches("\\d")).findFirst()
+                        && economizers[0].matches("[1-9]")).findFirst()
                 .map(kind -> new Economizers(Integer.parseInt(economizers[0]), kind)).orElse(Economizers.NONE);
         kindCombo.setSelectedItem(saved.kind());
-        economizerPicker.show(saved.count(), Math.max(saved.count(), 1));
+        economizerPicker.show(Math.max(1, saved.count()), Math.max(1, saved.count()));
     }
 
     JComboBox<?> shipCombo() {
@@ -204,6 +209,14 @@ final class StarMapJumpSettings extends JPanel {
         return ship.name() + "  ·  " + ship.group();
     }
 
+    private static String line(Economizers.Kind kind) {
+        return kind == Economizers.Kind.NONE ? kind.toString() : kind + "  ·  " + saving(new Economizers(1, kind));
+    }
+
+    private static String saving(Economizers fitted) {
+        return "−" + Math.round(100 * (1 - fitted.fuelShare())) + "% fuel";
+    }
+
     private Optional<JumpPilot> pilot() {
         return pilots.stream().filter(known -> pilot != null && known.characterId() == pilot).findFirst();
     }
@@ -222,6 +235,16 @@ final class StarMapJumpSettings extends JPanel {
 
     Economizers economizers() {
         return new Economizers(economizerPicker.level(), (Economizers.Kind) kindCombo.getSelectedItem());
+    }
+
+    private void fitted(int count) {
+        if (count == 0) {
+            economizerPicker.show(1, ship().economizerSlots());
+            kindCombo.requestFocusInWindow();
+            kindCombo.setSelectedItem(Economizers.Kind.NONE);
+        } else {
+            optionChanged();
+        }
     }
 
     Stops stops() {
@@ -308,29 +331,18 @@ final class StarMapJumpSettings extends JPanel {
     }
 
     private JComponent row(ButtonGroup group, Icon picture, String name, JLabel reach, Long character) {
-        JRadioButton radio = new JRadioButton() {
-            @Override
-            public boolean contains(int x, int y) {
-                return false;
-            }
-        };
-        radio.setOpaque(false);
-        radio.setSelected(character == null ? pilot().isEmpty() : character.equals(pilot));
-        radio.getAccessibleContext().setAccessibleName(name);
-        radio.addActionListener(e -> choose(character));
-        group.add(radio);
         JLabel label = new JLabel(name, picture, JLabel.LEADING);
         label.setIconTextGap(TileLine.GAP);
         label.putClientProperty("html.disable", Boolean.TRUE);
         reach.setForeground(UiColors.muted());
-        Tile row = new Tile(new BorderLayout(GAP, 0));
-        row.setBorder(BorderFactory.createEmptyBorder(2, TileLine.PADDING, 2, 2 * TileLine.PADDING));
-        row.add(radio, BorderLayout.WEST);
-        row.add(label, BorderLayout.CENTER);
-        row.add(reach, BorderLayout.EAST);
-        row.fill(null, Tile.pointedInOpened(this), row);
-        row.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        Clicks.each(row, point -> row.contains(point) ? radio : null, JRadioButton::doClick);
+        JPanel content = new JPanel(new BorderLayout(GAP, 0));
+        content.setOpaque(false);
+        content.add(label, BorderLayout.CENTER);
+        content.add(reach, BorderLayout.EAST);
+        RadioTile row = new RadioTile(group, name, content, () -> choose(character));
+        if (character == null ? pilot().isEmpty() : character.equals(pilot)) {
+            row.choose();
+        }
         return row;
     }
 
@@ -366,18 +378,28 @@ final class StarMapJumpSettings extends JPanel {
         int slots = ship == null ? 0 : ship.economizerSlots();
         economizerLabel.setVisible(slots > 0);
         economizerRow.setVisible(slots > 0);
+        economizerPicker.setVisible(economizers().count() > 0);
         if (slots > 0) {
             economizerPicker.show(economizerPicker.level(), slots);
         }
         List<String> options = new ArrayList<>(List.of(stops().toString()));
         if (slots > 0 && economizers().count() > 0) {
-            options.add(economizers().count() + " " + economizers().kind() + (economizers().count() == 1
-                    ? " economizer" : " economizers"));
+            options.add(saving(economizers()));
         }
         if (fatigue() > 0) {
             options.add(JumpText.minutes(fatigue()) + " of fatigue");
         }
         optionsCard.header().show(glyph("gear"), "Options", String.join("  ·  ", options));
+    }
+
+    private static final class KindRenderer extends DefaultListCellRenderer {
+
+        @Override
+        public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean selected,
+                                                      boolean focused) {
+            return super.getListCellRendererComponent(list, index >= 0 && value instanceof Economizers.Kind kind
+                    ? line(kind) : value, index, selected, focused);
+        }
     }
 
     private final class ShipRenderer extends DefaultListCellRenderer {

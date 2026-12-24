@@ -2,6 +2,7 @@ package com.evefarm.ui;
 
 import com.evefarm.model.StarMap;
 import com.evefarm.model.StarMapFixture;
+import com.evefarm.service.JumpPlanner.Way;
 import com.evefarm.service.StarMapLiveService.Live;
 import com.evefarm.service.StarMapService.MyData;
 import com.evefarm.ui.StarMapFacts.Fact;
@@ -13,11 +14,13 @@ import javax.swing.JButton;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import java.awt.Color;
+import java.awt.Cursor;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
+import java.awt.geom.PathIterator;
 import java.awt.image.BufferedImage;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -47,10 +50,16 @@ class StarMapViewTest {
     @BeforeEach
     void setUp() throws Exception {
         onScreen(() -> {
-            view = new StarMapView(system -> List.of(new Fact("Held by", "CONCORD")), new StarMapView.Listener() {
+            view = new StarMapView(system -> List.of(new Fact("Held by", "CONCORD")), StarMapViewTest::cardOf,
+                    new StarMapView.Listener() {
                 @Override
                 public void selected(int system) {
                     heard.add("selected " + system);
+                }
+
+                @Override
+                public void wayTaken(Way way) {
+                    heard.add("way through " + way.stops());
                 }
 
                 @Override
@@ -75,6 +84,10 @@ class StarMapViewTest {
             });
             view.setSize(900, 600);
         });
+    }
+
+    private static StarMapCard cardOf(Way way) {
+        return new StarMapCard("2 jumps", "", Color.BLACK, "via system " + way.stops().get(1), List.of());
     }
 
     private void open() throws Exception {
@@ -240,9 +253,7 @@ class StarMapViewTest {
         });
     }
 
-    @Test
-    void onScreenTheMapFliesFrameByFrameUntilItArrives() throws Exception {
-        open();
+    private Set<Double> scalesOfAFlight(Runnable alongTheWay) throws Exception {
         JPanel window = new JPanel(null) {
             @Override
             public boolean isShowing() {
@@ -255,6 +266,7 @@ class StarMapViewTest {
             window.addNotify();
             view.flyTo(new int[] {amarr});
             assertTrue(view.camera().isMoving());
+            alongTheWay.run();
         });
 
         boolean[] moving = {true};
@@ -266,9 +278,33 @@ class StarMapViewTest {
                 moving[0] = view.camera().isMoving();
             });
         }
+        return scales;
+    }
+
+    @Test
+    void onScreenTheMapFliesFrameByFrameUntilItArrives() throws Exception {
+        open();
+
+        Set<Double> scales = scalesOfAFlight(() -> {
+        });
 
         onScreen(() -> assertEquals(new Point(450, 300), at(amarr)));
         assertTrue(scales.size() > 5, scales::toString);
+    }
+
+    @Test
+    void theWayPointedAtInTheListStaysPointedAtWhileTheMapFlies() throws Exception {
+        open();
+        Way other = new Way(List.of(jita, amarr), List.of(amarr));
+        onScreen(() -> view.offer(List.of(other)));
+
+        scalesOfAFlight(() -> view.point(other));
+
+        onScreen(() -> {
+            BufferedImage arrived = paint();
+            view.point(Way.NONE);
+            assertFalse(same(arrived, paint()));
+        });
     }
 
     @Test
@@ -372,6 +408,143 @@ class StarMapViewTest {
             mouse(MouseEvent.MOUSE_MOVED, EMPTY_SPACE, MouseEvent.NOBUTTON, 0, false);
             assertTrue(same(plain, paint()));
         });
+    }
+
+    private Point onTheFirstArc(Way way) {
+        return onTheFirstArc(way, map, view.camera());
+    }
+
+    static Point onTheFirstArc(Way way, StarMap map, StarMapCamera camera) {
+        Way first = new Way(way.stops().subList(0, 2), List.of());
+        List<Point> points = new ArrayList<>();
+        double[] at = new double[6];
+        for (PathIterator line = StarMapPainter.line(first, i -> camera.screenX(map.x(i)),
+                i -> camera.screenY(map.y(i))).getPathIterator(null, 0.1); !line.isDone(); line.next()) {
+            line.currentSegment(at);
+            points.add(new Point((int) Math.round(at[0]), (int) Math.round(at[1])));
+        }
+        return points.get(points.size() / 2);
+    }
+
+    private void point(Point at) {
+        mouse(MouseEvent.MOUSE_MOVED, at, MouseEvent.NOBUTTON, 0, false);
+    }
+
+    @Test
+    void anotherWayIsPointedAtAndTakenOnItsLine() throws Exception {
+        open();
+        Way other = new Way(List.of(jita, map.indexOf(StarMapFixture.HOME_IN_DELVE), amarr), List.of(amarr));
+
+        onScreen(() -> {
+            view.showRoute(List.of(), List.of(jita, amarr), List.of(jita, amarr), Set.of());
+            BufferedImage alone = paint();
+            view.offer(List.of(other));
+            BufferedImage withOther = paint();
+            assertFalse(same(alone, withOther));
+
+            Point line = onTheFirstArc(other);
+            point(line);
+            assertEquals(Cursor.HAND_CURSOR, view.getCursor().getType());
+            assertFalse(same(withOther, paint()));
+            double before = view.camera().scale();
+            doubleClick(line);
+            assertEquals(List.of("way through " + other.stops()), heard);
+            assertEquals(before, view.camera().scale(), 1e-9);
+
+            point(EMPTY_SPACE);
+            assertEquals(Cursor.DEFAULT_CURSOR, view.getCursor().getType());
+            assertTrue(same(withOther, paint()));
+            view.offer(List.of());
+            assertTrue(same(alone, paint()));
+            click(line);
+            assertEquals(2, heard.size());
+            assertTrue(heard.getLast().startsWith("selected"));
+        });
+    }
+
+    @Test
+    void theSystemsAndTheChosenWayComeBeforeTheOtherWays() throws Exception {
+        open();
+        Way chosen = new Way(List.of(jita, amarr), List.of(amarr));
+        Way same = new Way(List.of(jita, amarr, map.indexOf(StarMapFixture.HOME_IN_DELVE)), List.of());
+
+        onScreen(() -> {
+            view.showRoute(List.of(), chosen.stops(), chosen.stops(), Set.of());
+            view.offer(List.of(same));
+            click(at(jita));
+            click(onTheFirstArc(chosen));
+            assertEquals("selected " + jita, heard.getFirst());
+            assertTrue(heard.getLast().startsWith("selected"), heard::toString);
+
+            view.showRoute(List.of(), List.of(), List.of(), Set.of());
+            click(onTheFirstArc(chosen));
+            assertEquals("way through " + same.stops(), heard.getLast());
+            click(at(amarr));
+            assertEquals("selected " + amarr, heard.getLast());
+        });
+    }
+
+    @Test
+    void theWayPointedAtInTheListIsDrawnInFullOnTheMap() throws Exception {
+        open();
+        Way other = new Way(List.of(jita, amarr), List.of(amarr));
+
+        onScreen(() -> {
+            view.offer(List.of(other));
+            BufferedImage resting = paint();
+            view.point(other);
+            assertFalse(same(resting, paint()));
+            view.point(Way.NONE);
+            assertTrue(same(resting, paint()));
+
+            view.point(new Way(List.of(amarr, jita), List.of(jita)));
+            assertTrue(same(resting, paint()));
+            view.point(other);
+            view.offer(List.of(new Way(List.of(jita, amarr), List.of(amarr, jita))));
+            view.offer(List.of(other));
+            assertTrue(same(resting, paint()));
+        });
+    }
+
+    @Test
+    void anotherMapForgetsTheOtherWays() throws Exception {
+        open();
+        StarMap road = StarMapFixture.jumpLane();
+        StarMapLook look = StarMapLook.of(StarMapLayer.SECURITY, road, Live.NONE, MyData.NONE,
+                StarMapColors.ofTheme());
+
+        onScreen(() -> {
+            view.show(look, road);
+            BufferedImage alone = paint();
+            view.offer(List.of(new Way(List.of(0, 4), List.of(4))));
+            assertFalse(same(alone, paint()));
+            view.show(look, StarMapFixture.jumpLane());
+            assertTrue(same(alone, paint()));
+        });
+    }
+
+    @Test
+    void draggingFromALineMovesTheMapAndForgetsTheLine() throws Exception {
+        open();
+        Way other = new Way(List.of(jita, amarr), List.of(amarr));
+
+        onScreen(() -> {
+            view.offer(List.of(other));
+            Point line = onTheFirstArc(other);
+            Point end = new Point(line.x + 40, line.y);
+            point(line);
+            mouse(MouseEvent.MOUSE_PRESSED, line, MouseEvent.BUTTON1, 1, false);
+            mouse(MouseEvent.MOUSE_DRAGGED, new Point(line.x + 20, line.y), MouseEvent.NOBUTTON, 1, false);
+            mouse(MouseEvent.MOUSE_DRAGGED, end, MouseEvent.NOBUTTON, 1, false);
+            assertEquals(Cursor.MOVE_CURSOR, view.getCursor().getType());
+            BufferedImage dragged = paint();
+            view.point(Way.NONE);
+            assertTrue(same(dragged, paint()));
+            assertEquals(Cursor.MOVE_CURSOR, view.getCursor().getType());
+            mouse(MouseEvent.MOUSE_RELEASED, end, MouseEvent.BUTTON1, 1, false);
+            assertEquals(Cursor.HAND_CURSOR, view.getCursor().getType());
+        });
+        assertEquals(List.of(), heard);
     }
 
     private JPanel zoomButtons() {
