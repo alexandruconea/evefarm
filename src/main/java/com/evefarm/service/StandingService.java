@@ -44,7 +44,7 @@ public final class StandingService {
     }
 
     public void refreshStandingsForCharacter(long characterId) {
-        CharacterScopes.require(characterDao, characterId, OAuthConfig.STANDINGS_SCOPE, "standings");
+        CharacterScopes.require(characterDao, characterId, OAuthConfig.STANDINGS_SCOPE, "read its standings");
         String accessToken = authService.getValidAccessToken(characterId);
         List<StandingDto> standings = standingsApi.listStandings(characterId, accessToken);
         entityNameCacheService.resolveEntities(standings.stream().map(StandingDto::fromId).toList());

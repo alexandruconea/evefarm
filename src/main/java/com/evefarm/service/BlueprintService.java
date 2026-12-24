@@ -33,7 +33,7 @@ public final class BlueprintService {
     }
 
     public void refreshBlueprintsForCharacter(long characterId) {
-        CharacterScopes.require(characterDao, characterId, OAuthConfig.BLUEPRINTS_SCOPE, "blueprints");
+        CharacterScopes.require(characterDao, characterId, OAuthConfig.BLUEPRINTS_SCOPE, "read its blueprints");
         String accessToken = authService.getValidAccessToken(characterId);
         List<BlueprintDto> blueprints = industryApi.listBlueprints(characterId, accessToken);
         typeNameCacheService.resolveTypes(blueprints.stream().map(BlueprintDto::typeId).collect(Collectors.toSet()));

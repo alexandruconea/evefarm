@@ -1,6 +1,6 @@
 # Isolated Tech
 
-Isolated Tech is a desktop app for Windows and Linux that keeps all your EVE Online characters in one place: assets and net worth over time, wallet journal and transactions, market orders, contracts, industry jobs, blueprints, mining ledger, loyalty points and LP store value, standings with factions, corporations and agents, a skill planner, an industry calculator with invention, build or buy and reactions, NPC kills from your game logs, officer spawns and drops, agents, Abyssal Deadspace runs with a timer that starts and stops by itself, and a map of New Eden with routes, a jump planner that uses your characters' skills, sovereignty, live kills and jumps, NPC stations with their services and agents, and your own assets and characters.
+Isolated Tech is a desktop app for Windows and Linux that keeps all your EVE Online characters in one place: assets and net worth over time, wallet journal and transactions, market orders, contracts, industry jobs, blueprints, mining ledger, loyalty points and LP store value, standings with factions, corporations and agents, a skill planner, an industry calculator with invention, build or buy and reactions, NPC kills from your game logs, officer spawns and drops, agents, Abyssal Deadspace runs with a timer that starts and stops by itself, and a map of New Eden with routes, a jump planner that uses your characters' skills, sovereignty, live kills and jumps, NPC stations with their services and agents, your own assets and characters, and a button that sets your destination in the game.
 
 The app was called EVE Farm until version 1.0.51. If you have that version, see [Coming from EVE Farm](#coming-from-eve-farm).
 
@@ -62,6 +62,8 @@ Isolated Tech has no telemetry and sends nothing to its developer. It only conne
 - GitHub (`api.github.com`, `github.com`), to check for and download updates. You can turn the automatic check off in **Options → Settings...**.
 
 A character's location and ship are read every 10 seconds while you track Abyss runs for it in the **Abyss** tab. If you tick **My characters** in the **Map** tab, where your characters are is also read once a minute while the map is open. At any other time Isolated Tech doesn't ask. It saves the runs it detects (start, length and ship), not where the character has been. While tracking runs, it also checks the clipboard every second, so that a cargo list you copy in EVE counts as the cargo before or after a run. Anything that isn't a list of EVE items is ignored and never saved.
+
+The only thing Isolated Tech changes in the game is the route of your autopilot, and only when you set it from the **Map** tab.
 
 Your corporation's wallets, journal, transactions, assets, market orders, contracts, industry jobs and blueprints are only read for the characters you add with **Also read the corporation** in **File → Characters...**, and only as far as their corporation roles allow (Director for the assets and blueprints, Accountant or Junior Accountant for the wallets, Accountant or Trader for the market orders, Factory Manager for the industry jobs; the contracts need no role).
 

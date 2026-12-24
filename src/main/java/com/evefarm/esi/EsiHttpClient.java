@@ -125,6 +125,10 @@ public final class EsiHttpClient {
         }
     }
 
+    public void post(String path, String accessToken, Map<String, String> query) {
+        send(buildRequest("POST", path, accessToken, query, null));
+    }
+
     public List<String> getAllPages(String path, String accessTokenOrNull, Map<String, String> query) {
         for (int attempt = 1; ; attempt++) {
             List<String> pages = new ArrayList<>();
@@ -166,9 +170,12 @@ public final class EsiHttpClient {
         if (accessTokenOrNull != null) {
             builder.header("Authorization", "Bearer " + accessTokenOrNull);
         }
-        if ("POST".equals(method)) {
+        if (jsonBodyOrNull != null) {
             builder.header("Content-Type", "application/json");
-            builder.POST(HttpRequest.BodyPublishers.ofString(jsonBodyOrNull == null ? "" : jsonBodyOrNull));
+        }
+        if ("POST".equals(method)) {
+            builder.POST(jsonBodyOrNull == null ? HttpRequest.BodyPublishers.noBody()
+                    : HttpRequest.BodyPublishers.ofString(jsonBodyOrNull));
         } else {
             builder.GET();
         }

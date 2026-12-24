@@ -38,6 +38,8 @@ final class StarMapRoutePane extends JPanel {
 
         void clear();
 
+        void setInGame();
+
         void stopAvoidingAll();
 
         void choose(int[] systems);
@@ -52,6 +54,7 @@ final class StarMapRoutePane extends JPanel {
     private final JLabel avoidedLabel = UiColors.mutedLabel(" ");
     private final JButton avoidNothingButton = new JButton("Avoid Nothing");
     private final JPanel avoidedPanel = new JPanel(new BorderLayout(6, 0));
+    private final JPanel inGamePanel = new JPanel(new BorderLayout());
     private final StarMapList steps;
     private boolean showing;
 
@@ -87,12 +90,20 @@ final class StarMapRoutePane extends JPanel {
         addRow(form, 2, "Route:", preferenceCombo);
         addRow(form, 3, "", ButtonSizing.row(6, swapButton, clearButton));
 
+        JButton inGameButton = StarMapSystemPane.button("Set in Game", "bullseye", actions::setInGame);
+        inGameButton.setToolTipText("Send this route to EVE system by system, for the character above the map, so the "
+                + "autopilot flies exactly this way");
+        inGamePanel.add(inGameButton, BorderLayout.WEST);
+        JPanel result = new JPanel(new BorderLayout(0, 6));
+        result.add(summaryLabel, BorderLayout.NORTH);
+        result.add(inGamePanel, BorderLayout.CENTER);
+
         avoidedPanel.add(avoidedLabel, BorderLayout.CENTER);
         avoidedPanel.add(avoidNothingButton, BorderLayout.EAST);
         JPanel top = new JPanel(new BorderLayout(0, GAP));
         top.add(form, BorderLayout.NORTH);
         top.add(avoidedPanel, BorderLayout.CENTER);
-        top.add(summaryLabel, BorderLayout.SOUTH);
+        top.add(result, BorderLayout.SOUTH);
         add(top, BorderLayout.NORTH);
         add(steps.scrolling(), BorderLayout.CENTER);
     }
@@ -140,6 +151,7 @@ final class StarMapRoutePane extends JPanel {
         avoidedLabel.setText("Avoiding " + avoided);
         avoidedLabel.setToolTipText("Avoiding " + avoided);
         summaryLabel.setText(route.summary(map));
+        inGamePanel.setVisible(route.systems().size() > 1);
         showSteps(map, route.systems(), live, colors);
         revalidate();
         repaint();

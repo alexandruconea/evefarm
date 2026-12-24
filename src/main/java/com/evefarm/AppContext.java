@@ -46,6 +46,7 @@ import com.evefarm.db.dao.WalletJournalDao;
 import com.evefarm.db.dao.WalletTransactionDao;
 import com.evefarm.esi.Adam4EveApi;
 import com.evefarm.esi.AssetsApi;
+import com.evefarm.esi.AutopilotApi;
 import com.evefarm.esi.ClonesApi;
 import com.evefarm.esi.ContractsApi;
 import com.evefarm.esi.EsiHttpClient;
@@ -67,6 +68,7 @@ import com.evefarm.service.AbyssTrackerService;
 import com.evefarm.service.AgentImportService;
 import com.evefarm.service.AggroWatchService;
 import com.evefarm.service.AssetService;
+import com.evefarm.service.AutopilotService;
 import com.evefarm.service.BackupRestoreService;
 import com.evefarm.service.BeltKillMilestoneService;
 import com.evefarm.service.BlueprintService;
@@ -198,6 +200,7 @@ public final class AppContext {
     public final StarMapLiveService starMapLiveService;
     public final JumpService jumpService;
     public final CharacterLocationService characterLocationService;
+    public final AutopilotService autopilotService;
     public final ValueSummaryService valueSummaryService;
     public final TrackerCombinationService trackerCombinationService;
     public final CorporationService corporationService;
@@ -293,6 +296,7 @@ public final class AppContext {
         this.jumpService = new JumpService(skillCatalogApi, new JumpShipDao(database), settingsDao, characterService,
                 characterSkillDao, priceService);
         this.characterLocationService = new CharacterLocationService(authService, characterService, locationApi);
+        this.autopilotService = new AutopilotService(authService, characterDao, new AutopilotApi(esiHttpClient));
         this.trackerSnapshotService = new TrackerSnapshotService(authService, walletApi, clonesApi, marketsApi,
                 contractsApi, industryApi, skillsApi, loyaltyPointService, priceService, assetDao,
                 snapshotDao, skillPointFilterDao, settingsDao, industryCatalogService);

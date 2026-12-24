@@ -97,7 +97,7 @@ public final class MiningService {
     }
 
     public void refreshLedgerForCharacter(long characterId) {
-        CharacterScopes.require(characterDao, characterId, OAuthConfig.MINING_SCOPE, "mining ledger");
+        CharacterScopes.require(characterDao, characterId, OAuthConfig.MINING_SCOPE, "read its mining ledger");
         String accessToken = authService.getValidAccessToken(characterId);
         List<MiningLedgerDto> ledger = industryApi.listMiningLedger(characterId, accessToken);
         oreCatalogService.refreshIfStale();

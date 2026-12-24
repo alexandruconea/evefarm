@@ -7,7 +7,9 @@ import com.evefarm.model.AgentRow;
 import com.evefarm.model.StarMap;
 import com.evefarm.model.StarSystem;
 import com.evefarm.service.AgentImportService;
+import com.evefarm.service.AutopilotService;
 import com.evefarm.service.CharacterLocationService;
+import com.evefarm.service.CharacterService;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.service.ItemIconService.EveImage;
 import com.evefarm.service.JumpPlanner;
@@ -87,6 +89,7 @@ public final class StarMapPanel extends TabPanel {
     private final JButton rangeButton = new JButton(FontAwesome.icon("xmark", FontAwesome::neutral, 12));
     private final JLabel statusLabel = UiColors.mutedLabel(" ");
     private final StarMapView view = new StarMapView(this::factsUnderPointer, this::cardOf, new ViewActions());
+    private final StarMapAutopilot autopilot;
     private final JTabbedPane tabs = new JTabbedPane();
     private final JLabel layerLabel = new JLabel(" ");
     private final StarMapList ranking = new StarMapList(this::choose);
@@ -117,12 +120,14 @@ public final class StarMapPanel extends TabPanel {
     public StarMapPanel(AppContext appContext, LongConsumer showInAgents) {
         this(appContext.starMapService, appContext.starMapLiveService, appContext.characterLocationService,
                 appContext.agentDao, appContext.agentImportService, appContext.jumpService,
-                appContext.itemIconService, appContext.settingsDao, showInAgents);
+                appContext.autopilotService, appContext.characterService, appContext.itemIconService,
+                appContext.settingsDao, showInAgents);
     }
 
     StarMapPanel(StarMapService mapService, StarMapLiveService liveService,
                  CharacterLocationService locationService, AgentDao agentDao, AgentImportService agentImportService,
-                 JumpService jumpService, ItemIconService icons, SettingsDao settingsDao, LongConsumer showInAgents) {
+                 JumpService jumpService, AutopilotService autopilotService, CharacterService characterService,
+                 ItemIconService icons, SettingsDao settingsDao, LongConsumer showInAgents) {
         super(new BorderLayout());
         this.mapService = mapService;
         this.liveService = liveService;
@@ -131,7 +136,8 @@ public final class StarMapPanel extends TabPanel {
         this.agentDao = agentDao;
         this.agentImportService = agentImportService;
         this.settingsDao = settingsDao;
-        stations = new StarMapStations(icons, this::agentsAt, showInAgents);
+        autopilot = new StarMapAutopilot(autopilotService, characterService, settingsDao, icons, view);
+        stations = new StarMapStations(icons, this::agentsAt, showInAgents, autopilot);
         systemPane = new StarMapSystemPane(new SystemActions(), stations);
         jumpPane = new StarMapJumpPane(jumpService, icons, settingsDao, this::facts, this::pilotsIn,
                 new JumpActions());
@@ -163,6 +169,7 @@ public final class StarMapPanel extends TabPanel {
         toolbar.add(WrapFlowLayout.group(new JLabel("Show:"), layerCombo));
         toolbar.add(charactersCheck);
         toolbar.add(avoidButton);
+        toolbar.add(autopilot.chooser());
         toolbar.add(rangeButton);
 
         Titles.bold(layerLabel);
@@ -262,6 +269,7 @@ public final class StarMapPanel extends TabPanel {
 
     @Override
     void onShown() {
+        autopilot.reload();
         if (map.isEmpty()) {
             openMap();
         } else {
@@ -290,6 +298,7 @@ public final class StarMapPanel extends TabPanel {
 
     @Override
     void refreshCharacterFilter() {
+        autopilot.reload();
         if (isShowing() && !map.isEmpty()) {
             loadMyData();
             loadPilots();
@@ -723,37 +732,54 @@ public final class StarMapPanel extends TabPanel {
 
         @Override
         public void menuWanted(int system, int x, int y) {
-            JPopupMenu menu = new JPopupMenu();
-            StarSystem clicked = map.system(system);
-            boolean avoided = route.avoided().contains(clicked.id());
-            JMenuItem title = new JMenuItem(clicked.name());
-            title.setEnabled(false);
-            menu.add(title);
-            menu.addSeparator();
-            item(menu, "Route From Here", () -> newRoute(() -> route.leaveFrom(clicked)));
-            item(menu, "Route To Here", () -> newRoute(() -> route.goTo(clicked)));
-            item(menu, avoided ? "Stop Avoiding on Routes" : "Avoid on Routes", () -> toggleAvoided(system));
-            menu.addSeparator();
-            item(menu, "Jump From Here", () -> newJumps(() -> jumps.travel(clicked, jumps.to())));
-            item(menu, "Jump To Here", () -> newJumps(() -> jumps.travel(jumps.from(), clicked)));
-            item(menu, "Jump Through Here", () -> newJumps(() -> jumps.goThrough(clicked)))
-                    .setEnabled(jumps.canGoThrough(clicked));
-            menu.addSeparator();
-            item(menu, "Copy Name", () -> Toolkit.getDefaultToolkit().getSystemClipboard()
-                    .setContents(new StringSelection(clicked.name()), null));
-            item(menu, "Open on zKillboard", () -> openZkillboard(system));
-            item(menu, "Open on Dotlan", () -> openDotlan(system));
-            menu.show(view, x, y);
-        }
-
-        private static JMenuItem item(JPopupMenu menu, String text, Runnable action) {
-            JMenuItem item = new JMenuItem(text);
-            item.addActionListener(e -> action.run());
-            return menu.add(item);
+            menu(system).show(view, x, y);
         }
     }
 
+    JPopupMenu menu(int system) {
+        JPopupMenu menu = new JPopupMenu();
+        StarSystem clicked = map.system(system);
+        boolean avoided = route.avoided().contains(clicked.id());
+        JMenuItem title = new JMenuItem(clicked.name());
+        title.setEnabled(false);
+        menu.add(title);
+        menu.addSeparator();
+        item(menu, "Set Destination", () -> autopilot.setDestination(clicked.id(), clicked.name()));
+        item(menu, "Add Waypoint", () -> autopilot.addWaypoint(clicked.id(), clicked.name()));
+        menu.addSeparator();
+        item(menu, "Route From Here", () -> newRoute(() -> route.leaveFrom(clicked)));
+        item(menu, "Route To Here", () -> newRoute(() -> route.goTo(clicked)));
+        item(menu, avoided ? "Stop Avoiding on Routes" : "Avoid on Routes", () -> toggleAvoided(system));
+        menu.addSeparator();
+        item(menu, "Jump From Here", () -> newJumps(() -> jumps.travel(clicked, jumps.to())));
+        item(menu, "Jump To Here", () -> newJumps(() -> jumps.travel(jumps.from(), clicked)));
+        item(menu, "Jump Through Here", () -> newJumps(() -> jumps.goThrough(clicked)))
+                .setEnabled(jumps.canGoThrough(clicked));
+        menu.addSeparator();
+        item(menu, "Copy Name", () -> Toolkit.getDefaultToolkit().getSystemClipboard()
+                .setContents(new StringSelection(clicked.name()), null));
+        item(menu, "Open on zKillboard", () -> openZkillboard(system));
+        item(menu, "Open on Dotlan", () -> openDotlan(system));
+        return menu;
+    }
+
+    private static JMenuItem item(JPopupMenu menu, String text, Runnable action) {
+        JMenuItem item = new JMenuItem(text);
+        item.addActionListener(e -> action.run());
+        return menu.add(item);
+    }
+
     private final class SystemActions implements StarMapSystemPane.Actions {
+
+        @Override
+        public void setDestination(int system) {
+            autopilot.setDestination(map.system(system).id(), map.system(system).name());
+        }
+
+        @Override
+        public void addWaypoint(int system) {
+            autopilot.addWaypoint(map.system(system).id(), map.system(system).name());
+        }
 
         @Override
         public void routeFrom(int system) {
@@ -926,6 +952,11 @@ public final class StarMapPanel extends TabPanel {
         @Override
         public void clear() {
             changeRoute(route::clear);
+        }
+
+        @Override
+        public void setInGame() {
+            autopilot.setRoute(route.systems().stream().map(map::system).toList());
         }
 
         @Override

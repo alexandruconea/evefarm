@@ -390,7 +390,7 @@ All of New Eden on one map: who holds each system, where ships are being lost, w
 - Type a system, a constellation or a region in the search field and press Enter, or pick it from the list. The map flies there.
 - The two arrows before the search field take you back to where you were on the map, and forward again, with the system, the region, the route or the jumps you had open there. **Alt+Left** and **Alt+Right**, or the side buttons of the mouse, do the same. If you closed a system by mistake, going back opens it again.
 - Point at a system to see what Isolated Tech knows about it and where its stargates lead. Click it, and the map zooms in on it and opens it in the **System** tab on the right. A click on an empty place closes it.
-- Right-click a system to plan a route or jumps from it or to it, to avoid it on routes, to copy its name, or to open it on zKillboard or Dotlan.
+- Right-click a system to make it your destination in the game, to plan a route or jumps from it or to it, to avoid it on routes, to copy its name, or to open it on zKillboard or Dotlan.
 
 Wormhole systems aren't on the map, because no stargate leads to them.
 
@@ -420,11 +420,18 @@ The **NPC stations** of the system are at the end of the **System** tab, in the 
 
 Point at a station to read its full name, and right-click a station or an agent to copy the name. Double-click an agent to see them in **Standings > Agents**. To go the other way, from an agent to their station, click the pin before the station there.
 
+**Set Destination** gives a system to the autopilot in EVE, in place of the route it has there, and **Add Waypoint** adds it after the others. Both are on the **System** tab and in the right-click menu of a system:
+
+- **Destination for:** above the map chooses the character who gets them. That character has to be in the game: if they aren't, nothing happens, and EVE doesn't tell Isolated Tech.
+- To go to a station, open it and click **Set Destination to This Station**, or right-click it.
+- A character added before version 1.3.0 must be added again (**File > Characters... > Add Character...**) so Isolated Tech may set its destination.
+
 **Route** finds the way between two systems through the stargates:
 
 - Type **From:** and **To:**, or click **Route From** and **Route To** on a system. **Shorter**, **Safer** and **Less secure** choose the way like the autopilot in EVE does.
 - Each step shows the security of the system or, in red, how many ships were lost there in the last hour. Click a step to fly there.
 - **Avoid on Routes**, on a system or in its right-click menu, keeps it out of every route. The **Avoid** button above the map shows how many systems you avoid and opens their list: type a system to add it, click one to fly there, click its **×** to allow it again, or **Avoid Nothing** to allow them all.
+- **Set in Game** sends the route to the autopilot in EVE system by system, for the character under **Destination for:**, so it flies exactly the way you see here.
 - A route can start or end in Zarzakh but never goes through it, because EVE doesn't let you leave through another stargate right after you arrive.
 
 **Jump** plans the way of a ship with a jump drive, from one cynosural field to the next:
@@ -734,6 +741,8 @@ Isolated Tech has no telemetry and sends nothing to its developer. It only conne
 - zKillboard and Dotlan, only when you click one of their links.
 
 A character's ship is only read while you track Abyss runs for it. Its location is only read then and, if you tick **My characters** in the **Map** tab, while the map is open. Isolated Tech saves the runs it detects, not where the character has been.
+
+The only thing Isolated Tech changes in the game is the route of your autopilot, and only when you set it from the **Map** tab.
 
 Your corporation's wallets, journal, transactions, assets, market orders, contracts, industry jobs and blueprints are only read for the characters you add with **Also read the corporation**, and only as far as their corporation roles allow.
 

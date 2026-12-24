@@ -8,9 +8,11 @@ import com.evefarm.service.ItemIconService.EveImage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
+import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
 import java.awt.Color;
 import java.awt.Component;
@@ -18,6 +20,7 @@ import java.awt.Container;
 import java.awt.event.MouseEvent;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -36,6 +39,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -50,6 +54,7 @@ class StarMapStationsTest {
 
     private final ItemIconService icons = mock(ItemIconService.class);
     private final List<Long> shownInAgents = new ArrayList<>();
+    private final StarMapAutopilot autopilot = mock(StarMapAutopilot.class);
     private volatile Optional<List<AgentRow>> agents = Optional.of(List.of(SECURITY, STORYLINE, RESEARCH));
     private StarMapStations stations;
 
@@ -63,7 +68,7 @@ class StarMapStationsTest {
     void setUp() throws Exception {
         when(icons.liveImage(any(), anyInt())).thenReturn(Swatch.dot(Color.RED));
         onScreen(() -> stations = new StarMapStations(icons, ids -> agents.map(all -> all.stream()
-                .filter(agent -> ids.contains(agent.stationId())).toList()), shownInAgents::add));
+                .filter(agent -> ids.contains(agent.stationId())).toList()), shownInAgents::add, autopilot));
     }
 
     private static void onScreen(Runnable action) throws Exception {
@@ -231,6 +236,37 @@ class StarMapStationsTest {
             show.doClick();
         });
         assertEquals(List.of(RESEARCH.agentId()), shownInAgents);
+    }
+
+    @Test
+    void aStationCanBeTheDestinationInTheGame() throws Exception {
+        open(AMARR, Map.of());
+        until(() -> texts().contains("Bakola Teima"));
+        String station = MAP.stationsIn(AMARR).getFirst().name();
+
+        onScreen(() -> {
+            JPopupMenu menu = underPointer("Emperor Family Academy").getComponentPopupMenu();
+            assertEquals(List.of("Set Destination", "Add Waypoint", "Copy Name"), Arrays.stream(menu.getComponents())
+                    .map(item -> ((JMenuItem) item).getText()).toList());
+            ((JMenuItem) menu.getComponent(0)).doClick();
+            verify(autopilot).setDestination(AMARR_STATION, station);
+            ((JMenuItem) menu.getComponent(1)).doClick();
+            verify(autopilot).addWaypoint(AMARR_STATION, station);
+            button(stations).doClick();
+            verify(autopilot, times(2)).setDestination(AMARR_STATION, station);
+        });
+    }
+
+    private static JButton button(Container parent) {
+        for (Component child : parent.getComponents()) {
+            JButton found = child instanceof JButton button ? button
+                    : child instanceof Container container ? button(container) : null;
+            if (found != null) {
+                assertEquals("Set Destination to This Station", found.getText());
+                return found;
+            }
+        }
+        return null;
     }
 
     private boolean colored(String agent) {

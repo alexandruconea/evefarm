@@ -81,6 +81,7 @@ final class StarMapView extends JComponent {
     private final Listener listener;
     private final Timer animation = new Timer(FRAME_MILLIS, e -> animate());
     private final JPanel zoomButtons = new JPanel(new GridLayout(3, 1));
+    private final StarMapNotice notice = new StarMapNotice();
     private StarMap map = new StarMap(List.of(), List.of(), List.of());
     private StarMapLook look;
     private String message = " ";
@@ -113,6 +114,7 @@ final class StarMapView extends JComponent {
         setPreferredSize(new Dimension(700, 500));
         addZoomButtons();
         zoomButtons.setVisible(false);
+        add(notice);
         addKeys();
         MouseAdapter mouse = new Mouse();
         addMouseListener(mouse);
@@ -167,6 +169,13 @@ final class StarMapView extends JComponent {
         Dimension size = zoomButtons.getPreferredSize();
         zoomButtons.setBounds(getWidth() - size.width - EDGE, getHeight() - size.height - EDGE, size.width,
                 size.height);
+        Dimension wanted = notice.getPreferredSize();
+        int width = Math.min(wanted.width, getWidth() - 2 * EDGE);
+        notice.setBounds((getWidth() - width) / 2, EDGE, width, wanted.height);
+    }
+
+    StarMapNotice notice() {
+        return notice;
     }
 
     void show(StarMapLook newLook, StarMap newMap) {

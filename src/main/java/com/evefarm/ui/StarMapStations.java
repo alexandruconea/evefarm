@@ -36,6 +36,7 @@ final class StarMapStations extends JPanel {
     private final ItemIconService icons;
     private final Function<List<Long>, Optional<List<AgentRow>>> agentsAt;
     private final LongConsumer showInAgents;
+    private final StarMapAutopilot autopilot;
     private final AtomicInteger reading = new AtomicInteger();
     private String system = "";
     private List<StarMap.Station> stations = List.of();
@@ -49,10 +50,11 @@ final class StarMapStations extends JPanel {
     private JComponent pointedOutLine;
 
     StarMapStations(ItemIconService icons, Function<List<Long>, Optional<List<AgentRow>>> agentsAt,
-                    LongConsumer showInAgents) {
+                    LongConsumer showInAgents, StarMapAutopilot autopilot) {
         this.icons = icons;
         this.agentsAt = agentsAt;
         this.showInAgents = showInAgents;
+        this.autopilot = autopilot;
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
     }
 
@@ -149,12 +151,18 @@ final class StarMapStations extends JPanel {
         TileLine header = line(station.typeId() == null ? null : EveImage.item(station.typeId()), name.title(),
                 joined(Stream.of(name.place(), count)));
         header.setToolTipText(station.name());
-        menu(header, copy(station.name()));
+        menu(header, item("Set Destination", () -> autopilot.setDestination(station.id(), station.name())),
+                item("Add Waypoint", () -> autopilot.addWaypoint(station.id(), station.name())),
+                copy(station.name()));
         return header;
     }
 
     private JComponent details(StarMap.Station station) {
         JPanel details = FoldCard.column();
+        JPanel destination = FoldCard.plain(new BorderLayout());
+        destination.add(StarMapSystemPane.button("Set Destination to This Station", "bullseye",
+                () -> autopilot.setDestination(station.id(), station.name())));
+        StarMapSystemPane.add(details, destination, 0);
         StarMap.Owner owner = station.owner();
         if (owner != null) {
             StarMapSystemPane.add(details, line(EveImage.logo(owner.corporationId()), owner.corporation(),

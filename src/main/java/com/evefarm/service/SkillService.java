@@ -96,7 +96,7 @@ public final class SkillService {
     }
 
     public List<SkillRequirement> skillQueue(long characterId) {
-        CharacterScopes.require(characterDao, characterId, OAuthConfig.SKILL_QUEUE_SCOPE, "skill queue");
+        CharacterScopes.require(characterDao, characterId, OAuthConfig.SKILL_QUEUE_SCOPE, "read its skill queue");
         String accessToken = authService.getValidAccessToken(characterId);
         return queuedLevels(skillsApi.getSkillQueue(characterId, accessToken), Instant.now());
     }

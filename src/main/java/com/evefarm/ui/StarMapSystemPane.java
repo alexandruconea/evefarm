@@ -26,6 +26,10 @@ final class StarMapSystemPane extends JPanel {
 
     interface Actions {
 
+        void setDestination(int system);
+
+        void addWaypoint(int system);
+
         void routeFrom(int system);
 
         void routeTo(int system);
@@ -65,6 +69,8 @@ final class StarMapSystemPane extends JPanel {
     StarMapSystemPane(Actions actions, StarMapStations stations) {
         setLayout(cards);
         gates = new StarMapList(actions::choose);
+        JButton destination = button("Set Destination", "bullseye", () -> actions.setDestination(system));
+        JButton waypoint = button("Add Waypoint", "plus", () -> actions.addWaypoint(system));
         JButton from = button("Route From", "location-dot", () -> actions.routeFrom(system));
         JButton to = button("Route To", "route", () -> actions.routeTo(system));
         JButton jumpFrom = button("Jump From", null, () -> actions.jumpFrom(system));
@@ -72,6 +78,8 @@ final class StarMapSystemPane extends JPanel {
         JButton killboard = button("zKillboard", null, () -> actions.zkillboard(system));
         JButton dotlan = button("Dotlan", null, () -> actions.dotlan(system));
         avoidButton = button("Avoid on Routes", null, () -> actions.avoid(system));
+        destination.setToolTipText("Make this system the destination in EVE of the character above the map");
+        waypoint.setToolTipText("Add this system after the waypoints the character above the map already has in EVE");
         killboard.setToolTipText("Open the latest fights in this system on zkillboard.com");
         dotlan.setToolTipText("Open this system on evemaps.dotlan.net");
         Titles.headline(nameLabel);
@@ -91,7 +99,8 @@ final class StarMapSystemPane extends JPanel {
         header.add(securityLabel, BorderLayout.EAST);
         add(content, header, 0);
         add(content, placeLabel, 2);
-        add(content, ButtonSizing.row(6, from, to), GAP);
+        add(content, ButtonSizing.row(6, destination, waypoint), GAP);
+        add(content, ButtonSizing.row(6, from, to), 6);
         add(content, ButtonSizing.row(6, jumpFrom, jumpTo), 6);
         add(content, ButtonSizing.row(6, killboard, dotlan), 6);
         add(content, ButtonSizing.row(0, avoidButton), 6);
@@ -116,7 +125,7 @@ final class StarMapSystemPane extends JPanel {
         cards.show(this, HINT);
     }
 
-    private static JButton button(String text, String icon, Runnable action) {
+    static JButton button(String text, String icon, Runnable action) {
         JButton button = new JButton(text);
         button.setMargin(new Insets(3, 6, 3, 6));
         if (icon != null) {

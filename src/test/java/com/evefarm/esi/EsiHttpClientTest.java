@@ -24,6 +24,7 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -105,6 +106,19 @@ class EsiHttpClientTest {
         assertEquals("{\"players\":1}", body);
         assertEquals(new Seen("GET", "/status/", "type_id=34", EsiConfig.COMPATIBILITY_DATE, "Bearer token"),
                 seen.getFirst());
+    }
+
+    @Test
+    void aDestinationIsSentInTheAddress() {
+        replies.add(new Reply(204, Map.of(), ""));
+
+        new AutopilotApi(client).addWaypoint(30_000_142L, true, "token");
+
+        Seen request = seen.getFirst();
+        assertEquals("POST /ui/autopilot/waypoint/", request.method() + " " + request.path());
+        assertEquals(Set.of("destination_id=30000142", "clear_other_waypoints=true", "add_to_beginning=false"),
+                Set.of(request.query().split("&")));
+        assertEquals("Bearer token", request.authorization());
     }
 
     @Test

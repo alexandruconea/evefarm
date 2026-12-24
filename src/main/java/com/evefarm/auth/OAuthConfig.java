@@ -20,7 +20,8 @@ public final class OAuthConfig {
             "esi-industry.read_character_mining.v1",
             "esi-characters.read_standings.v1",
             "esi-skills.read_skillqueue.v1",
-            "esi-characters.read_blueprints.v1"
+            "esi-characters.read_blueprints.v1",
+            "esi-ui.write_waypoint.v1"
     );
 
     public static final String CORPORATION_ROLES_SCOPE = "esi-characters.read_corporation_roles.v1";
@@ -49,6 +50,7 @@ public final class OAuthConfig {
     public static final String STANDINGS_SCOPE = "esi-characters.read_standings.v1";
     public static final String SKILL_QUEUE_SCOPE = "esi-skills.read_skillqueue.v1";
     public static final String BLUEPRINTS_SCOPE = "esi-characters.read_blueprints.v1";
+    public static final String WAYPOINT_SCOPE = "esi-ui.write_waypoint.v1";
 
     private static final String CLIENT_ID = "87669db38180407d99c4925a7f504b06";
     private static final int REDIRECT_PORT = 8086;

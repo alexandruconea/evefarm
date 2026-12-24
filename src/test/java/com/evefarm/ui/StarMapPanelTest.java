@@ -13,8 +13,10 @@ import com.evefarm.model.StarMap;
 import com.evefarm.model.StarMapFixture;
 import com.evefarm.model.SystemKills;
 import com.evefarm.service.AgentImportService;
+import com.evefarm.service.AutopilotService;
 import com.evefarm.service.CharacterLocationService;
 import com.evefarm.service.CharacterLocationService.Located;
+import com.evefarm.service.CharacterService;
 import com.evefarm.service.ItemIconService;
 import com.evefarm.service.JumpPlanner.Way;
 import com.evefarm.service.JumpService;
@@ -34,8 +36,10 @@ import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JRootPane;
 import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
@@ -107,6 +111,8 @@ class StarMapPanelTest {
     private final ItemIconService icons = mock(ItemIconService.class);
     private final AgentImportService agentImport = mock(AgentImportService.class);
     private final JumpService jumpService = mock(JumpService.class);
+    private final AutopilotService autopilotService = mock(AutopilotService.class);
+    private final CharacterService characterService = mock(CharacterService.class);
     private volatile Callable<List<JumpShip>> ships = List::of;
     private volatile List<JumpPilot> pilots = List.of();
     private AgentDao agents;
@@ -143,7 +149,7 @@ class StarMapPanelTest {
     private StarMapPanel page() throws Exception {
         StarMapPanel[] page = new StarMapPanel[1];
         SwingUtilities.invokeAndWait(() -> page[0] = new StarMapPanel(mapService, liveService, locationService,
-                agents, agentImport, jumpService, icons, settings, agent -> {
+                agents, agentImport, jumpService, autopilotService, characterService, icons, settings, agent -> {
                 }));
         return page[0];
     }
@@ -465,7 +471,8 @@ class StarMapPanelTest {
                     .filter(button -> "roundRect".equals(button.getClientProperty("JButton.buttonType"))).findFirst()
                     .orElseThrow();
             JComboBox<?> layers = all(page, JComboBox.class).getFirst();
-            JComboBox<?> ranges = all(page, JComboBox.class).get(1);
+            JComboBox<?> ranges = all(page, JComboBox.class).stream()
+                    .filter(combo -> combo.getSelectedItem() == JumpRange.OFF).findFirst().orElseThrow();
             assertFalse(notice.isVisible());
 
             type(page, "Find a system, constellation or region", "perimeter");
@@ -826,6 +833,67 @@ class StarMapPanelTest {
         until(() -> shows(page, "To see Scout here, log in again from File > Characters"));
         SwingUtilities.invokeAndWait(() -> type(page, "Find a system, constellation or region", "jita"));
         assertTrue(shows(page, "Trader"));
+    }
+
+    private static void choose(JPopupMenu menu, String text) {
+        Arrays.stream(menu.getComponents()).filter(item -> item instanceof JMenuItem entry
+                && text.equals(entry.getText())).map(JMenuItem.class::cast).findFirst().orElseThrow().doClick();
+    }
+
+    @Test
+    void aSystemAndARouteAreSetInTheGameForTheCharacterAboveTheMap() throws Exception {
+        when(characterService.listCharactersMainFirst()).thenReturn(List.of(
+                new EveCharacter(1, "Trader", List.of(), Instant.EPOCH),
+                new EveCharacter(2, "Scout", List.of(), Instant.EPOCH)));
+        StarMapPanel page = openPage();
+
+        SwingUtilities.invokeAndWait(() -> {
+            all(page, CharacterCombo.class).getFirst().setSelectedItem("Scout");
+            choose(page.menu(MAP.indexOf(JITA)), "Set Destination");
+            choose(page.menu(MAP.indexOf(AMARR)), "Add Waypoint");
+            find(page, "Perimeter");
+            click(page, "Set Destination");
+            click(page, "Add Waypoint");
+            field(page, "Start system").setText("jita");
+            type(page, "Destination", "amarr");
+            click(page, "Set in Game");
+        });
+
+        verify(autopilotService, timeout(10_000)).send(2, List.of(JITA), true);
+        verify(autopilotService, timeout(10_000)).send(2, List.of(AMARR), false);
+        verify(autopilotService, timeout(10_000)).send(2, List.of(PERIMETER), true);
+        verify(autopilotService, timeout(10_000)).send(2, List.of(PERIMETER), false);
+        verify(autopilotService, timeout(10_000)).send(2, List.of(PERIMETER, AHBAZON, AMARR), true);
+    }
+
+    @Test
+    void aCharacterYouAddCanGetADestinationAtOnce() throws Exception {
+        StarMapPanel page = openPage();
+        when(characterService.listCharactersMainFirst()).thenReturn(List.of(
+                new EveCharacter(1, "Trader", List.of(), Instant.EPOCH)));
+
+        SwingUtilities.invokeAndWait(() -> {
+            CharacterCombo combo = all(page, CharacterCombo.class).getFirst();
+            assertFalse(combo.getParent().isVisible());
+            page.refreshCharacterFilter();
+            assertEquals("Trader", combo.selectedName());
+            assertTrue(combo.getParent().isVisible());
+        });
+    }
+
+    @Test
+    void aRouteCanBeSetInTheGameOnlyWhenThereIsOne() throws Exception {
+        StarMapPanel page = openPage();
+        SwingUtilities.invokeAndWait(() -> {
+            JButton button = all(page, JButton.class).stream()
+                    .filter(found -> "Set in Game".equals(found.getText())).findFirst().orElseThrow();
+            assertFalse(button.getParent().isVisible());
+            field(page, "Start system").setText("jita");
+            type(page, "Destination", "amarr");
+            assertTrue(button.getParent().isVisible());
+            type(page, "Destination", "jita");
+            assertFalse(button.getParent().isVisible());
+        });
     }
 
     private static void openTab(StarMapPanel page, String title) {

@@ -28,13 +28,7 @@ record StarMapCard(String title, String badge, Color badgeColor, String detail, 
         FontMetrics large = component.getFontMetrics(bold);
         Dimension size = size(metrics, large);
         Rectangle area = place(size, component.getSize(), buttons, anchorX, anchorY, gap);
-        RoundRectangle2D shape = new RoundRectangle2D.Double(area.x + 0.5, area.y + 0.5, area.width - 1,
-                area.height - 1, 12, 12);
-        g.setColor(colors.card());
-        g.fill(shape);
-        g.setColor(colors.border());
-        g.setStroke(new BasicStroke(1));
-        g.draw(shape);
+        paintBox(g, colors, area);
 
         int left = area.x + PADDING;
         int right = area.x + area.width - PADDING;
@@ -57,6 +51,16 @@ record StarMapCard(String title, String badge, Color badgeColor, String detail, 
             g.setColor(colors.foreground());
             g.drawString(value, right - metrics.stringWidth(value), y);
         }
+    }
+
+    static void paintBox(Graphics2D g, StarMapColors colors, Rectangle area) {
+        RoundRectangle2D shape = new RoundRectangle2D.Double(area.x + 0.5, area.y + 0.5, area.width - 1,
+                area.height - 1, 12, 12);
+        g.setColor(colors.card());
+        g.fill(shape);
+        g.setColor(colors.border());
+        g.setStroke(new BasicStroke(1));
+        g.draw(shape);
     }
 
     private Dimension size(FontMetrics metrics, FontMetrics large) {
